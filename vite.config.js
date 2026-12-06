@@ -1,7 +1,35 @@
+import { rmSync } from 'node:fs'
+import { resolve } from 'node:path'
 import react from '@vitejs/plugin-react'
-import { defineConfig } from 'vite'
+import { defineConfig, loadEnv } from 'vite'
 
 // https://vite.dev/config/
-export default defineConfig({
-  plugins: [react()],
+export default defineConfig(({ mode }) => {
+  const env = loadEnv(mode, process.cwd(), '')
+  const assetBaseUrl = (process.env.VITE_ASSET_BASE_URL ?? env.VITE_ASSET_BASE_URL ?? '').trim()
+  const useExternalAssets = Boolean(assetBaseUrl)
+  let outDir = 'dist'
+
+  return {
+    plugins: [
+      react(),
+      {
+        name: 'exclude-external-game-assets',
+        apply: 'build',
+        configResolved(config) {
+          outDir = config.build.outDir
+        },
+        closeBundle() {
+          // When large assets are hosted on Cloudflare R2 (VITE_ASSET_BASE_URL is set),
+          // avoid shipping duplicate copies of public/game-assets inside the Vercel build output.
+          if (useExternalAssets) {
+            rmSync(resolve(process.cwd(), outDir, 'game-assets'), {
+              recursive: true,
+              force: true,
+            })
+          }
+        },
+      },
+    ],
+  }
 })

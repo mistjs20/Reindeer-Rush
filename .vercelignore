@@ -1,0 +1,4 @@
+# Uncomment the line below once your 3D models and large assets are uploaded to
+# Cloudflare R2 and VITE_ASSET_BASE_URL is configured in Vercel, so Vercel CLI
+# deployments skip uploading the local heavy asset directory altogether:
+# public/game-assets
