@@ -127,6 +127,7 @@ All scripts are defined in [`package.json`](./package.json):
 | `npm run build` | `vite build` | Bundles the application for production into `dist/` |
 | `npm run preview` | `vite preview` | Serves the production build from `dist/` locally for verification |
 | `npm run lint` | `oxlint` | Runs static analysis across the codebase using `.oxlintrc.json` |
+| `npm run export-models` | Blender CLI (`scripts/export-blender-assets.py`) | Exports `santa.glb`, `grinch.glb`, `reindeer-sleigh.glb`, `environment.glb` (Draco) and `src/config/toonPalette.json` from `assets/*.blend` |
 
 ---
 

@@ -10,7 +10,7 @@ body,
   width: 100vw;
   height: 100vh;
   overflow: hidden;
-  background-color: #000;
+  background-color: #9eaab9;
   color: #fff;
   font-family:
     system-ui,
@@ -23,16 +23,107 @@ body,
 }
 
 .app {
+  position: relative;
   width: 100%;
   height: 100%;
-  display: grid;
-  place-items: center;
-  background-color: #000;
 }
 
-.app h1 {
-  font-size: clamp(2rem, 6vw, 4rem);
+.hud {
+  position: fixed;
+  top: 16px;
+  left: 16px;
+  z-index: 10;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  max-width: min(460px, calc(100vw - 32px));
+  padding: 14px 16px;
+  border-radius: 14px;
+  background: rgba(15, 22, 34, 0.78);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  backdrop-filter: blur(12px);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.25);
+}
+
+.hud-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.hud-title {
+  font-size: 1.05rem;
   font-weight: 700;
-  letter-spacing: 0.04em;
+  letter-spacing: 0.02em;
+  color: #f8fafc;
+}
+
+.hud-subtitle {
+  font-size: 0.74rem;
+  color: rgba(226, 232, 240, 0.75);
+  margin-top: 2px;
+}
+
+.hud-modes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.hud-controls {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.hud-slider {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.78rem;
+  color: #e2e8f0;
+}
+
+.hud-slider input[type="range"] {
+  width: 110px;
+  accent-color: #ef4444;
+  cursor: pointer;
+}
+
+.hud-btn {
+  padding: 6px 11px;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(255, 255, 255, 0.08);
+  color: #f1f5f9;
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.hud-btn:hover {
+  background: rgba(255, 255, 255, 0.16);
+}
+
+.hud-btn-active {
+  background: #dc2626;
+  border-color: #f87171;
   color: #fff;
+}
+
+.hud-btn-active:hover {
+  background: #b91c1c;
+}
+
+.hud-btn-primary {
+  background: rgba(56, 189, 248, 0.22);
+  border-color: rgba(125, 211, 252, 0.5);
+}
+
+.hud-btn-primary:hover {
+  background: rgba(56, 189, 248, 0.35);
 }

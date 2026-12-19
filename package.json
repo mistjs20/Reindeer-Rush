@@ -7,7 +7,8 @@
     "dev": "vite",
     "build": "vite build",
     "lint": "oxlint",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "export-models": "${BLENDER_BIN:-/Applications/Blender.app/Contents/MacOS/Blender} --background --python scripts/export-blender-assets.py"
   },
   "dependencies": {
     "@react-three/drei": "^10.7.9",
