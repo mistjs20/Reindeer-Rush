@@ -1,14 +1,16 @@
-const LOCAL_ASSET_BASE = `${(import.meta.env.BASE_URL || '/').replace(/\/+$/, '')}/game-assets`
+const BASE_PATH = (import.meta.env.BASE_URL || '/').replace(/\/+$/, '')
+const LOCAL_ASSET_BASE = `${BASE_PATH}/game-assets`
 const RAW_REMOTE_BASE = import.meta.env.VITE_ASSET_BASE_URL?.trim() || ''
 
 export const ASSET_BASE_URL = (RAW_REMOTE_BASE || LOCAL_ASSET_BASE).replace(/\/+$/, '')
+export const DRACO_DECODER_PATH = `${BASE_PATH}/draco/`
 
 /**
  * Resolve a relative asset path inside `public/game-assets/` to either:
  * - `/game-assets/<path>` during local development (when `VITE_ASSET_BASE_URL` is unset), or
  * - `<VITE_ASSET_BASE_URL>/<path>` in production (e.g. your Cloudflare R2 custom domain).
  *
- * @param {string} path - Relative path inside `public/game-assets/` (e.g. `'models/reindeer.glb'`)
+ * @param {string} path - Relative path inside `public/game-assets/` (e.g. `'models/santa.glb'`)
  * @returns {string} Resolved URL for Three.js / Drei loaders (`useGLTF`, `useTexture`, etc.)
  */
 export function getAssetUrl(path) {
@@ -18,21 +20,17 @@ export function getAssetUrl(path) {
 
 /**
  * Central registry of game asset URLs.
- * Register 3D models, textures, HDRIs, and audio here so switching from local
- * `public/game-assets/` files to Cloudflare R2 only requires setting `VITE_ASSET_BASE_URL`.
+ * Switching from local `public/game-assets/` files to Cloudflare R2 only
+ * requires setting `VITE_ASSET_BASE_URL` in Vercel Environment Variables.
  */
 export const ASSETS = {
   models: {
-    // reindeer: getAssetUrl('models/reindeer.glb'),
-    // pineTree: getAssetUrl('models/pine-tree.glb'),
+    santa: getAssetUrl('models/santa.glb'),
+    grinch: getAssetUrl('models/grinch.glb'),
+    reindeerSleigh: getAssetUrl('models/reindeer-sleigh.glb'),
+    environment: getAssetUrl('models/environment.glb'),
   },
-  textures: {
-    // snow: getAssetUrl('textures/snow-albedo.webp'),
-  },
-  hdri: {
-    // winterSky: getAssetUrl('hdri/winter-sky.hdr'),
-  },
-  audio: {
-    // bgm: getAssetUrl('audio/winter-theme.mp3'),
-  },
+  textures: {},
+  hdri: {},
+  audio: {},
 }
