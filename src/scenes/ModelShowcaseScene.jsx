@@ -17,7 +17,6 @@ export function ModelShowcaseScene({
   timeScale = 1,
   cartSpeed = 6.0,
   fallingGifts = true,
-  grinchParanoid = 1,
 }) {
   const dropAnchorRef = useRef(null)
   const handleDropAnchorReady = useCallback((anchor) => {
@@ -68,7 +67,7 @@ export function ModelShowcaseScene({
               onDropAnchorReady={handleDropAnchorReady}
               position={[0, 0, 0.6]}
             >
-              <GrinchModel playing={playing} timeScale={timeScale} paranoid={grinchParanoid} />
+              <GrinchModel playing={playing} timeScale={timeScale} />
             </ReindeerSleighModel>
 
             {/* Santa running right behind the stolen sleigh */}
@@ -83,7 +82,6 @@ export function ModelShowcaseScene({
             <GrinchModel
               playing={playing}
               timeScale={timeScale}
-              paranoid={grinchParanoid}
               position={[2.5, 0, 0]}
             />
             <ReindeerSleighModel
@@ -103,7 +101,6 @@ export function ModelShowcaseScene({
           <GrinchModel
             playing={playing}
             timeScale={timeScale}
-            paranoid={grinchParanoid}
             position={[0, 0, 0]}
           />
         )}

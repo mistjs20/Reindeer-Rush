@@ -10,7 +10,6 @@ function App() {
   const [timeScale, setTimeScale] = useState(1)
   const [cartSpeed, setCartSpeed] = useState(6.0)
   const [fallingGifts, setFallingGifts] = useState(true)
-  const [grinchParanoid, setGrinchParanoid] = useState(1)
 
   return (
     <main className="app">
@@ -30,7 +29,6 @@ function App() {
           timeScale={timeScale}
           cartSpeed={cartSpeed}
           fallingGifts={fallingGifts}
-          grinchParanoid={grinchParanoid}
         />
       </Canvas>
 
@@ -45,8 +43,6 @@ function App() {
         onCartSpeedChange={setCartSpeed}
         fallingGifts={fallingGifts}
         onToggleFallingGifts={() => setFallingGifts((v) => !v)}
-        grinchParanoid={grinchParanoid}
-        onToggleGrinchParanoid={() => setGrinchParanoid((v) => (v > 0.5 ? 0 : 1))}
       />
     </main>
   )

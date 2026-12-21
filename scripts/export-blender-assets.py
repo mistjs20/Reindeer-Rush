@@ -51,6 +51,18 @@ def extract_materials_into(palette):
             cr_iris = nodes.get("Color Ramp")
             cr_shade = nodes.get("Color Ramp.001")
             if cr_iris and cr_shade:
+                # Blender's glTF exporter bakes each skinned eye object's rest location into its vertex
+                # POSITION buffer, so compute the exact armature-space rest bbox from the eye object!
+                eye_obj = bpy.data.objects.get("Grinch_Eye_L" if is_left else "Grinch_Eye_R")
+                if eye_obj and eye_obj.type == "MESH" and eye_obj.data.vertices:
+                    m_rest = eye_obj.matrix_basis
+                    pts = [m_rest @ v.co for v in eye_obj.data.vertices]
+                    bbox_min = [round(min(p[i] for p in pts), 5) for i in range(3)]
+                    bbox_max = [round(max(p[i] for p in pts), 5) for i in range(3)]
+                else:
+                    loc_x = 0.034 if is_left else -0.034
+                    bbox_min = [round(loc_x - 0.0305, 5), -0.118, 1.368]
+                    bbox_max = [round(loc_x + 0.0305, 5), -0.073, 1.421]
                 palette[mat.name] = {
                     "type": "grinch_eye",
                     "backfaceCull": bool(mat.use_backface_culling),
@@ -58,8 +70,8 @@ def extract_materials_into(palette):
                     "centerZ": 0.465,
                     "glintOffset": [-0.055, 0.05],
                     "glintRadius": 0.044,
-                    "bboxMin": [-0.0305, -0.0225, -0.0265],
-                    "bboxMax": [0.0305, 0.0225, 0.0265],
+                    "bboxMin": bbox_min,
+                    "bboxMax": bbox_max,
                     "irisStops": [
                         {"pos": round(el.position, 4), "color": safe_rgb(el.color)}
                         for el in cr_iris.color_ramp.elements
