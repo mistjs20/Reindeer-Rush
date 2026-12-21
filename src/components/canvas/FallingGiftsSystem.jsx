@@ -6,11 +6,11 @@ import { ASSETS, DRACO_DECODER_PATH } from '../../config/assets'
 import { getToonMaterial } from '../../utils/toonMaterial'
 
 const GIFT_POOL_SIZE = 14
-const PUFF_POOL_SIZE = 24
-const GRAVITY = -13.0
+const PUFF_POOL_SIZE = 32
+const GRAVITY = -13.5
 const GROUND_HALF_HEIGHT = 0.112
 const MAX_DISTANCE_BEHIND = 18.0
-const SLIP_DURATION = 0.24
+const SLIP_DURATION = 0.30
 const HALF_PI = Math.PI / 2
 
 /**
@@ -110,8 +110,13 @@ export function FallingGiftsSystem({
       }
     })
 
-    const puffGeo = new THREE.IcosahedronGeometry(0.055, 0)
-    const puffMat = new THREE.MeshBasicMaterial({ color: '#eef4ff' })
+    const puffGeo = new THREE.IcosahedronGeometry(0.072, 0)
+    const puffMat = new THREE.MeshBasicMaterial({ color: '#ffffff' })
+    const puffOutlineGeo = new THREE.IcosahedronGeometry(0.081, 0)
+    const puffOutlineMat = new THREE.MeshBasicMaterial({
+      color: '#6e829e',
+      side: THREE.BackSide,
+    })
 
     return {
       boxGeo,
@@ -122,6 +127,8 @@ export function FallingGiftsSystem({
       defaultRibbonMat: getToonMaterial('Mat_Gift_Yellow'),
       puffGeo,
       puffMat,
+      puffOutlineGeo,
+      puffOutlineMat,
     }
   }, [scene])
 
@@ -186,27 +193,27 @@ export function FallingGiftsSystem({
 
     const spawnSnowPuffs = (impactPos, backDir, rightDir) => {
       let spawned = 0
-      for (let pIdx = 0; pIdx < PUFF_POOL_SIZE && spawned < 3; pIdx += 1) {
+      for (let pIdx = 0; pIdx < PUFF_POOL_SIZE && spawned < 4; pIdx += 1) {
         const pf = puffs[pIdx]
         if (pf.active) continue
         const mesh = puffMeshRefs.current[pIdx]
         if (!mesh) continue
         pf.active = true
         pf.age = 0
-        pf.maxAge = 0.36 + Math.random() * 0.14
-        pf.baseScale = 0.75 + Math.random() * 0.55
+        pf.maxAge = 0.40 + Math.random() * 0.14
+        pf.baseScale = 0.8 + Math.random() * 0.5
         pf.backDir.copy(backDir)
         pf.pos.set(
-          impactPos.x + (Math.random() - 0.5) * 0.12,
-          0.045,
-          impactPos.z + (Math.random() - 0.5) * 0.12,
+          impactPos.x + (Math.random() - 0.5) * 0.14,
+          0.06,
+          impactPos.z + (Math.random() - 0.5) * 0.14,
         )
-        const angle = (spawned / 3) * Math.PI * 2 + Math.random() * 0.8
+        const angle = (spawned / 4) * Math.PI * 2 + Math.random() * 0.6
         pf.vel
           .copy(backDir)
-          .multiplyScalar(speed * 0.9 + Math.cos(angle) * 0.45)
-          .addScaledVector(rightDir, Math.sin(angle) * 0.65)
-        pf.vel.y = 0.75 + Math.random() * 0.45
+          .multiplyScalar(speed * 0.96 + Math.cos(angle) * 0.55)
+          .addScaledVector(rightDir, Math.sin(angle) * 0.85)
+        pf.vel.y = 0.95 + Math.random() * 0.45
         mesh.position.copy(pf.pos)
         mesh.scale.setScalar(pf.baseScale)
         mesh.visible = true
@@ -264,14 +271,17 @@ export function FallingGiftsSystem({
             slot.age = 0
             slot.bounces = 0
             slot.baseScale = 0.86 + Math.random() * 0.22
-            slot.sideOffset = (Math.random() - 0.5) * 0.14
-            slot.lipApexY = 0.25 + Math.random() * 0.05
-            slot.lipBackDist = 0.28 + Math.random() * 0.06
+            slot.sideOffset = (Math.random() - 0.5) * 0.16
+            slot.lipApexY = 0.34 + Math.random() * 0.04
+            slot.lipBackDist = 0.35 + Math.random() * 0.05
             slot.maxAge = Math.max(2.8, 5.8 - speed * 0.16)
 
             slot.backDir.copy(s.backward)
             slot.rightDir.copy(s.right)
-            slot.pos.copy(s.worldPos).addScaledVector(s.right, slot.sideOffset)
+            slot.pos
+              .copy(s.worldPos)
+              .addScaledVector(s.right, slot.sideOffset)
+              .addScaledVector(s.backward, -0.06)
             slot.spawnPos.copy(slot.pos)
 
             slot.slipRotStart.set(
@@ -284,7 +294,7 @@ export function FallingGiftsSystem({
 
             grp.position.copy(slot.pos)
             grp.rotation.copy(slot.rot)
-            grp.scale.setScalar(slot.baseScale * 0.72)
+            grp.scale.setScalar(slot.baseScale * 0.58)
             grp.visible = true
           }
         }
@@ -305,16 +315,16 @@ export function FallingGiftsSystem({
       // PHASE 1: Gently jostle & tip over the rear wooden sleigh rim from the hidden blind spot
       if (slot.phase === 'slipping') {
         const u = Math.min(1, slot.age / SLIP_DURATION)
-        // Smooth ease-out rise over lip, ease-in slide backward off the edge
-        const rise = Math.sin(u * Math.PI * 0.62)
-        const slideBack = u * u * slot.lipBackDist
+        // Crests cleanly above the gold rim trim around u≈0.68, then already pitches downward by u=1.0
+        const rise = Math.sin(u * Math.PI * 0.74)
+        const slideBack = -0.06 + (0.55 * u * u + 0.45 * u) * (slot.lipBackDist + 0.06)
 
         if (hasAnchor) {
           slot.backDir.copy(s.backward)
           slot.rightDir.copy(s.right)
           slot.pos
             .copy(s.worldPos)
-            .addScaledVector(s.right, slot.sideOffset * (1 + u * 0.6))
+            .addScaledVector(s.right, slot.sideOffset * (1 + u * 0.55))
             .addScaledVector(s.backward, slideBack)
           slot.pos.y += rise * slot.lipApexY
           slot.spawnPos.copy(s.worldPos)
@@ -324,30 +334,30 @@ export function FallingGiftsSystem({
 
         // Natural backward tipping tilt as it spills over the rim
         slot.rot.set(
-          slot.slipRotStart.x - u * 0.75,
-          slot.slipRotStart.y + u * 0.3,
-          slot.slipRotStart.z + Math.sign(slot.sideOffset || 1) * u * 0.22,
+          slot.slipRotStart.x - u * 0.95,
+          slot.slipRotStart.y + u * 0.35,
+          slot.slipRotStart.z + Math.sign(slot.sideOffset || 1) * u * 0.24,
         )
 
-        const emergeScale = slot.baseScale * (0.72 + 0.28 * Math.min(1, u * 1.35))
+        const emergeScale = slot.baseScale * (0.58 + 0.42 * Math.min(1, u * 1.65))
         grp.position.copy(slot.pos)
         grp.rotation.copy(slot.rot)
         grp.scale.setScalar(emergeScale)
 
-        // Release into natural gravity fall the moment it tips clear of the back rim!
+        // Release into natural gravity drop the moment it tips clear past the back rim
         if (u >= 1) {
           slot.phase = 'falling'
-          const slipSpeed = 0.75 + speed * 0.16 + Math.random() * 0.25
-          const driftSide = (slot.sideOffset * 2.2) + (Math.random() - 0.5) * 0.35
+          const slipSpeed = Math.min(2.6, 0.9 + speed * 0.15) + Math.random() * 0.25
+          const driftSide = (slot.sideOffset * 2.0) + (Math.random() - 0.5) * 0.35
           slot.vel
             .copy(slot.backDir)
             .multiplyScalar(slipSpeed)
             .addScaledVector(slot.rightDir, driftSide)
-          // Very slight gentle crest — immediately pulled down by gravity (feels like falling, NOT throwing!)
-          slot.vel.y = 0.25 + Math.random() * 0.30
+          // Already moving slightly downward off the lip — zero upward throw!
+          slot.vel.y = -(0.55 + Math.random() * 0.35)
 
           // Weighty, natural backward tumble spin
-          const tumbleRate = 3.2 + Math.min(speed * 0.22, 2.2) + Math.random() * 1.4
+          const tumbleRate = 3.2 + Math.min(speed * 0.22, 2.2) + Math.random() * 1.3
           slot.angVel.set(
             -tumbleRate,
             (Math.random() - 0.5) * 2.2,
@@ -495,15 +505,16 @@ export function FallingGiftsSystem({
       ))}
 
       {Array.from({ length: PUFF_POOL_SIZE }, (_, idx) => (
-        <mesh
+        <group
           key={`puff-${idx}`}
           ref={(el) => {
             puffMeshRefs.current[idx] = el
           }}
-          geometry={parts.puffGeo}
-          material={parts.puffMat}
           visible={false}
-        />
+        >
+          <mesh geometry={parts.puffGeo} material={parts.puffMat} />
+          <mesh geometry={parts.puffOutlineGeo} material={parts.puffOutlineMat} />
+        </group>
       ))}
     </group>
   )
