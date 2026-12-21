@@ -1289,13 +1289,13 @@
       0.31,
       0.17
     ],
-    "rimStrength": 0.18,
+    "rimStrength": 0.24,
     "shadowColor": [
       0.195,
       0.092,
       0.046
     ],
-    "shadowThreshold": 0.33,
+    "shadowThreshold": 0.34,
     "specularRoughness": 0.22,
     "specularStrength": 0.0,
     "type": "ng_toon"

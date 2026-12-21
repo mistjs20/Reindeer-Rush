@@ -299,10 +299,11 @@ def optimize_and_apply_modifiers(objs):
 
     stats = {"meshes": 0, "total_tris": 0, "subsurf_dropped": [], "subsurf_kept": []}
 
+    # Pre-pass: drop heavy SUBSURF & apply DATA_TRANSFER modifiers FIRST (while target body
+    # meshes still have pure outward normals BEFORE SOLIDIFY adds flipped outline hulls!).
     for obj in objs:
         if obj.type != "MESH" or not obj.data:
             continue
-
         non_arm_mods_pre = [m for m in obj.modifiers if m.type != "ARMATURE"]
         if obj.data.users > 1 and non_arm_mods_pre:
             obj.data = obj.data.copy()
@@ -312,7 +313,6 @@ def optimize_and_apply_modifiers(objs):
         bpy.context.view_layer.objects.active = obj
 
         raw_polys = len(obj.data.polygons)
-
         arm_mods = [m.name for m in obj.modifiers if m.type == "ARMATURE"]
         for am_name in arm_mods:
             bpy.ops.object.modifier_move_to_index(modifier=am_name, index=len(obj.modifiers) - 1)
@@ -324,6 +324,43 @@ def optimize_and_apply_modifiers(objs):
                     stats["subsurf_dropped"].append(obj.name)
                 else:
                     stats["subsurf_kept"].append(obj.name)
+
+    # Apply DATA_TRANSFER modifiers while target meshes' SOLIDIFY modifiers are hidden
+    solidify_restore = []
+    for obj in objs:
+        if obj.type != "MESH":
+            continue
+        for m in obj.modifiers:
+            if m.type == "SOLIDIFY" and m.show_viewport:
+                m.show_viewport = False
+                solidify_restore.append(m)
+    bpy.context.view_layer.update()
+
+    for obj in objs:
+        if obj.type != "MESH" or not obj.data:
+            continue
+        dt_mods = [m.name for m in obj.modifiers if m.type == "DATA_TRANSFER"]
+        if not dt_mods:
+            continue
+        bpy.ops.object.select_all(action="DESELECT")
+        obj.select_set(True)
+        bpy.context.view_layer.objects.active = obj
+        # Apply any kept SUBSURF before DATA_TRANSFER if present
+        for m in list(obj.modifiers):
+            if m.type in ("SUBSURF", "MIRROR", "DATA_TRANSFER"):
+                bpy.ops.object.modifier_apply(modifier=m.name)
+
+    for m in solidify_restore:
+        m.show_viewport = True
+    bpy.context.view_layer.update()
+
+    for obj in objs:
+        if obj.type != "MESH" or not obj.data:
+            continue
+
+        bpy.ops.object.select_all(action="DESELECT")
+        obj.select_set(True)
+        bpy.context.view_layer.objects.active = obj
 
         non_arm_mods = [m for m in obj.modifiers if m.type != "ARMATURE"]
 
@@ -395,6 +432,40 @@ def choose_animation_mode(objs, default_scene_clip):
     return "SCENE", default_scene_clip
 
 
+def ensure_grinch_export_clean():
+    """Ensure Grinch always exports with the Paranoid expression baked permanently
+    (avoiding Draco morph-target issues) and outward-facing open-mouth/tongue normals."""
+    import bmesh
+
+    for name in ("Grinch_Head", "Grinch_Eyelids", "Grinch_Eyebrows", "Grinch_FaceLines"):
+        obj = bpy.data.objects.get(name)
+        if not obj or obj.type != "MESH" or not obj.data.shape_keys:
+            continue
+        for kb in obj.data.shape_keys.key_blocks:
+            if kb.name != "Basis":
+                kb.value = 1.0
+        bpy.ops.object.select_all(action="DESELECT")
+        obj.select_set(True)
+        bpy.context.view_layer.objects.active = obj
+        bpy.ops.object.shape_key_remove(all=True, apply_mix=True)
+
+    mouth = bpy.data.objects.get("Grinch_OpenMouth")
+    if mouth and mouth.type == "MESH":
+        bm = bmesh.new()
+        bm.from_mesh(mouth.data)
+        flipped = 0
+        for f in bm.faces:
+            mname = mouth.data.materials[f.material_index].name if f.material_index < len(mouth.data.materials) else ""
+            if mname in ("Mat_Grinch_MouthInterior", "Mat_Grinch_Tongue") and f.normal.y > 0.0:
+                f.normal_flip()
+                flipped += 1
+        if flipped:
+            bm.normal_update()
+            bm.to_mesh(mouth.data)
+            mouth.data.validate(verbose=False)
+        bm.free()
+
+
 def export_asset(
     blend_filename,
     collection_name,
@@ -410,6 +481,9 @@ def export_asset(
 
     bpy.ops.wm.open_mainfile(filepath=blend_path)
     bpy.context.scene.frame_set(bpy.context.scene.frame_start)
+
+    if blend_filename == "grinch.blend":
+        ensure_grinch_export_clean()
 
     extract_materials_into(palette)
     gifts_layout = extract_sleigh_gifts_layout() if extract_gifts_layout else None
