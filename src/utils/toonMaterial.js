@@ -1,7 +1,7 @@
 import * as THREE from 'three'
 import toonPalette from '../config/toonPalette.json'
 
-const RAMP_WIDTH = 128
+const RAMP_WIDTH = 512
 
 const materialCache = new Map()
 const rampTextureCache = new Map()
@@ -577,9 +577,15 @@ export function applyToonMaterials(root) {
       !Array.isArray(obj.material) &&
       (obj.material?.name === 'Mat_ToonOutline' || obj.material?.name === 'Mat_Toon_Outline')
 
-    // Outline meshes should not cast noisy duplicate shadows
-    obj.castShadow = !isOutlineMesh
-    obj.receiveShadow = !isOutlineMesh
+    const isFaceDecalOrCavity =
+      obj.name.startsWith('Grinch_Eyelids') ||
+      obj.name.startsWith('Grinch_FaceLines') ||
+      obj.name.startsWith('Grinch_OpenMouth') ||
+      obj.name.startsWith('Grinch_Eye_')
+
+    // Outline meshes and thin facial overlays/eyes should not cast noisy self-shadow artifacts
+    obj.castShadow = !isOutlineMesh && !isFaceDecalOrCavity
+    obj.receiveShadow = !isOutlineMesh && !isFaceDecalOrCavity
     // Prevent skinned characters from vanishing when bones move outside rest bbox
     if (obj.isSkinnedMesh) {
       obj.frustumCulled = false

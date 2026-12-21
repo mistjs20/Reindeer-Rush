@@ -17,8 +17,6 @@ export function ShowcaseHUD({
   onCartSpeedChange,
   fallingGifts,
   onToggleFallingGifts,
-  grinchParanoid,
-  onToggleGrinchParanoid,
 }) {
   return (
     <aside className="hud" aria-label="Model Preview Controls">
@@ -78,14 +76,6 @@ export function ShowcaseHUD({
           onClick={onToggleFallingGifts}
         >
           Falling Gifts: {fallingGifts ? 'ON' : 'OFF'}
-        </button>
-
-        <button
-          type="button"
-          className={`hud-btn ${grinchParanoid > 0.5 ? 'hud-btn-active' : ''}`}
-          onClick={onToggleGrinchParanoid}
-        >
-          Grinch Face: {grinchParanoid > 0.5 ? 'Paranoid' : 'Neutral'}
         </button>
       </div>
     </aside>
