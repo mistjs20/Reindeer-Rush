@@ -1,20 +1,30 @@
-import { Suspense } from 'react'
+import { Suspense, useCallback, useRef } from 'react'
 import { ContactShadows, OrbitControls } from '@react-three/drei'
 import { EnvironmentModel } from '../components/canvas/EnvironmentModel'
+import { FallingGiftsSystem } from '../components/canvas/FallingGiftsSystem'
 import { SantaModel } from '../components/canvas/SantaModel'
 import { GrinchModel } from '../components/canvas/GrinchModel'
 import { ReindeerSleighModel } from '../components/canvas/ReindeerSleighModel'
 
 /**
  * Preview scene showcasing all individual Draco GLB models (`santa.glb`,
- * `grinch.glb`, `reindeer-sleigh.glb`, `environment.glb`) with our Blender-matched toon shader.
+ * `grinch.glb`, `reindeer-sleigh.glb`, `environment.glb`, `gift.glb`) with
+ * our Blender-matched toon shader and speed-reactive falling gifts system.
  */
 export function ModelShowcaseScene({
   mode = 'chase',
   playing = true,
   timeScale = 1,
+  cartSpeed = 6.0,
+  fallingGifts = true,
   grinchParanoid = 1,
 }) {
+  const dropAnchorRef = useRef(null)
+  const handleDropAnchorReady = useCallback((anchor) => {
+    dropAnchorRef.current = anchor
+  }, [])
+  const showSleigh = mode === 'chase' || mode === 'separated' || mode === 'sleigh'
+
   return (
     <>
       <color attach="background" args={['#9eaab9']} />
@@ -29,18 +39,18 @@ export function ModelShowcaseScene({
         color="#fffbf2"
         shadow-mapSize={[2048, 2048]}
         shadow-camera-near={1}
-        shadow-camera-far={30}
-        shadow-camera-left={-7}
-        shadow-camera-right={7}
-        shadow-camera-top={7}
-        shadow-camera-bottom={-7}
+        shadow-camera-far={34}
+        shadow-camera-left={-9}
+        shadow-camera-right={9}
+        shadow-camera-top={9}
+        shadow-camera-bottom={-9}
         shadow-bias={-0.0004}
       />
 
       <ContactShadows
         position={[0, 0.002, 0]}
         opacity={0.28}
-        scale={16}
+        scale={18}
         blur={2.2}
         far={4}
         color="#3b4758"
@@ -52,7 +62,12 @@ export function ModelShowcaseScene({
         {mode === 'chase' && (
           <group>
             {/* Reindeer + Sleigh driving forward (+Z) with Grinch snapped onto Grinch_Seat_Anchor */}
-            <ReindeerSleighModel playing={playing} timeScale={timeScale} position={[0, 0, 0.6]}>
+            <ReindeerSleighModel
+              playing={playing}
+              timeScale={timeScale}
+              onDropAnchorReady={handleDropAnchorReady}
+              position={[0, 0, 0.6]}
+            >
               <GrinchModel playing={playing} timeScale={timeScale} paranoid={grinchParanoid} />
             </ReindeerSleighModel>
 
@@ -71,7 +86,12 @@ export function ModelShowcaseScene({
               paranoid={grinchParanoid}
               position={[2.5, 0, 0]}
             />
-            <ReindeerSleighModel playing={playing} timeScale={timeScale} position={[0, 0, 0]} />
+            <ReindeerSleighModel
+              playing={playing}
+              timeScale={timeScale}
+              onDropAnchorReady={handleDropAnchorReady}
+              position={[0, 0, 0]}
+            />
           </group>
         )}
 
@@ -89,15 +109,29 @@ export function ModelShowcaseScene({
         )}
 
         {mode === 'sleigh' && (
-          <ReindeerSleighModel playing={playing} timeScale={timeScale} position={[0, 0, 0]} />
+          <ReindeerSleighModel
+            playing={playing}
+            timeScale={timeScale}
+            onDropAnchorReady={handleDropAnchorReady}
+            position={[0, 0, 0]}
+          />
         )}
+
+        {/* Unlimited random-color falling gifts spilling from the hidden rear blind spot */}
+        <FallingGiftsSystem
+          anchorRef={dropAnchorRef}
+          cartSpeed={cartSpeed}
+          playing={playing}
+          timeScale={timeScale}
+          enabled={fallingGifts && showSleigh}
+        />
       </Suspense>
 
       <OrbitControls
         makeDefault
-        target={[0, 1.0, 0.6]}
+        target={[0, 1.0, -0.3]}
         minDistance={2.2}
-        maxDistance={18}
+        maxDistance={20}
         maxPolarAngle={Math.PI / 2 - 0.03}
         enableDamping
         dampingFactor={0.08}

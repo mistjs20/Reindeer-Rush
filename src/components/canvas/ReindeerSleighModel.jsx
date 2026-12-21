@@ -1,4 +1,4 @@
-import { useMemo, useRef } from 'react'
+import { useEffect, useMemo, useRef } from 'react'
 import { createPortal } from '@react-three/fiber'
 import { useGLTF } from '@react-three/drei'
 import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js'
@@ -10,25 +10,38 @@ import { applyToonMaterials } from '../../utils/toonMaterial'
  * Standalone animated Reindeer team + Sleigh + Gifts model (`reindeer-sleigh.glb`).
  * Centered at origin with runners/hooves on `y = 0`, facing `+Z`.
  *
- * Pass `<GrinchModel />` (or any driver) as `children` to automatically mount it onto
- * the sleigh's animated `Grinch_Seat_Anchor` empty node.
+ * - Pass `<GrinchModel />` as `children` to snap him onto `Grinch_Seat_Anchor`.
+ * - Pass `dropAnchorRef` to read the animated blind-spot `Gift_Drop_Anchor` world
+ *   transform for `<FallingGiftsSystem />`.
  */
 export function ReindeerSleighModel({
   actionName = 'Sleigh_Drive',
   playing = true,
   timeScale = 1,
+  onDropAnchorReady = null,
   children,
   ...props
 }) {
   const groupRef = useRef(null)
   const { scene, animations } = useGLTF(ASSETS.models.reindeerSleigh, DRACO_DECODER_PATH)
 
-  const { clonedScene, seatAnchor } = useMemo(() => {
+  const { clonedScene, seatAnchor, dropAnchor } = useMemo(() => {
     const clone = cloneSkinned(scene)
     applyToonMaterials(clone)
-    const anchor = clone.getObjectByName('Grinch_Seat_Anchor') || null
-    return { clonedScene: clone, seatAnchor: anchor }
+    return {
+      clonedScene: clone,
+      seatAnchor: clone.getObjectByName('Grinch_Seat_Anchor') || null,
+      dropAnchor: clone.getObjectByName('Gift_Drop_Anchor') || null,
+    }
   }, [scene])
+
+  useEffect(() => {
+    if (!onDropAnchorReady) return undefined
+    onDropAnchorReady(dropAnchor)
+    return () => {
+      onDropAnchorReady(null)
+    }
+  }, [dropAnchor, onDropAnchorReady])
 
   useModelAnimation(animations, groupRef, { actionName, playing, timeScale })
 

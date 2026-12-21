@@ -29,6 +29,7 @@ export const ASSETS = {
     grinch: getAssetUrl('models/grinch.glb'),
     reindeerSleigh: getAssetUrl('models/reindeer-sleigh.glb'),
     environment: getAssetUrl('models/environment.glb'),
+    gift: getAssetUrl('models/gift.glb'),
   },
   textures: {},
   hdri: {},
