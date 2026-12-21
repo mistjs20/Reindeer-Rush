@@ -5,6 +5,7 @@ import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js
 import { ASSETS, DRACO_DECODER_PATH } from '../../config/assets'
 import { useModelAnimation } from '../../hooks/useModelAnimation'
 import { applyToonMaterials } from '../../utils/toonMaterial'
+import { SleighGiftsInstanced } from './SleighGiftsInstanced'
 
 /**
  * Standalone animated Reindeer team + Sleigh + Gifts model (`reindeer-sleigh.glb`).
@@ -25,11 +26,12 @@ export function ReindeerSleighModel({
   const groupRef = useRef(null)
   const { scene, animations } = useGLTF(ASSETS.models.reindeerSleigh, DRACO_DECODER_PATH)
 
-  const { clonedScene, seatAnchor, dropAnchor } = useMemo(() => {
+  const { clonedScene, sleighMotionRoot, seatAnchor, dropAnchor } = useMemo(() => {
     const clone = cloneSkinned(scene)
     applyToonMaterials(clone)
     return {
       clonedScene: clone,
+      sleighMotionRoot: clone.getObjectByName('Sleigh_Motion_Root') || null,
       seatAnchor: clone.getObjectByName('Grinch_Seat_Anchor') || null,
       dropAnchor: clone.getObjectByName('Gift_Drop_Anchor') || null,
     }
@@ -48,6 +50,12 @@ export function ReindeerSleighModel({
   return (
     <group ref={groupRef} {...props}>
       <primitive object={clonedScene} />
+      {sleighMotionRoot
+        ? createPortal(
+            <SleighGiftsInstanced playing={playing} timeScale={timeScale} />,
+            sleighMotionRoot,
+          )
+        : null}
       {children && seatAnchor ? createPortal(children, seatAnchor) : null}
     </group>
   )

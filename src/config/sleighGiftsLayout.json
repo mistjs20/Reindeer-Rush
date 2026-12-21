@@ -1,0 +1,1543 @@
+{
+  "unitSize": 0.2,
+  "loopDuration": 5.0,
+  "count": 64,
+  "gifts": [
+    {
+      "name": "Gift_L1_R1_C1",
+      "tier": 1,
+      "seed": 1,
+      "hasBow": false,
+      "rotScale": 1.0,
+      "locB": [
+        -0.336,
+        0.068,
+        0.44
+      ],
+      "rotB": [
+        0.0,
+        0.0,
+        -0.22173
+      ],
+      "size": [
+        0.16676,
+        0.19112,
+        0.19554
+      ],
+      "boxMat": "Mat_Gift_Pink",
+      "ribMat": "Mat_Gift_Yellow"
+    },
+    {
+      "name": "Gift_L1_R1_C2",
+      "tier": 1,
+      "seed": 2,
+      "hasBow": false,
+      "rotScale": 1.0,
+      "locB": [
+        -0.112,
+        0.068,
+        0.44
+      ],
+      "rotB": [
+        0.0,
+        0.0,
+        -0.20684
+      ],
+      "size": [
+        0.16082,
+        0.18848,
+        0.19706
+      ],
+      "boxMat": "Mat_Gift_Red",
+      "ribMat": "Mat_Gift_Blue"
+    },
+    {
+      "name": "Gift_L1_R1_C3",
+      "tier": 1,
+      "seed": 3,
+      "hasBow": false,
+      "rotScale": 1.0,
+      "locB": [
+        0.124,
+        0.068,
+        0.44
+      ],
+      "rotB": [
+        0.0,
+        0.0,
+        0.27354
+      ],
+      "size": [
+        0.16414,
+        0.19394,
+        0.19352
+      ],
+      "boxMat": "Mat_Gift_Pink",
+      "ribMat": "Mat_Gift_Red"
+    },
+    {
+      "name": "Gift_L1_R1_C4",
+      "tier": 1,
+      "seed": 4,
+      "hasBow": false,
+      "rotScale": 1.0,
+      "locB": [
+        0.336,
+        0.068,
+        0.44
+      ],
+      "rotB": [
+        0.0,
+        0.0,
+        0.20916
+      ],
+      "size": [
+        0.16456,
+        0.19078,
+        0.19458
+      ],
+      "boxMat": "Mat_Gift_Purple",
+      "ribMat": "Mat_Gift_Pink"
+    },
+    {
+      "name": "Gift_L1_R2_C1",
+      "tier": 1,
+      "seed": 5,
+      "hasBow": false,
+      "rotScale": 1.0,
+      "locB": [
+        -0.336,
+        0.338,
+        0.44
+      ],
+      "rotB": [
+        0.0,
+        0.0,
+        -0.15959
+      ],
+      "size": [
+        0.1609,
+        0.18642,
+        0.20483
+      ],
+      "boxMat": "Mat_Gift_Teal",
+      "ribMat": "Mat_Gift_Yellow"
+    },
+    {
+      "name": "Gift_L1_R2_C2",
+      "tier": 1,
+      "seed": 6,
+      "hasBow": false,
+      "rotScale": 1.0,
+      "locB": [
+        -0.112,
+        0.338,
+        0.44
+      ],
+      "rotB": [
+        0.0,
+        0.0,
+        0.2483
+      ],
+      "size": [
+        0.16729,
+        0.19152,
+        0.20246
+      ],
+      "boxMat": "Mat_Gift_Blue",
+      "ribMat": "Mat_Gift_Yellow"
+    },
+    {
+      "name": "Gift_L1_R2_C3",
+      "tier": 1,
+      "seed": 7,
+      "hasBow": false,
+      "rotScale": 1.0,
+      "locB": [
+        0.124,
+        0.338,
+        0.44
+      ],
+      "rotB": [
+        0.0,
+        0.0,
+        -0.22943
+      ],
+      "size": [
+        0.16293,
+        0.19487,
+        0.19718
+      ],
+      "boxMat": "Mat_Gift_Pink",
+      "ribMat": "Mat_Gift_Yellow"
+    },
+    {
+      "name": "Gift_L1_R2_C4",
+      "tier": 1,
+      "seed": 8,
+      "hasBow": false,
+      "rotScale": 1.0,
+      "locB": [
+        0.336,
+        0.338,
+        0.44
+      ],
+      "rotB": [
+        0.0,
+        0.0,
+        -0.19436
+      ],
+      "size": [
+        0.16251,
+        0.18082,
+        0.19518
+      ],
+      "boxMat": "Mat_Gift_Purple",
+      "ribMat": "Mat_Gift_Pink"
+    },
+    {
+      "name": "Gift_L1_R3_C1",
+      "tier": 1,
+      "seed": 9,
+      "hasBow": false,
+      "rotScale": 1.0,
+      "locB": [
+        -0.336,
+        0.608,
+        0.44
+      ],
+      "rotB": [
+        0.0,
+        0.0,
+        -0.14494
+      ],
+      "size": [
+        0.16239,
+        0.18893,
+        0.20201
+      ],
+      "boxMat": "Mat_Gift_Blue",
+      "ribMat": "Mat_Gift_Yellow"
+    },
+    {
+      "name": "Gift_L1_R3_C2",
+      "tier": 1,
+      "seed": 10,
+      "hasBow": false,
+      "rotScale": 1.0,
+      "locB": [
+        -0.112,
+        0.608,
+        0.44
+      ],
+      "rotB": [
+        0.0,
+        0.0,
+        -0.16276
+      ],
+      "size": [
+        0.16496,
+        0.18163,
+        0.19475
+      ],
+      "boxMat": "Mat_Gift_Pink",
+      "ribMat": "Mat_Gift_Yellow"
+    },
+    {
+      "name": "Gift_L1_R3_C3",
+      "tier": 1,
+      "seed": 11,
+      "hasBow": false,
+      "rotScale": 1.0,
+      "locB": [
+        0.112,
+        0.608,
+        0.44
+      ],
+      "rotB": [
+        0.0,
+        0.0,
+        0.27575
+      ],
+      "size": [
+        0.16163,
+        0.18949,
+        0.20456
+      ],
+      "boxMat": "Mat_Gift_Blue",
+      "ribMat": "Mat_Gift_Red"
+    },
+    {
+      "name": "Gift_L1_R3_C4",
+      "tier": 1,
+      "seed": 12,
+      "hasBow": false,
+      "rotScale": 1.0,
+      "locB": [
+        0.348,
+        0.608,
+        0.44
+      ],
+      "rotB": [
+        0.0,
+        0.0,
+        -0.27872
+      ],
+      "size": [
+        0.16841,
+        0.18961,
+        0.20115
+      ],
+      "boxMat": "Mat_Gift_Yellow",
+      "ribMat": "Mat_Gift_Red"
+    },
+    {
+      "name": "Gift_L2_R1_C1",
+      "tier": 2,
+      "seed": 13,
+      "hasBow": false,
+      "rotScale": 1.0,
+      "locB": [
+        -0.366,
+        0.046,
+        0.657
+      ],
+      "rotB": [
+        0.02035,
+        -0.01389,
+        -0.24389
+      ],
+      "size": [
+        0.16324,
+        0.1542,
+        0.20265
+      ],
+      "boxMat": "Mat_Gift_Teal",
+      "ribMat": "Mat_Gift_Red"
+    },
+    {
+      "name": "Gift_L2_R1_C2",
+      "tier": 2,
+      "seed": 14,
+      "hasBow": false,
+      "rotScale": 1.0,
+      "locB": [
+        -0.122,
+        0.046,
+        0.657
+      ],
+      "rotB": [
+        -0.01728,
+        -0.02271,
+        0.31621
+      ],
+      "size": [
+        0.16285,
+        0.16509,
+        0.19855
+      ],
+      "boxMat": "Mat_Gift_Purple",
+      "ribMat": "Mat_Gift_Yellow"
+    },
+    {
+      "name": "Gift_L2_R1_C3",
+      "tier": 2,
+      "seed": 15,
+      "hasBow": false,
+      "rotScale": 1.0,
+      "locB": [
+        0.122,
+        0.046,
+        0.654
+      ],
+      "rotB": [
+        -0.02147,
+        6e-05,
+        -0.22289
+      ],
+      "size": [
+        0.16319,
+        0.16135,
+        0.19932
+      ],
+      "boxMat": "Mat_Gift_Pink",
+      "ribMat": "Mat_Gift_Yellow"
+    },
+    {
+      "name": "Gift_L2_R1_C4",
+      "tier": 2,
+      "seed": 16,
+      "hasBow": false,
+      "rotScale": 1.0,
+      "locB": [
+        0.366,
+        0.046,
+        0.654
+      ],
+      "rotB": [
+        0.01538,
+        -0.00985,
+        0.32072
+      ],
+      "size": [
+        0.16861,
+        0.15503,
+        0.21154
+      ],
+      "boxMat": "Mat_Gift_Blue",
+      "ribMat": "Mat_Gift_Yellow"
+    },
+    {
+      "name": "Gift_L2_R2_C1",
+      "tier": 2,
+      "seed": 17,
+      "hasBow": false,
+      "rotScale": 1.0,
+      "locB": [
+        -0.366,
+        0.278,
+        0.666
+      ],
+      "rotB": [
+        0.02568,
+        0.01077,
+        0.37335
+      ],
+      "size": [
+        0.16937,
+        0.15787,
+        0.20084
+      ],
+      "boxMat": "Mat_Gift_Blue",
+      "ribMat": "Mat_Gift_Red"
+    },
+    {
+      "name": "Gift_L2_R2_C2",
+      "tier": 2,
+      "seed": 18,
+      "hasBow": false,
+      "rotScale": 1.0,
+      "locB": [
+        -0.122,
+        0.278,
+        0.663
+      ],
+      "rotB": [
+        0.00732,
+        0.01329,
+        0.36382
+      ],
+      "size": [
+        0.16348,
+        0.16011,
+        0.20024
+      ],
+      "boxMat": "Mat_Gift_Blue",
+      "ribMat": "Mat_Gift_Yellow"
+    },
+    {
+      "name": "Gift_L2_R2_C3",
+      "tier": 2,
+      "seed": 19,
+      "hasBow": false,
+      "rotScale": 1.0,
+      "locB": [
+        0.122,
+        0.278,
+        0.657
+      ],
+      "rotB": [
+        -0.01385,
+        -0.0193,
+        -0.22578
+      ],
+      "size": [
+        0.15888,
+        0.16257,
+        0.1939
+      ],
+      "boxMat": "Mat_Gift_Yellow",
+      "ribMat": "Mat_Gift_Red"
+    },
+    {
+      "name": "Gift_L2_R2_C4",
+      "tier": 2,
+      "seed": 20,
+      "hasBow": false,
+      "rotScale": 1.0,
+      "locB": [
+        0.366,
+        0.278,
+        0.657
+      ],
+      "rotB": [
+        -0.0191,
+        0.01321,
+        0.3271
+      ],
+      "size": [
+        0.16788,
+        0.16162,
+        0.20828
+      ],
+      "boxMat": "Mat_Gift_Red",
+      "ribMat": "Mat_Gift_Blue"
+    },
+    {
+      "name": "Gift_L2_R3_C1",
+      "tier": 2,
+      "seed": 21,
+      "hasBow": false,
+      "rotScale": 1.0,
+      "locB": [
+        -0.366,
+        0.51,
+        0.663
+      ],
+      "rotB": [
+        0.00497,
+        -0.00666,
+        -0.13738
+      ],
+      "size": [
+        0.17049,
+        0.15761,
+        0.19744
+      ],
+      "boxMat": "Mat_Gift_Pink",
+      "ribMat": "Mat_Gift_Red"
+    },
+    {
+      "name": "Gift_L2_R3_C2",
+      "tier": 2,
+      "seed": 22,
+      "hasBow": false,
+      "rotScale": 1.0,
+      "locB": [
+        -0.122,
+        0.51,
+        0.663
+      ],
+      "rotB": [
+        0.01164,
+        0.01669,
+        -0.13763
+      ],
+      "size": [
+        0.16338,
+        0.16252,
+        0.189
+      ],
+      "boxMat": "Mat_Gift_Teal",
+      "ribMat": "Mat_Gift_Red"
+    },
+    {
+      "name": "Gift_L2_R3_C3",
+      "tier": 2,
+      "seed": 23,
+      "hasBow": false,
+      "rotScale": 1.0,
+      "locB": [
+        0.122,
+        0.51,
+        0.663
+      ],
+      "rotB": [
+        -0.00396,
+        0.00328,
+        0.22033
+      ],
+      "size": [
+        0.158,
+        0.16157,
+        0.20739
+      ],
+      "boxMat": "Mat_Gift_Teal",
+      "ribMat": "Mat_Gift_Yellow"
+    },
+    {
+      "name": "Gift_L2_R3_C4",
+      "tier": 2,
+      "seed": 24,
+      "hasBow": false,
+      "rotScale": 1.0,
+      "locB": [
+        0.366,
+        0.51,
+        0.66
+      ],
+      "rotB": [
+        0.00458,
+        -0.0091,
+        -0.22427
+      ],
+      "size": [
+        0.17142,
+        0.15329,
+        0.20224
+      ],
+      "boxMat": "Mat_Gift_Green",
+      "ribMat": "Mat_Gift_Red"
+    },
+    {
+      "name": "Gift_L2_R4_C1",
+      "tier": 2,
+      "seed": 25,
+      "hasBow": false,
+      "rotScale": 1.0,
+      "locB": [
+        -0.35136,
+        0.752,
+        0.66
+      ],
+      "rotB": [
+        0.00062,
+        0.01863,
+        -0.16964
+      ],
+      "size": [
+        0.158,
+        0.146,
+        0.20333
+      ],
+      "boxMat": "Mat_Gift_Yellow",
+      "ribMat": "Mat_Gift_Purple"
+    },
+    {
+      "name": "Gift_L2_R4_C2",
+      "tier": 2,
+      "seed": 26,
+      "hasBow": false,
+      "rotScale": 1.0,
+      "locB": [
+        -0.122,
+        0.726,
+        0.654
+      ],
+      "rotB": [
+        0.01347,
+        0.00593,
+        0.13973
+      ],
+      "size": [
+        0.158,
+        0.146,
+        0.20132
+      ],
+      "boxMat": "Mat_Gift_Red",
+      "ribMat": "Mat_Gift_Blue"
+    },
+    {
+      "name": "Gift_L2_R4_C3",
+      "tier": 2,
+      "seed": 27,
+      "hasBow": false,
+      "rotScale": 1.0,
+      "locB": [
+        0.122,
+        0.726,
+        0.663
+      ],
+      "rotB": [
+        -0.00784,
+        -0.00018,
+        -0.20447
+      ],
+      "size": [
+        0.158,
+        0.146,
+        0.19229
+      ],
+      "boxMat": "Mat_Gift_Yellow",
+      "ribMat": "Mat_Gift_Purple"
+    },
+    {
+      "name": "Gift_L2_R4_C4",
+      "tier": 2,
+      "seed": 28,
+      "hasBow": false,
+      "rotScale": 1.0,
+      "locB": [
+        0.35136,
+        0.726,
+        0.66
+      ],
+      "rotB": [
+        0.01661,
+        -0.00864,
+        0.2119
+      ],
+      "size": [
+        0.158,
+        0.146,
+        0.20969
+      ],
+      "boxMat": "Mat_Gift_Yellow",
+      "ribMat": "Mat_Gift_Red"
+    },
+    {
+      "name": "Gift_L3_R1_C1",
+      "tier": 3,
+      "seed": 29,
+      "hasBow": false,
+      "rotScale": 1.0,
+      "locB": [
+        -0.392,
+        0.1,
+        0.883
+      ],
+      "rotB": [
+        0.02146,
+        0.01005,
+        0.50325
+      ],
+      "size": [
+        0.16676,
+        0.15702,
+        0.19887
+      ],
+      "boxMat": "Mat_Gift_Purple",
+      "ribMat": "Mat_Gift_Pink"
+    },
+    {
+      "name": "Gift_L3_R1_C2",
+      "tier": 3,
+      "seed": 30,
+      "hasBow": false,
+      "rotScale": 1.0,
+      "locB": [
+        -0.131,
+        0.08,
+        0.883
+      ],
+      "rotB": [
+        -0.03127,
+        0.0207,
+        -0.30343
+      ],
+      "size": [
+        0.16636,
+        0.16122,
+        0.1963
+      ],
+      "boxMat": "Mat_Gift_Purple",
+      "ribMat": "Mat_Gift_Yellow"
+    },
+    {
+      "name": "Gift_L3_R1_C3",
+      "tier": 3,
+      "seed": 31,
+      "hasBow": false,
+      "rotScale": 1.0,
+      "locB": [
+        0.101,
+        0.108,
+        0.871
+      ],
+      "rotB": [
+        0.00175,
+        -0.02038,
+        -0.5174
+      ],
+      "size": [
+        0.15415,
+        0.16553,
+        0.19863
+      ],
+      "boxMat": "Mat_Gift_Yellow",
+      "ribMat": "Mat_Gift_Red"
+    },
+    {
+      "name": "Gift_L3_R1_C4",
+      "tier": 3,
+      "seed": 32,
+      "hasBow": false,
+      "rotScale": 1.0,
+      "locB": [
+        0.392,
+        0.088,
+        0.889
+      ],
+      "rotB": [
+        -0.03692,
+        -0.02221,
+        -0.46417
+      ],
+      "size": [
+        0.16509,
+        0.15348,
+        0.20292
+      ],
+      "boxMat": "Mat_Gift_Blue",
+      "ribMat": "Mat_Gift_Red"
+    },
+    {
+      "name": "Gift_L3_R2_C1",
+      "tier": 3,
+      "seed": 33,
+      "hasBow": false,
+      "rotScale": 1.0,
+      "locB": [
+        -0.392,
+        0.328,
+        0.889
+      ],
+      "rotB": [
+        -0.02255,
+        -0.01944,
+        0.55516
+      ],
+      "size": [
+        0.16577,
+        0.15503,
+        0.19154
+      ],
+      "boxMat": "Mat_Gift_Yellow",
+      "ribMat": "Mat_Gift_Purple"
+    },
+    {
+      "name": "Gift_L3_R2_C2",
+      "tier": 3,
+      "seed": 34,
+      "hasBow": false,
+      "rotScale": 1.0,
+      "locB": [
+        -0.131,
+        0.31,
+        0.883
+      ],
+      "rotB": [
+        0.01273,
+        -0.01392,
+        -0.39266
+      ],
+      "size": [
+        0.15571,
+        0.16505,
+        0.18873
+      ],
+      "boxMat": "Mat_Gift_Yellow",
+      "ribMat": "Mat_Gift_Red"
+    },
+    {
+      "name": "Gift_L3_R2_C3",
+      "tier": 3,
+      "seed": 35,
+      "hasBow": false,
+      "rotScale": 1.0,
+      "locB": [
+        0.161,
+        0.338,
+        0.889
+      ],
+      "rotB": [
+        -0.02043,
+        -0.01149,
+        0.29318
+      ],
+      "size": [
+        0.16718,
+        0.15729,
+        0.2008
+      ],
+      "boxMat": "Mat_Gift_Purple",
+      "ribMat": "Mat_Gift_Pink"
+    },
+    {
+      "name": "Gift_L3_R2_C4",
+      "tier": 3,
+      "seed": 36,
+      "hasBow": false,
+      "rotScale": 1.0,
+      "locB": [
+        0.404,
+        0.328,
+        0.883
+      ],
+      "rotB": [
+        0.0009,
+        0.00756,
+        0.50817
+      ],
+      "size": [
+        0.16426,
+        0.15983,
+        0.19693
+      ],
+      "boxMat": "Mat_Gift_Green",
+      "ribMat": "Mat_Gift_Yellow"
+    },
+    {
+      "name": "Gift_L3_R3_C1",
+      "tier": 3,
+      "seed": 37,
+      "hasBow": false,
+      "rotScale": 1.0,
+      "locB": [
+        -0.392,
+        0.572,
+        0.886
+      ],
+      "rotB": [
+        -0.0374,
+        0.02832,
+        0.30399
+      ],
+      "size": [
+        0.16043,
+        0.16493,
+        0.1929
+      ],
+      "boxMat": "Mat_Gift_Green",
+      "ribMat": "Mat_Gift_Yellow"
+    },
+    {
+      "name": "Gift_L3_R3_C2",
+      "tier": 3,
+      "seed": 38,
+      "hasBow": false,
+      "rotScale": 1.0,
+      "locB": [
+        -0.131,
+        0.554,
+        0.874
+      ],
+      "rotB": [
+        0.00553,
+        0.01611,
+        0.47378
+      ],
+      "size": [
+        0.16941,
+        0.15102,
+        0.19649
+      ],
+      "boxMat": "Mat_Gift_Blue",
+      "ribMat": "Mat_Gift_Red"
+    },
+    {
+      "name": "Gift_L3_R3_C3",
+      "tier": 3,
+      "seed": 39,
+      "hasBow": false,
+      "rotScale": 0.518,
+      "locB": [
+        0.131,
+        0.568,
+        0.889
+      ],
+      "rotB": [
+        -0.01332,
+        -0.02869,
+        -0.52157
+      ],
+      "size": [
+        0.16839,
+        0.15817,
+        0.18989
+      ],
+      "boxMat": "Mat_Gift_Yellow",
+      "ribMat": "Mat_Gift_Purple"
+    },
+    {
+      "name": "Gift_L3_R3_C4",
+      "tier": 3,
+      "seed": 40,
+      "hasBow": false,
+      "rotScale": 1.0,
+      "locB": [
+        0.392,
+        0.572,
+        0.889
+      ],
+      "rotB": [
+        -0.01456,
+        0.02453,
+        -0.38335
+      ],
+      "size": [
+        0.1545,
+        0.16106,
+        0.20037
+      ],
+      "boxMat": "Mat_Gift_Red",
+      "ribMat": "Mat_Gift_Blue"
+    },
+    {
+      "name": "Gift_L3_R4_C1",
+      "tier": 3,
+      "seed": 41,
+      "hasBow": false,
+      "rotScale": 1.0,
+      "locB": [
+        -0.392,
+        0.832,
+        0.883
+      ],
+      "rotB": [
+        -0.00053,
+        0.03402,
+        -0.34623
+      ],
+      "size": [
+        0.158,
+        0.142,
+        0.19556
+      ],
+      "boxMat": "Mat_Gift_Teal",
+      "ribMat": "Mat_Gift_Yellow"
+    },
+    {
+      "name": "Gift_L3_R4_C2",
+      "tier": 3,
+      "seed": 42,
+      "hasBow": false,
+      "rotScale": 1.0,
+      "locB": [
+        -0.131,
+        0.78,
+        0.877
+      ],
+      "rotB": [
+        -0.01493,
+        0.03123,
+        -0.21066
+      ],
+      "size": [
+        0.158,
+        0.142,
+        0.19248
+      ],
+      "boxMat": "Mat_Gift_Red",
+      "ribMat": "Mat_Gift_Yellow"
+    },
+    {
+      "name": "Gift_L3_R4_C3",
+      "tier": 3,
+      "seed": 43,
+      "hasBow": false,
+      "rotScale": 0.518,
+      "locB": [
+        0.109,
+        0.792,
+        0.877
+      ],
+      "rotB": [
+        0.02563,
+        -0.00914,
+        0.26303
+      ],
+      "size": [
+        0.15751,
+        0.142,
+        0.19574
+      ],
+      "boxMat": "Mat_Gift_Teal",
+      "ribMat": "Mat_Gift_Yellow"
+    },
+    {
+      "name": "Gift_L3_R4_C4",
+      "tier": 3,
+      "seed": 44,
+      "hasBow": false,
+      "rotScale": 1.0,
+      "locB": [
+        0.392,
+        0.806,
+        0.889
+      ],
+      "rotB": [
+        -0.0154,
+        0.00708,
+        0.2558
+      ],
+      "size": [
+        0.158,
+        0.142,
+        0.20897
+      ],
+      "boxMat": "Mat_Gift_Teal",
+      "ribMat": "Mat_Gift_Red"
+    },
+    {
+      "name": "Gift_L4_F1",
+      "tier": 4,
+      "seed": 45,
+      "hasBow": false,
+      "rotScale": 1.0,
+      "locB": [
+        -0.345,
+        0.12,
+        1.105
+      ],
+      "rotB": [
+        0.04887,
+        -0.04363,
+        0.61609
+      ],
+      "size": [
+        0.192,
+        0.164,
+        0.208
+      ],
+      "boxMat": "Mat_Gift_Yellow",
+      "ribMat": "Mat_Gift_Purple"
+    },
+    {
+      "name": "Gift_L4_F2",
+      "tier": 4,
+      "seed": 46,
+      "hasBow": false,
+      "rotScale": 1.0,
+      "locB": [
+        -0.015,
+        0.115,
+        1.096
+      ],
+      "rotB": [
+        -0.05236,
+        0.0384,
+        -0.89082
+      ],
+      "size": [
+        0.174,
+        0.188,
+        0.186
+      ],
+      "boxMat": "Mat_Gift_Red",
+      "ribMat": "Mat_Gift_Yellow"
+    },
+    {
+      "name": "Gift_L4_F3",
+      "tier": 4,
+      "seed": 47,
+      "hasBow": false,
+      "rotScale": 0.72,
+      "locB": [
+        0.34,
+        0.13,
+        1.12
+      ],
+      "rotB": [
+        0.04363,
+        0.05585,
+        0.52047
+      ],
+      "size": [
+        0.194,
+        0.162,
+        0.214
+      ],
+      "boxMat": "Mat_Gift_Blue",
+      "ribMat": "Mat_Gift_Red"
+    },
+    {
+      "name": "Gift_L4_MF1",
+      "tier": 4,
+      "seed": 48,
+      "hasBow": true,
+      "rotScale": 0.373,
+      "locB": [
+        -0.415,
+        0.37,
+        1.111
+      ],
+      "rotB": [
+        -0.04538,
+        -0.05236,
+        -0.62791
+      ],
+      "size": [
+        0.166,
+        0.176,
+        0.192
+      ],
+      "boxMat": "Mat_Gift_Blue",
+      "ribMat": "Mat_Gift_Red"
+    },
+    {
+      "name": "Gift_L4_MF2",
+      "tier": 4,
+      "seed": 49,
+      "hasBow": false,
+      "rotScale": 1.0,
+      "locB": [
+        -0.145,
+        0.345,
+        1.096
+      ],
+      "rotB": [
+        0.05585,
+        -0.03491,
+        1.07629
+      ],
+      "size": [
+        0.182,
+        0.16,
+        0.214
+      ],
+      "boxMat": "Mat_Gift_Green",
+      "ribMat": "Mat_Gift_Red"
+    },
+    {
+      "name": "Gift_L4_MF3",
+      "tier": 4,
+      "seed": 50,
+      "hasBow": false,
+      "rotScale": 1.0,
+      "locB": [
+        0.14,
+        0.375,
+        1.117
+      ],
+      "rotB": [
+        -0.0384,
+        0.05236,
+        -0.75385
+      ],
+      "size": [
+        0.162,
+        0.178,
+        0.188
+      ],
+      "boxMat": "Mat_Gift_Pink",
+      "ribMat": "Mat_Gift_Yellow"
+    },
+    {
+      "name": "Gift_L4_MF4",
+      "tier": 4,
+      "seed": 51,
+      "hasBow": true,
+      "rotScale": 0.72,
+      "locB": [
+        0.437,
+        0.377,
+        1.105
+      ],
+      "rotB": [
+        0.05236,
+        0.04189,
+        0.73519
+      ],
+      "size": [
+        0.178,
+        0.162,
+        0.206
+      ],
+      "boxMat": "Mat_Gift_Green",
+      "ribMat": "Mat_Gift_Red"
+    },
+    {
+      "name": "Gift_L4_MR1",
+      "tier": 4,
+      "seed": 52,
+      "hasBow": false,
+      "rotScale": 0.373,
+      "locB": [
+        -0.36,
+        0.6,
+        1.108
+      ],
+      "rotB": [
+        0.04887,
+        -0.05585,
+        0.94619
+      ],
+      "size": [
+        0.18,
+        0.16,
+        0.212
+      ],
+      "boxMat": "Mat_Gift_Red",
+      "ribMat": "Mat_Gift_Blue"
+    },
+    {
+      "name": "Gift_L4_MR2",
+      "tier": 4,
+      "seed": 53,
+      "hasBow": false,
+      "rotScale": 1.0,
+      "locB": [
+        -0.015,
+        0.528,
+        1.105
+      ],
+      "rotB": [
+        -0.05585,
+        0.03491,
+        -0.5642
+      ],
+      "size": [
+        0.182,
+        0.158,
+        0.194
+      ],
+      "boxMat": "Mat_Gift_Purple",
+      "ribMat": "Mat_Gift_Yellow"
+    },
+    {
+      "name": "Gift_L4_MR3",
+      "tier": 4,
+      "seed": 54,
+      "hasBow": false,
+      "rotScale": 1.0,
+      "locB": [
+        0.365,
+        0.605,
+        1.117
+      ],
+      "rotB": [
+        0.04363,
+        0.05236,
+        -1.13293
+      ],
+      "size": [
+        0.17,
+        0.178,
+        0.214
+      ],
+      "boxMat": "Mat_Gift_Green",
+      "ribMat": "Mat_Gift_Red"
+    },
+    {
+      "name": "Gift_L4_RR1",
+      "tier": 4,
+      "seed": 55,
+      "hasBow": true,
+      "rotScale": 1.0,
+      "locB": [
+        -0.34,
+        0.855,
+        1.108
+      ],
+      "rotB": [
+        0.05236,
+        -0.04363,
+        -0.71271
+      ],
+      "size": [
+        0.172,
+        0.152,
+        0.206
+      ],
+      "boxMat": "Mat_Gift_Blue",
+      "ribMat": "Mat_Gift_Yellow"
+    },
+    {
+      "name": "Gift_L4_RR2",
+      "tier": 4,
+      "seed": 56,
+      "hasBow": false,
+      "rotScale": 1.0,
+      "locB": [
+        0.01,
+        0.773,
+        1.099
+      ],
+      "rotB": [
+        -0.04189,
+        0.04538,
+        0.5313
+      ],
+      "size": [
+        0.172,
+        0.144,
+        0.216
+      ],
+      "boxMat": "Mat_Gift_Green",
+      "ribMat": "Mat_Gift_Red"
+    },
+    {
+      "name": "Gift_L4_RR3",
+      "tier": 4,
+      "seed": 57,
+      "hasBow": true,
+      "rotScale": 1.0,
+      "locB": [
+        0.34,
+        0.855,
+        1.123
+      ],
+      "rotB": [
+        0.05236,
+        0.04363,
+        0.64136
+      ],
+      "size": [
+        0.172,
+        0.152,
+        0.208
+      ],
+      "boxMat": "Mat_Gift_Teal",
+      "ribMat": "Mat_Gift_Yellow"
+    },
+    {
+      "name": "Gift_L5_Top_1",
+      "tier": 5,
+      "seed": 58,
+      "hasBow": true,
+      "rotScale": 1.0,
+      "locB": [
+        -0.3,
+        0.21,
+        1.343
+      ],
+      "rotB": [
+        0.06109,
+        -0.05585,
+        -0.74955
+      ],
+      "size": [
+        0.18,
+        0.164,
+        0.202
+      ],
+      "boxMat": "Mat_Gift_Purple",
+      "ribMat": "Mat_Gift_Pink"
+    },
+    {
+      "name": "Gift_L5_Top_2",
+      "tier": 5,
+      "seed": 59,
+      "hasBow": true,
+      "rotScale": 1.0,
+      "locB": [
+        0.025,
+        0.195,
+        1.304
+      ],
+      "rotB": [
+        -0.05236,
+        0.05934,
+        1.03276
+      ],
+      "size": [
+        0.168,
+        0.178,
+        0.184
+      ],
+      "boxMat": "Mat_Gift_Teal",
+      "ribMat": "Mat_Gift_Red"
+    },
+    {
+      "name": "Gift_L5_Top_3",
+      "tier": 5,
+      "seed": 60,
+      "hasBow": true,
+      "rotScale": 1.0,
+      "locB": [
+        0.32,
+        0.229,
+        1.361
+      ],
+      "rotB": [
+        0.05585,
+        0.06109,
+        -0.56787
+      ],
+      "size": [
+        0.182,
+        0.162,
+        0.21
+      ],
+      "boxMat": "Mat_Gift_Red",
+      "ribMat": "Mat_Gift_Yellow"
+    },
+    {
+      "name": "Gift_L5_Top_4",
+      "tier": 5,
+      "seed": 61,
+      "hasBow": true,
+      "rotScale": 1.0,
+      "locB": [
+        -0.31,
+        0.505,
+        1.343
+      ],
+      "rotB": [
+        -0.05934,
+        -0.04887,
+        1.01898
+      ],
+      "size": [
+        0.174,
+        0.168,
+        0.218
+      ],
+      "boxMat": "Mat_Gift_Purple",
+      "ribMat": "Mat_Gift_Yellow"
+    },
+    {
+      "name": "Gift_L5_Top_5",
+      "tier": 5,
+      "seed": 62,
+      "hasBow": true,
+      "rotScale": 0.72,
+      "locB": [
+        -0.015,
+        0.455,
+        1.337
+      ],
+      "rotB": [
+        0.06283,
+        -0.0384,
+        -1.25016
+      ],
+      "size": [
+        0.184,
+        0.158,
+        0.194
+      ],
+      "boxMat": "Mat_Gift_Pink",
+      "ribMat": "Mat_Gift_Red"
+    },
+    {
+      "name": "Gift_L5_Top_6",
+      "tier": 5,
+      "seed": 63,
+      "hasBow": true,
+      "rotScale": 1.0,
+      "locB": [
+        0.315,
+        0.56,
+        1.364
+      ],
+      "rotB": [
+        -0.04887,
+        0.06283,
+        0.67332
+      ],
+      "size": [
+        0.17,
+        0.174,
+        0.206
+      ],
+      "boxMat": "Mat_Gift_Red",
+      "ribMat": "Mat_Gift_Blue"
+    },
+    {
+      "name": "Gift_L5_Top_7",
+      "tier": 5,
+      "seed": 64,
+      "hasBow": true,
+      "rotScale": 0.72,
+      "locB": [
+        0.015,
+        0.745,
+        1.346
+      ],
+      "rotB": [
+        0.05934,
+        -0.05236,
+        0.73363
+      ],
+      "size": [
+        0.17,
+        0.148,
+        0.198
+      ],
+      "boxMat": "Mat_Gift_Pink",
+      "ribMat": "Mat_Gift_Yellow"
+    }
+  ]
+}
