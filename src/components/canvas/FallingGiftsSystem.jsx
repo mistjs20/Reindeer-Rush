@@ -10,7 +10,7 @@ const PUFF_POOL_SIZE = 32
 const GRAVITY = -13.5
 const GROUND_HALF_HEIGHT = 0.112
 const MAX_DISTANCE_BEHIND = 18.0
-const SLIP_DURATION = 0.30
+const SLIP_DURATION = 0.28
 const HALF_PI = Math.PI / 2
 
 /**
@@ -270,10 +270,12 @@ export function FallingGiftsSystem({
             slot.phase = 'slipping'
             slot.age = 0
             slot.bounces = 0
-            slot.baseScale = 0.86 + Math.random() * 0.22
-            slot.sideOffset = (Math.random() - 0.5) * 0.16
-            slot.lipApexY = 0.34 + Math.random() * 0.04
-            slot.lipBackDist = 0.35 + Math.random() * 0.05
+            slot.baseScale = 0.84 + Math.random() * 0.18
+            // Stay tightly inside the ±0.115m blind spot flanked by the tall rear-corner gift towers
+            slot.sideOffset = (Math.random() - 0.5) * 0.11
+            // Crests just over the Z=1.182 gold rim (center≈1.31) while staying BELOW the Z=1.43 rear gift wall!
+            slot.lipApexY = 0.275 + Math.random() * 0.030
+            slot.lipBackDist = 0.27 + Math.random() * 0.04
             slot.maxAge = Math.max(2.8, 5.8 - speed * 0.16)
 
             slot.backDir.copy(s.backward)
@@ -281,20 +283,19 @@ export function FallingGiftsSystem({
             slot.pos
               .copy(s.worldPos)
               .addScaledVector(s.right, slot.sideOffset)
-              .addScaledVector(s.backward, -0.06)
             slot.spawnPos.copy(slot.pos)
 
             slot.slipRotStart.set(
-              (Math.random() - 0.5) * 0.25,
+              (Math.random() - 0.5) * 0.22,
               Math.random() * Math.PI * 2,
-              (Math.random() - 0.5) * 0.25,
+              (Math.random() - 0.5) * 0.22,
             )
             slot.rot.copy(slot.slipRotStart)
             slot.vel.set(0, 0, 0)
 
             grp.position.copy(slot.pos)
             grp.rotation.copy(slot.rot)
-            grp.scale.setScalar(slot.baseScale * 0.58)
+            grp.scale.setScalar(slot.baseScale * 0.45)
             grp.visible = true
           }
         }
@@ -312,19 +313,19 @@ export function FallingGiftsSystem({
 
       slot.age += dt
 
-      // PHASE 1: Gently jostle & tip over the rear wooden sleigh rim from the hidden blind spot
+      // PHASE 1: Slide unseen from inside the brimming rear-rim blind spot and spill over the gold lip
       if (slot.phase === 'slipping') {
         const u = Math.min(1, slot.age / SLIP_DURATION)
-        // Crests cleanly above the gold rim trim around u≈0.68, then already pitches downward by u=1.0
-        const rise = Math.sin(u * Math.PI * 0.74)
-        const slideBack = -0.06 + (0.55 * u * u + 0.45 * u) * (slot.lipBackDist + 0.06)
+        // Crosses the gold rim cleanly around u≈0.55 below the tall rear gift wall, pitching downward by u=1.0
+        const rise = Math.sin(u * Math.PI * 0.78)
+        const slideBack = (0.55 * u * u + 0.45 * u) * slot.lipBackDist
 
         if (hasAnchor) {
           slot.backDir.copy(s.backward)
           slot.rightDir.copy(s.right)
           slot.pos
             .copy(s.worldPos)
-            .addScaledVector(s.right, slot.sideOffset * (1 + u * 0.55))
+            .addScaledVector(s.right, slot.sideOffset * (1 + u * 0.5))
             .addScaledVector(s.backward, slideBack)
           slot.pos.y += rise * slot.lipApexY
           slot.spawnPos.copy(s.worldPos)
@@ -334,12 +335,13 @@ export function FallingGiftsSystem({
 
         // Natural backward tipping tilt as it spills over the rim
         slot.rot.set(
-          slot.slipRotStart.x - u * 0.95,
+          slot.slipRotStart.x - u * 1.0,
           slot.slipRotStart.y + u * 0.35,
-          slot.slipRotStart.z + Math.sign(slot.sideOffset || 1) * u * 0.24,
+          slot.slipRotStart.z + Math.sign(slot.sideOffset || 1) * u * 0.22,
         )
 
-        const emergeScale = slot.baseScale * (0.58 + 0.42 * Math.min(1, u * 1.65))
+        // Ramp to full size while still hidden behind the tall rear-corner gifts & wooden rim (before u=0.55)
+        const emergeScale = slot.baseScale * (0.45 + 0.55 * Math.min(1, u * 2.0))
         grp.position.copy(slot.pos)
         grp.rotation.copy(slot.rot)
         grp.scale.setScalar(emergeScale)
@@ -348,13 +350,13 @@ export function FallingGiftsSystem({
         if (u >= 1) {
           slot.phase = 'falling'
           const slipSpeed = Math.min(2.6, 0.9 + speed * 0.15) + Math.random() * 0.25
-          const driftSide = (slot.sideOffset * 2.0) + (Math.random() - 0.5) * 0.35
+          const driftSide = (slot.sideOffset * 2.2) + (Math.random() - 0.5) * 0.38
           slot.vel
             .copy(slot.backDir)
             .multiplyScalar(slipSpeed)
             .addScaledVector(slot.rightDir, driftSide)
-          // Already moving slightly downward off the lip — zero upward throw!
-          slot.vel.y = -(0.55 + Math.random() * 0.35)
+          // Already moving cleanly downward off the lip — zero upward throw!
+          slot.vel.y = -(0.75 + Math.random() * 0.35)
 
           // Weighty, natural backward tumble spin
           const tumbleRate = 3.2 + Math.min(speed * 0.22, 2.2) + Math.random() * 1.3
