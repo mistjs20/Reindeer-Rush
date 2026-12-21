@@ -245,7 +245,8 @@ def optimize_and_apply_modifiers(objs):
         if obj.type != "MESH" or not obj.data:
             continue
 
-        if obj.data.users > 1:
+        non_arm_mods_pre = [m for m in obj.modifiers if m.type != "ARMATURE"]
+        if obj.data.users > 1 and non_arm_mods_pre:
             obj.data = obj.data.copy()
 
         bpy.ops.object.select_all(action="DESELECT")
@@ -398,6 +399,156 @@ def export_asset(blend_filename, collection_name, glb_filename, default_clip_nam
     }
 
 
+def export_reusable_gift_prefab(glb_filename):
+    """Export one centered, ultra-lightweight Draco gift box prefab (`gift.glb`)
+    built from the same beveled box + ribbons + cartoon bow + SOLIDIFY outline,
+    with named slots (`Mat_Gift_Box`, `Mat_Gift_Ribbon`, `Mat_ToonOutline`) so
+    Three.js can spawn unlimited random-color falling gifts with zero duplicate geometry."""
+    import bmesh
+    from mathutils import Matrix
+
+    glb_path = os.path.join(MODELS_OUT_DIR, glb_filename)
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+
+    def make_placeholder_mat(name, rgb, backface_cull=False):
+        m = bpy.data.materials.new(name=name)
+        m.use_nodes = True
+        nt = m.node_tree
+        nt.nodes.clear()
+        out = nt.nodes.new("ShaderNodeOutputMaterial")
+        bsdf = nt.nodes.new("ShaderNodeBsdfPrincipled")
+        bsdf.inputs["Base Color"].default_value = (*rgb, 1.0)
+        bsdf.inputs["Roughness"].default_value = 0.85
+        nt.links.new(bsdf.outputs["BSDF"], out.inputs["Surface"])
+        m.use_backface_culling = backface_cull
+        return m
+
+    mat_box = make_placeholder_mat("Mat_Gift_Box", (0.62, 0.085, 0.075), False)
+    mat_rib = make_placeholder_mat("Mat_Gift_Ribbon", (0.88, 0.61, 0.115), False)
+    mat_out = make_placeholder_mat("Mat_ToonOutline", (0.0091, 0.007, 0.008), True)
+
+    w, d, h = 0.22, 0.21, 0.22
+    pad = 0.0045
+    mesh = bpy.data.meshes.new("Gift_Prefab_Mesh")
+    mesh.materials.append(mat_box)
+    mesh.materials.append(mat_rib)
+    mesh.materials.append(mat_out)
+
+    bm = bmesh.new()
+    # Centered around (0, 0, 0) so mid-air tumbling rotates around the center of mass!
+    # Box body
+    ret = bmesh.ops.create_cube(bm, size=1.0)
+    verts = ret["verts"]
+    bmesh.ops.transform(bm, matrix=Matrix.Diagonal((w, d, h, 1.0)), verts=verts)
+    edges = list({e for v in verts for e in v.link_edges})
+    bev = bmesh.ops.bevel(bm, geom=edges, offset=0.010, offset_type="OFFSET", segments=1, profile=0.5, affect="EDGES", clamp_overlap=True)
+    all_v = set(verts) | set(bev.get("verts", []))
+    for f in bm.faces:
+        if all(v in all_v for v in f.verts):
+            f.material_index = 0
+            f.smooth = False
+
+    # Cross ribbons (all 6 sides wrapped since falling gifts tumble upside-down too!)
+    rw = min(w, d) * 0.195
+    for rx, ry, rz in ((rw, d + pad * 2, h + pad * 2), (w + pad * 2, rw, h + pad * 2)):
+        rret = bmesh.ops.create_cube(bm, size=1.0)
+        rverts = rret["verts"]
+        bmesh.ops.transform(bm, matrix=Matrix.Diagonal((rx, ry, rz, 1.0)), verts=rverts)
+        rvset = set(rverts)
+        for f in bm.faces:
+            if all(v in rvset for v in f.verts):
+                f.material_index = 1
+                f.smooth = False
+
+    # Cute cartoon bow on +Z top face
+    top_z = h * 0.5 + pad
+    scale_xy = 1.05
+    # Center knot
+    kret = bmesh.ops.create_cube(bm, size=1.0)
+    kverts = kret["verts"]
+    bmesh.ops.transform(
+        bm,
+        matrix=Matrix.Translation((0.0, 0.0, top_z + 0.011 * scale_xy))
+        @ Matrix.Diagonal((0.032 * scale_xy, 0.030 * scale_xy, 0.022 * scale_xy, 1.0)),
+        verts=kverts,
+    )
+    kvset = set(kverts)
+    for f in bm.faces:
+        if all(v in kvset for v in f.verts):
+            f.material_index = 1
+            f.smooth = False
+
+    # 2 cartoon loops
+    loop_len = 0.068 * scale_xy
+    loop_h = 0.044 * scale_xy
+    half_depth = 0.015 * scale_xy
+    profile = [
+        (0.008 * scale_xy, 0.005 * scale_xy),
+        (0.038 * scale_xy, loop_h * 0.92),
+        (loop_len * 0.92, loop_h * 1.00),
+        (loop_len * 1.00, loop_h * 0.55),
+        (loop_len * 0.72, 0.006 * scale_xy),
+        (0.010 * scale_xy, 0.002 * scale_xy),
+    ]
+    n = len(profile)
+    for sign in (-1.0, 1.0):
+        fr = [bm.verts.new((sign * r, -half_depth, top_z + zo)) for r, zo in profile]
+        bk = [bm.verts.new((sign * r, +half_depth, top_z + zo)) for r, zo in profile]
+        for i in range(n):
+            j = (i + 1) % n
+            face = bm.faces.new((fr[i], fr[j], bk[j], bk[i]) if sign > 0 else (bk[i], bk[j], fr[j], fr[i]))
+            face.material_index = 1
+            face.smooth = True
+        ff = bm.faces.new(fr if sign > 0 else list(reversed(fr)))
+        fb = bm.faces.new(list(reversed(bk)) if sign > 0 else bk)
+        ff.material_index = fb.material_index = 1
+        ff.smooth = fb.smooth = False
+
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    bm.to_mesh(mesh)
+    bm.free()
+    mesh.validate(verbose=False)
+
+    obj = bpy.data.objects.new("Gift_Prefab", mesh)
+    bpy.context.scene.collection.objects.link(obj)
+    mod = obj.modifiers.new(name="ToonOutline", type="SOLIDIFY")
+    mod.thickness = -0.0042
+    mod.offset = 1.0
+    mod.use_even_offset = True
+    mod.use_flip_normals = True
+    mod.material_offset = 2
+
+    bpy.ops.object.select_all(action="DESELECT")
+    obj.select_set(True)
+    bpy.context.view_layer.objects.active = obj
+    bpy.ops.object.modifier_apply(modifier=mod.name)
+    obj.data.validate(verbose=False)
+    obj.data.calc_loop_triangles()
+    tris = len(obj.data.loop_triangles)
+
+    bpy.ops.export_scene.gltf(
+        filepath=glb_path,
+        export_format="GLB",
+        use_selection=True,
+        export_yup=True,
+        export_apply=False,
+        export_materials="EXPORT",
+        export_animations=False,
+        export_draco_mesh_compression_enable=True,
+        export_draco_mesh_compression_level=6,
+        export_draco_position_quantization=14,
+        export_draco_normal_quantization=10,
+        export_draco_texcoord_quantization=12,
+    )
+    return {
+        "source": "procedural_prefab",
+        "output": glb_filename,
+        "size_kb": round(os.path.getsize(glb_path) / 1024, 1),
+        "meshes": 1,
+        "total_tris": tris,
+    }
+
+
 def main():
     palette = {}
     report = {}
@@ -415,6 +566,8 @@ def main():
             report[glb_file] = {"skipped": f"{blend_path} not found"}
             continue
         report[glb_file] = export_asset(blend_file, col_name, glb_file, clip_name, palette, export_animations=has_anim)
+
+    report["gift.glb"] = export_reusable_gift_prefab("gift.glb")
 
     with open(PALETTE_OUT_PATH, "w", encoding="utf-8") as f:
         json.dump(palette, f, indent=2, sort_keys=True)

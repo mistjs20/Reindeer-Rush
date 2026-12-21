@@ -13,6 +13,10 @@ export function ShowcaseHUD({
   onTogglePlaying,
   timeScale,
   onTimeScaleChange,
+  cartSpeed,
+  onCartSpeedChange,
+  fallingGifts,
+  onToggleFallingGifts,
   grinchParanoid,
   onToggleGrinchParanoid,
 }) {
@@ -43,7 +47,7 @@ export function ShowcaseHUD({
 
       <div className="hud-controls">
         <label className="hud-slider">
-          <span>Speed: {timeScale.toFixed(1)}x</span>
+          <span>Anim: {timeScale.toFixed(1)}x</span>
           <input
             type="range"
             min="0.2"
@@ -53,6 +57,28 @@ export function ShowcaseHUD({
             onChange={(e) => onTimeScaleChange(Number(e.target.value))}
           />
         </label>
+
+        <label className="hud-slider">
+          <span>Cart Speed: {cartSpeed.toFixed(1)} m/s</span>
+          <input
+            type="range"
+            min="1.0"
+            max="14.0"
+            step="0.5"
+            value={cartSpeed}
+            onChange={(e) => onCartSpeedChange(Number(e.target.value))}
+          />
+        </label>
+      </div>
+
+      <div className="hud-controls">
+        <button
+          type="button"
+          className={`hud-btn ${fallingGifts ? 'hud-btn-active' : ''}`}
+          onClick={onToggleFallingGifts}
+        >
+          Falling Gifts: {fallingGifts ? 'ON' : 'OFF'}
+        </button>
 
         <button
           type="button"
