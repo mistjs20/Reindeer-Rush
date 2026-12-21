@@ -1,14 +1,18 @@
-import { useMemo, useRef } from 'react'
+import { useEffect, useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import { useGLTF } from '@react-three/drei'
 import * as THREE from 'three'
 import { ASSETS, DRACO_DECODER_PATH } from '../../config/assets'
-import { getToonMaterial } from '../../utils/toonMaterial'
+import {
+  getGiftPaletteIndex,
+  getInstancedGiftToonMaterial,
+  getToonMaterial,
+} from '../../utils/toonMaterial'
 
 const GIFT_POOL_SIZE = 14
 const PUFF_POOL_SIZE = 32
 const GRAVITY = -13.5
-const GROUND_HALF_HEIGHT = 0.112
+const GROUND_HALF_HEIGHT = 0.104
 const MAX_DISTANCE_BEHIND = 18.0
 const SLIP_DURATION = 0.28
 const HALF_PI = Math.PI / 2
@@ -44,8 +48,8 @@ function createGiftSlot() {
     bounces: 0,
     baseScale: 1,
     sideOffset: 0,
-    lipApexY: 0.24,
-    lipBackDist: 0.29,
+    lipApexY: 0.28,
+    lipBackDist: 0.28,
     slipRotStart: new THREE.Euler(),
     pos: new THREE.Vector3(),
     spawnPos: new THREE.Vector3(),
@@ -71,18 +75,14 @@ function createPuffSlot() {
   }
 }
 
+const ZERO_MAT = new THREE.Matrix4().makeScale(0, 0, 0)
+
 /**
- * Pooled, zero-allocation endless stream of gifts naturally slipping & falling
- * off the back of the moving sleigh onto the snow road.
+ * 100% GPU-instanced (`THREE.InstancedMesh`), zero-allocation endless stream of
+ * gifts naturally slipping & falling off the back of the moving sleigh onto the snow road.
  *
- * Motion phases:
- * 1. `slipping`: Emerges unseen from `Gift_Drop_Anchor` (hidden behind the rear pile
- *    & below the rear wooden rim) and gently tips over the sleigh's back lip.
- * 2. `falling`: Drops naturally under gravity (no cannon-throw launch!) with gentle
- *    air drag and weighty backward tipping tumble.
- * 3. Ground impact: Spawns tiny toon snow puffs, executes a crisp low snow bounce,
- *    gets swept backward by the moving road at exact `cartSpeed`, and settles flat
- *    onto a box face before fading cleanly far behind.
+ * Renders ALL 14 pooled falling gifts (with bows & toon outlines) + ALL 32 outlined
+ * snow impact puffs in just **7 GPU draw calls total** using the shared 6.2 KB `gift.glb`.
  */
 export function FallingGiftsSystem({
   anchorRef,
@@ -94,21 +94,47 @@ export function FallingGiftsSystem({
   const { scene } = useGLTF(ASSETS.models.gift, DRACO_DECODER_PATH)
 
   const parts = useMemo(() => {
-    let boxGeo = null
-    let ribbonGeo = null
-    let outlineGeo = null
+    let rawBoxGeo = null
+    let rawRibbonGeo = null
+    let rawBoxOutlineGeo = null
+    let rawBowGeo = null
+    let rawBowOutlineGeo = null
 
     scene.traverse((obj) => {
       if (!obj.isMesh || !obj.geometry) return
       const matName = obj.material?.name || ''
       if (matName.startsWith('Mat_Gift_Box')) {
-        boxGeo = obj.geometry
+        rawBoxGeo = obj.geometry
       } else if (matName.startsWith('Mat_Gift_Ribbon')) {
-        ribbonGeo = obj.geometry
-      } else if (matName.startsWith('Mat_ToonOutline')) {
-        outlineGeo = obj.geometry
+        rawRibbonGeo = obj.geometry
+      } else if (matName.startsWith('Mat_ToonOutline_Box')) {
+        rawBoxOutlineGeo = obj.geometry
+      } else if (matName.startsWith('Mat_Gift_Bow')) {
+        rawBowGeo = obj.geometry
+      } else if (matName.startsWith('Mat_ToonOutline_Bow')) {
+        rawBowOutlineGeo = obj.geometry
       }
     })
+
+    if (!rawBoxGeo || !rawRibbonGeo) return null
+
+    const boxPaletteAttr = new THREE.InstancedBufferAttribute(new Float32Array(GIFT_POOL_SIZE), 1)
+    const ribPaletteAttr = new THREE.InstancedBufferAttribute(new Float32Array(GIFT_POOL_SIZE), 1)
+    const bowPaletteAttr = new THREE.InstancedBufferAttribute(new Float32Array(GIFT_POOL_SIZE), 1)
+
+    const boxGeo = rawBoxGeo.clone()
+    boxGeo.setAttribute('aGiftPaletteIdx', boxPaletteAttr)
+
+    const ribbonGeo = rawRibbonGeo.clone()
+    ribbonGeo.setAttribute('aGiftPaletteIdx', ribPaletteAttr)
+
+    const boxOutlineGeo = rawBoxOutlineGeo ? rawBoxOutlineGeo.clone() : null
+
+    const bowGeo = rawBowGeo ? rawBowGeo.clone() : null
+    if (bowGeo) {
+      bowGeo.setAttribute('aGiftPaletteIdx', bowPaletteAttr)
+    }
+    const bowOutlineGeo = rawBowOutlineGeo ? rawBowOutlineGeo.clone() : null
 
     const puffGeo = new THREE.IcosahedronGeometry(0.072, 0)
     const puffMat = new THREE.MeshBasicMaterial({ color: '#ffffff' })
@@ -121,10 +147,11 @@ export function FallingGiftsSystem({
     return {
       boxGeo,
       ribbonGeo,
-      outlineGeo,
+      boxOutlineGeo,
+      bowGeo,
+      bowOutlineGeo,
+      instancedMat: getInstancedGiftToonMaterial(),
       outlineMat: getToonMaterial('Mat_ToonOutline'),
-      defaultBoxMat: getToonMaterial('Mat_Gift_Red'),
-      defaultRibbonMat: getToonMaterial('Mat_Gift_Yellow'),
       puffGeo,
       puffMat,
       puffOutlineGeo,
@@ -132,18 +159,48 @@ export function FallingGiftsSystem({
     }
   }, [scene])
 
-  const giftGroupRefs = useRef([])
-  const boxMeshRefs = useRef([])
-  const ribbonMeshRefs = useRef([])
-  const puffMeshRefs = useRef([])
+  useEffect(() => {
+    if (!parts) return undefined
+    return () => {
+      parts.boxGeo?.dispose()
+      parts.ribbonGeo?.dispose()
+      parts.boxOutlineGeo?.dispose()
+      parts.bowGeo?.dispose()
+      parts.bowOutlineGeo?.dispose()
+      parts.puffGeo?.dispose()
+      parts.puffMat?.dispose()
+      parts.puffOutlineGeo?.dispose()
+      parts.puffOutlineMat?.dispose()
+    }
+  }, [parts])
+
+  const boxInstRef = useRef(null)
+  const ribInstRef = useRef(null)
+  const boxOutInstRef = useRef(null)
+  const bowInstRef = useRef(null)
+  const bowOutInstRef = useRef(null)
+  const puffInstRef = useRef(null)
+  const puffOutInstRef = useRef(null)
 
   const giftPoolRef = useRef(null)
   const puffPoolRef = useRef(null)
   const scratchRef = useRef(null)
   const spawnTimerRef = useRef(0.35)
   const lastComboRef = useRef(-1)
+  const clearedOnceRef = useRef(false)
 
   useFrame((_, rawDelta) => {
+    if (!parts) return
+    const boxInst = boxInstRef.current
+    const ribInst = ribInstRef.current
+    if (!boxInst || !ribInst) return
+
+    const boxOutInst = boxOutInstRef.current
+    const bowInst = bowInstRef.current
+    const bowOutInst = bowOutInstRef.current
+    const puffInst = puffInstRef.current
+    const puffOutInst = puffOutInstRef.current
+
     if (!giftPoolRef.current) {
       giftPoolRef.current = Array.from({ length: GIFT_POOL_SIZE }, createGiftSlot)
     }
@@ -158,6 +215,11 @@ export function FallingGiftsSystem({
         right: new THREE.Vector3(),
         targetVel: new THREE.Vector3(),
         deltaPos: new THREE.Vector3(),
+        quat: new THREE.Quaternion(),
+        scale: new THREE.Vector3(),
+        bowPos: new THREE.Vector3(),
+        mat4: new THREE.Matrix4(),
+        idQuat: new THREE.Quaternion(),
       }
     }
 
@@ -165,20 +227,60 @@ export function FallingGiftsSystem({
     const puffs = puffPoolRef.current
     const s = scratchRef.current
 
+    if (!clearedOnceRef.current) {
+      for (let i = 0; i < GIFT_POOL_SIZE; i += 1) {
+        boxInst.setMatrixAt(i, ZERO_MAT)
+        ribInst.setMatrixAt(i, ZERO_MAT)
+        if (boxOutInst) boxOutInst.setMatrixAt(i, ZERO_MAT)
+        if (bowInst) bowInst.setMatrixAt(i, ZERO_MAT)
+        if (bowOutInst) bowOutInst.setMatrixAt(i, ZERO_MAT)
+      }
+      for (let i = 0; i < PUFF_POOL_SIZE; i += 1) {
+        if (puffInst) puffInst.setMatrixAt(i, ZERO_MAT)
+        if (puffOutInst) puffOutInst.setMatrixAt(i, ZERO_MAT)
+      }
+      boxInst.instanceMatrix.needsUpdate = true
+      ribInst.instanceMatrix.needsUpdate = true
+      if (boxOutInst) boxOutInst.instanceMatrix.needsUpdate = true
+      if (bowInst) bowInst.instanceMatrix.needsUpdate = true
+      if (bowOutInst) bowOutInst.instanceMatrix.needsUpdate = true
+      if (puffInst) puffInst.instanceMatrix.needsUpdate = true
+      if (puffOutInst) puffOutInst.instanceMatrix.needsUpdate = true
+      clearedOnceRef.current = true
+    }
+
     if (!enabled) {
+      let dirtyG = false
       for (let i = 0; i < GIFT_POOL_SIZE; i += 1) {
         if (gifts[i].active) {
           gifts[i].active = false
-          const grp = giftGroupRefs.current[i]
-          if (grp) grp.visible = false
+          boxInst.setMatrixAt(i, ZERO_MAT)
+          ribInst.setMatrixAt(i, ZERO_MAT)
+          if (boxOutInst) boxOutInst.setMatrixAt(i, ZERO_MAT)
+          if (bowInst) bowInst.setMatrixAt(i, ZERO_MAT)
+          if (bowOutInst) bowOutInst.setMatrixAt(i, ZERO_MAT)
+          dirtyG = true
         }
       }
+      let dirtyP = false
       for (let i = 0; i < PUFF_POOL_SIZE; i += 1) {
         if (puffs[i].active) {
           puffs[i].active = false
-          const pm = puffMeshRefs.current[i]
-          if (pm) pm.visible = false
+          if (puffInst) puffInst.setMatrixAt(i, ZERO_MAT)
+          if (puffOutInst) puffOutInst.setMatrixAt(i, ZERO_MAT)
+          dirtyP = true
         }
+      }
+      if (dirtyG) {
+        boxInst.instanceMatrix.needsUpdate = true
+        ribInst.instanceMatrix.needsUpdate = true
+        if (boxOutInst) boxOutInst.instanceMatrix.needsUpdate = true
+        if (bowInst) bowInst.instanceMatrix.needsUpdate = true
+        if (bowOutInst) bowOutInst.instanceMatrix.needsUpdate = true
+      }
+      if (dirtyP) {
+        if (puffInst) puffInst.instanceMatrix.needsUpdate = true
+        if (puffOutInst) puffOutInst.instanceMatrix.needsUpdate = true
       }
       return
     }
@@ -196,8 +298,6 @@ export function FallingGiftsSystem({
       for (let pIdx = 0; pIdx < PUFF_POOL_SIZE && spawned < 4; pIdx += 1) {
         const pf = puffs[pIdx]
         if (pf.active) continue
-        const mesh = puffMeshRefs.current[pIdx]
-        if (!mesh) continue
         pf.active = true
         pf.age = 0
         pf.maxAge = 0.40 + Math.random() * 0.14
@@ -214,14 +314,11 @@ export function FallingGiftsSystem({
           .multiplyScalar(speed * 0.96 + Math.cos(angle) * 0.55)
           .addScaledVector(rightDir, Math.sin(angle) * 0.85)
         pf.vel.y = 0.95 + Math.random() * 0.45
-        mesh.position.copy(pf.pos)
-        mesh.scale.setScalar(pf.baseScale)
-        mesh.visible = true
         spawned += 1
       }
     }
 
-    // 1. Update live anchor transform once per frame (used for spawning + smooth lip slip)
+    // 1. Update live anchor transform once per frame
     let hasAnchor = false
     if (anchor) {
       anchor.updateWorldMatrix(true, false)
@@ -245,6 +342,8 @@ export function FallingGiftsSystem({
       hasAnchor = true
     }
 
+    let paletteDirty = false
+
     // 2. One-by-one spawn timer (scales gently with cart speed)
     if (hasAnchor) {
       spawnTimerRef.current -= dt
@@ -252,71 +351,73 @@ export function FallingGiftsSystem({
         const freeIdx = gifts.findIndex((g) => !g.active)
         if (freeIdx !== -1) {
           const slot = gifts[freeIdx]
-          const grp = giftGroupRefs.current[freeIdx]
-          if (grp) {
-            let comboIdx = Math.floor(Math.random() * CART_GIFT_COMBOS.length)
-            if (comboIdx === lastComboRef.current) {
-              comboIdx = (comboIdx + 1) % CART_GIFT_COMBOS.length
-            }
-            lastComboRef.current = comboIdx
-            const [boxMatName, ribbonMatName] = CART_GIFT_COMBOS[comboIdx]
-
-            const boxMesh = boxMeshRefs.current[freeIdx]
-            const ribbonMesh = ribbonMeshRefs.current[freeIdx]
-            if (boxMesh) boxMesh.material = getToonMaterial(boxMatName) || parts.defaultBoxMat
-            if (ribbonMesh) ribbonMesh.material = getToonMaterial(ribbonMatName) || parts.defaultRibbonMat
-
-            slot.active = true
-            slot.phase = 'slipping'
-            slot.age = 0
-            slot.bounces = 0
-            slot.baseScale = 0.84 + Math.random() * 0.18
-            // Stay tightly inside the ±0.115m blind spot flanked by the tall rear-corner gift towers
-            slot.sideOffset = (Math.random() - 0.5) * 0.11
-            // Crests just over the Z=1.182 gold rim (center≈1.31) while staying BELOW the Z=1.43 rear gift wall!
-            slot.lipApexY = 0.275 + Math.random() * 0.030
-            slot.lipBackDist = 0.27 + Math.random() * 0.04
-            slot.maxAge = Math.max(2.8, 5.8 - speed * 0.16)
-
-            slot.backDir.copy(s.backward)
-            slot.rightDir.copy(s.right)
-            slot.pos
-              .copy(s.worldPos)
-              .addScaledVector(s.right, slot.sideOffset)
-            slot.spawnPos.copy(slot.pos)
-
-            slot.slipRotStart.set(
-              (Math.random() - 0.5) * 0.22,
-              Math.random() * Math.PI * 2,
-              (Math.random() - 0.5) * 0.22,
-            )
-            slot.rot.copy(slot.slipRotStart)
-            slot.vel.set(0, 0, 0)
-
-            grp.position.copy(slot.pos)
-            grp.rotation.copy(slot.rot)
-            grp.scale.setScalar(slot.baseScale * 0.45)
-            grp.visible = true
+          let comboIdx = Math.floor(Math.random() * CART_GIFT_COMBOS.length)
+          if (comboIdx === lastComboRef.current) {
+            comboIdx = (comboIdx + 1) % CART_GIFT_COMBOS.length
           }
+          lastComboRef.current = comboIdx
+          const [boxMatName, ribbonMatName] = CART_GIFT_COMBOS[comboIdx]
+
+          const boxAttr = boxInst.geometry.getAttribute('aGiftPaletteIdx')
+          const ribAttr = ribInst.geometry.getAttribute('aGiftPaletteIdx')
+          const bowAttr = bowInst?.geometry.getAttribute('aGiftPaletteIdx')
+          const ribIdx = getGiftPaletteIndex(ribbonMatName)
+          if (boxAttr) boxAttr.setX(freeIdx, getGiftPaletteIndex(boxMatName))
+          if (ribAttr) ribAttr.setX(freeIdx, ribIdx)
+          if (bowAttr) bowAttr.setX(freeIdx, ribIdx)
+          paletteDirty = true
+
+          slot.active = true
+          slot.phase = 'slipping'
+          slot.age = 0
+          slot.bounces = 0
+          slot.baseScale = 0.92 + Math.random() * 0.16
+          // Stay tightly inside the ±0.11m blind spot flanked by the brimming 4th-row rear gifts
+          slot.sideOffset = (Math.random() - 0.5) * 0.10
+          // Crests just over the Z=1.182 gold lip while staying BELOW the Z=1.53 overflowing mound!
+          slot.lipApexY = 0.275 + Math.random() * 0.030
+          slot.lipBackDist = 0.27 + Math.random() * 0.04
+          slot.maxAge = Math.max(2.8, 5.8 - speed * 0.16)
+
+          slot.backDir.copy(s.backward)
+          slot.rightDir.copy(s.right)
+          slot.pos.copy(s.worldPos).addScaledVector(s.right, slot.sideOffset)
+          slot.spawnPos.copy(slot.pos)
+
+          slot.slipRotStart.set(
+            (Math.random() - 0.5) * 0.22,
+            Math.random() * Math.PI * 2,
+            (Math.random() - 0.5) * 0.22,
+          )
+          slot.rot.copy(slot.slipRotStart)
+          slot.vel.set(0, 0, 0)
         }
         const baseInterval = Math.max(0.75, 1.75 - speed * 0.07)
         spawnTimerRef.current = baseInterval * (0.82 + Math.random() * 0.36)
       }
     }
 
-    // 3. Step all active pooled gifts
+    if (paletteDirty) {
+      const boxAttr = boxInst.geometry.getAttribute('aGiftPaletteIdx')
+      const ribAttr = ribInst.geometry.getAttribute('aGiftPaletteIdx')
+      const bowAttr = bowInst?.geometry.getAttribute('aGiftPaletteIdx')
+      if (boxAttr) boxAttr.needsUpdate = true
+      if (ribAttr) ribAttr.needsUpdate = true
+      if (bowAttr) bowAttr.needsUpdate = true
+    }
+
+    // 3. Step all active pooled instanced gifts
+    let giftsDirty = false
     for (let i = 0; i < GIFT_POOL_SIZE; i += 1) {
       const slot = gifts[i]
       if (!slot.active) continue
-      const grp = giftGroupRefs.current[i]
-      if (!grp) continue
+      giftsDirty = true
 
       slot.age += dt
+      let finalScale = slot.baseScale
 
-      // PHASE 1: Slide unseen from inside the brimming rear-rim blind spot and spill over the gold lip
       if (slot.phase === 'slipping') {
         const u = Math.min(1, slot.age / SLIP_DURATION)
-        // Crosses the gold rim cleanly around u≈0.55 below the tall rear gift wall, pitching downward by u=1.0
         const rise = Math.sin(u * Math.PI * 0.78)
         const slideBack = (0.55 * u * u + 0.45 * u) * slot.lipBackDist
 
@@ -333,32 +434,24 @@ export function FallingGiftsSystem({
           slot.pos.addScaledVector(slot.backDir, dt * 1.1)
         }
 
-        // Natural backward tipping tilt as it spills over the rim
         slot.rot.set(
           slot.slipRotStart.x - u * 1.0,
           slot.slipRotStart.y + u * 0.35,
           slot.slipRotStart.z + Math.sign(slot.sideOffset || 1) * u * 0.22,
         )
 
-        // Ramp to full size while still hidden behind the tall rear-corner gifts & wooden rim (before u=0.55)
-        const emergeScale = slot.baseScale * (0.45 + 0.55 * Math.min(1, u * 2.0))
-        grp.position.copy(slot.pos)
-        grp.rotation.copy(slot.rot)
-        grp.scale.setScalar(emergeScale)
+        finalScale = slot.baseScale * (0.45 + 0.55 * Math.min(1, u * 2.0))
 
-        // Release into natural gravity drop the moment it tips clear past the back rim
         if (u >= 1) {
           slot.phase = 'falling'
           const slipSpeed = Math.min(2.6, 0.9 + speed * 0.15) + Math.random() * 0.25
-          const driftSide = (slot.sideOffset * 2.2) + (Math.random() - 0.5) * 0.38
+          const driftSide = slot.sideOffset * 2.2 + (Math.random() - 0.5) * 0.38
           slot.vel
             .copy(slot.backDir)
             .multiplyScalar(slipSpeed)
             .addScaledVector(slot.rightDir, driftSide)
-          // Already moving cleanly downward off the lip — zero upward throw!
           slot.vel.y = -(0.75 + Math.random() * 0.35)
 
-          // Weighty, natural backward tumble spin
           const tumbleRate = 3.2 + Math.min(speed * 0.22, 2.2) + Math.random() * 1.3
           slot.angVel.set(
             -tumbleRate,
@@ -366,14 +459,9 @@ export function FallingGiftsSystem({
             (Math.random() - 0.5) * 2.4,
           )
         }
-        continue
-      }
-
-      // PHASE 2: Natural gravity fall & snow impact bounce
-      if (slot.phase === 'falling') {
+      } else if (slot.phase === 'falling') {
         slot.vel.y += GRAVITY * dt
 
-        // Subtle air resistance gently pulling the falling box backward relative to the speeding sleigh
         s.targetVel.copy(slot.backDir).multiplyScalar(speed * 0.72)
         const airDrag = Math.min(1, dt * 1.15)
         slot.vel.x += (s.targetVel.x - slot.vel.x) * airDrag
@@ -394,7 +482,6 @@ export function FallingGiftsSystem({
           }
 
           if (slot.bounces < 2 && impactVy > 0.85) {
-            // Crisp low bounce on packed snow + immediate road-speed sweep behind the moving cart!
             slot.vel.y = Math.min(1.85, impactVy * (slot.bounces === 0 ? 0.34 : 0.26))
             s.targetVel.copy(slot.backDir).multiplyScalar(speed * 0.94)
             slot.vel.x = THREE.MathUtils.lerp(slot.vel.x, s.targetVel.x, 0.72)
@@ -404,7 +491,6 @@ export function FallingGiftsSystem({
             slot.angVel.z *= 0.68
             slot.bounces += 1
           } else {
-            // Settle onto the moving snow road and snap cleanly to nearest flat face!
             slot.phase = 'settled'
             slot.vel.y = 0
             slot.vel.copy(slot.backDir).multiplyScalar(speed)
@@ -414,7 +500,6 @@ export function FallingGiftsSystem({
           }
         }
       } else if (slot.phase === 'settled') {
-        // PHASE 3: Resting flat on the snow road, receding smoothly at exact `cartSpeed`
         slot.vel.copy(slot.backDir).multiplyScalar(speed)
         slot.pos.addScaledVector(slot.vel, dt)
         slot.pos.y = GROUND_HALF_HEIGHT
@@ -426,36 +511,60 @@ export function FallingGiftsSystem({
         slot.angVel.y *= Math.max(0, 1 - dt * 5.0)
       }
 
-      // Recycle smoothly once far behind the sleigh
-      s.deltaPos.subVectors(slot.pos, slot.spawnPos)
-      const distBehind = Math.max(0, s.deltaPos.dot(slot.backDir))
-      const fadeByAge = Math.max(0, Math.min(1, (slot.maxAge - slot.age) / 0.45))
-      const fadeByDist = Math.max(0, Math.min(1, (MAX_DISTANCE_BEHIND - distBehind) / 2.8))
-      const finalScale = slot.baseScale * Math.min(fadeByAge, fadeByDist)
+      if (slot.phase !== 'slipping') {
+        s.deltaPos.subVectors(slot.pos, slot.spawnPos)
+        const distBehind = Math.max(0, s.deltaPos.dot(slot.backDir))
+        const fadeByAge = Math.max(0, Math.min(1, (slot.maxAge - slot.age) / 0.45))
+        const fadeByDist = Math.max(0, Math.min(1, (MAX_DISTANCE_BEHIND - distBehind) / 2.8))
+        finalScale = slot.baseScale * Math.min(fadeByAge, fadeByDist)
 
-      if (finalScale <= 0.01 || slot.age >= slot.maxAge || distBehind >= MAX_DISTANCE_BEHIND) {
-        slot.active = false
-        grp.visible = false
-        continue
+        if (finalScale <= 0.01 || slot.age >= slot.maxAge || distBehind >= MAX_DISTANCE_BEHIND) {
+          slot.active = false
+          boxInst.setMatrixAt(i, ZERO_MAT)
+          ribInst.setMatrixAt(i, ZERO_MAT)
+          if (boxOutInst) boxOutInst.setMatrixAt(i, ZERO_MAT)
+          if (bowInst) bowInst.setMatrixAt(i, ZERO_MAT)
+          if (bowOutInst) bowOutInst.setMatrixAt(i, ZERO_MAT)
+          continue
+        }
       }
 
-      grp.position.copy(slot.pos)
-      grp.rotation.copy(slot.rot)
-      grp.scale.setScalar(finalScale)
+      s.quat.setFromEuler(slot.rot)
+      s.scale.setScalar(finalScale)
+      s.mat4.compose(slot.pos, s.quat, s.scale)
+      boxInst.setMatrixAt(i, s.mat4)
+      ribInst.setMatrixAt(i, s.mat4)
+      if (boxOutInst) boxOutInst.setMatrixAt(i, s.mat4)
+
+      if (bowInst) {
+        s.bowPos.set(0, 0.1042 * finalScale, 0).applyQuaternion(s.quat).add(slot.pos)
+        s.mat4.compose(s.bowPos, s.quat, s.scale)
+        bowInst.setMatrixAt(i, s.mat4)
+        if (bowOutInst) bowOutInst.setMatrixAt(i, s.mat4)
+      }
     }
 
-    // 4. Step tiny snow impact puff particles
+    if (giftsDirty) {
+      boxInst.instanceMatrix.needsUpdate = true
+      ribInst.instanceMatrix.needsUpdate = true
+      if (boxOutInst) boxOutInst.instanceMatrix.needsUpdate = true
+      if (bowInst) bowInst.instanceMatrix.needsUpdate = true
+      if (bowOutInst) bowOutInst.instanceMatrix.needsUpdate = true
+    }
+
+    // 4. Step instanced snow impact puff particles
+    let puffsDirty = false
     for (let i = 0; i < PUFF_POOL_SIZE; i += 1) {
       const pf = puffs[i]
       if (!pf.active) continue
-      const mesh = puffMeshRefs.current[i]
-      if (!mesh) continue
+      puffsDirty = true
 
       pf.age += dt
       const t = pf.age / pf.maxAge
       if (t >= 1) {
         pf.active = false
-        mesh.visible = false
+        if (puffInst) puffInst.setMatrixAt(i, ZERO_MAT)
+        if (puffOutInst) puffOutInst.setMatrixAt(i, ZERO_MAT)
         continue
       }
 
@@ -463,61 +572,70 @@ export function FallingGiftsSystem({
       pf.pos.addScaledVector(pf.vel, dt)
       if (pf.pos.y < 0.03) pf.pos.y = 0.03
 
-      // Pop up fast, then shrink cleanly away
-      const puffScale = pf.baseScale * Math.sin(t * Math.PI) * 1.15
-      mesh.position.copy(pf.pos)
-      mesh.scale.setScalar(Math.max(0.001, puffScale))
+      const puffScale = Math.max(0.001, pf.baseScale * Math.sin(t * Math.PI) * 1.15)
+      s.scale.setScalar(puffScale)
+      s.mat4.compose(pf.pos, s.idQuat, s.scale)
+      if (puffInst) puffInst.setMatrixAt(i, s.mat4)
+      if (puffOutInst) puffOutInst.setMatrixAt(i, s.mat4)
+    }
+
+    if (puffsDirty) {
+      if (puffInst) puffInst.instanceMatrix.needsUpdate = true
+      if (puffOutInst) puffOutInst.instanceMatrix.needsUpdate = true
     }
   })
 
-  if (!parts.boxGeo || !parts.ribbonGeo) return null
+  if (!parts) return null
 
   return (
-    <group name="Falling_Gifts_System">
-      {Array.from({ length: GIFT_POOL_SIZE }, (_, idx) => (
-        <group
-          key={`gift-${idx}`}
-          ref={(el) => {
-            giftGroupRefs.current[idx] = el
-          }}
-          visible={false}
-        >
-          <mesh
-            ref={(el) => {
-              boxMeshRefs.current[idx] = el
-            }}
-            geometry={parts.boxGeo}
-            material={parts.defaultBoxMat}
-            castShadow
-            receiveShadow
-          />
-          <mesh
-            ref={(el) => {
-              ribbonMeshRefs.current[idx] = el
-            }}
-            geometry={parts.ribbonGeo}
-            material={parts.defaultRibbonMat}
-            castShadow
-            receiveShadow
-          />
-          {parts.outlineGeo && parts.outlineMat && (
-            <mesh geometry={parts.outlineGeo} material={parts.outlineMat} />
-          )}
-        </group>
-      ))}
-
-      {Array.from({ length: PUFF_POOL_SIZE }, (_, idx) => (
-        <group
-          key={`puff-${idx}`}
-          ref={(el) => {
-            puffMeshRefs.current[idx] = el
-          }}
-          visible={false}
-        >
-          <mesh geometry={parts.puffGeo} material={parts.puffMat} />
-          <mesh geometry={parts.puffOutlineGeo} material={parts.puffOutlineMat} />
-        </group>
-      ))}
+    <group name="Falling_Gifts_Instanced_System">
+      <instancedMesh
+        ref={boxInstRef}
+        args={[parts.boxGeo, parts.instancedMat, GIFT_POOL_SIZE]}
+        castShadow
+        receiveShadow
+        frustumCulled={false}
+      />
+      <instancedMesh
+        ref={ribInstRef}
+        args={[parts.ribbonGeo, parts.instancedMat, GIFT_POOL_SIZE]}
+        castShadow
+        receiveShadow
+        frustumCulled={false}
+      />
+      {parts.boxOutlineGeo && parts.outlineMat && (
+        <instancedMesh
+          ref={boxOutInstRef}
+          args={[parts.boxOutlineGeo, parts.outlineMat, GIFT_POOL_SIZE]}
+          frustumCulled={false}
+        />
+      )}
+      {parts.bowGeo && (
+        <instancedMesh
+          ref={bowInstRef}
+          args={[parts.bowGeo, parts.instancedMat, GIFT_POOL_SIZE]}
+          castShadow
+          receiveShadow
+          frustumCulled={false}
+        />
+      )}
+      {parts.bowOutlineGeo && parts.outlineMat && (
+        <instancedMesh
+          ref={bowOutInstRef}
+          args={[parts.bowOutlineGeo, parts.outlineMat, GIFT_POOL_SIZE]}
+          frustumCulled={false}
+        />
+      )}
+      <instancedMesh
+        ref={puffInstRef}
+        args={[parts.puffGeo, parts.puffMat, PUFF_POOL_SIZE]}
+        frustumCulled={false}
+      />
+      <instancedMesh
+        ref={puffOutInstRef}
+        args={[parts.puffOutlineGeo, parts.puffOutlineMat, PUFF_POOL_SIZE]}
+        frustumCulled={false}
+      />
     </group>
   )
 }

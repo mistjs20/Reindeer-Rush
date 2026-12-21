@@ -22,6 +22,7 @@ ASSETS_DIR = os.environ.get(
 )
 MODELS_OUT_DIR = os.path.join(PROJECT_DIR, "public", "game-assets", "models")
 PALETTE_OUT_PATH = os.path.join(PROJECT_DIR, "src", "config", "toonPalette.json")
+GIFTS_LAYOUT_OUT_PATH = os.path.join(PROJECT_DIR, "src", "config", "sleighGiftsLayout.json")
 
 os.makedirs(MODELS_OUT_DIR, exist_ok=True)
 os.makedirs(os.path.dirname(PALETTE_OUT_PATH), exist_ok=True)
@@ -210,15 +211,16 @@ def convert_materials_for_gltf(palette):
         mat.use_backface_culling = bool(entry.get("backfaceCull", False))
 
 
-def collect_collection_objects(collection_name):
+def collect_collection_objects(collection_name, extra_skip_collections=None):
     col = bpy.data.collections.get(collection_name)
     if not col:
         raise ValueError(f"Collection '{collection_name}' not found in {bpy.data.filepath}")
+    skip = SKIP_COLLECTIONS | (set(extra_skip_collections) if extra_skip_collections else set())
     objs = []
     seen = set()
 
     def walk(c):
-        if c.name in SKIP_COLLECTIONS:
+        if c.name in skip:
             return
         for o in c.objects:
             if o.name not in seen and o.type not in ("CAMERA", "LIGHT"):
@@ -229,6 +231,50 @@ def collect_collection_objects(collection_name):
 
     walk(col)
     return objs
+
+
+def extract_sleigh_gifts_layout():
+    """Extract every instanced gift inside the `Gifts` collection into a compact JSON manifest
+    so Three.js can render all 60+ sleigh gifts using GPU `InstancedMesh` (only 5 draw calls!)
+    instead of baking 60+ individual meshes & animation tracks into `reindeer-sleigh.glb`."""
+    gifts_col = bpy.data.collections.get("Gifts")
+    if not gifts_col:
+        return None
+
+    items = []
+    for o in sorted(gifts_col.objects, key=lambda x: x.name):
+        if o.type != "MESH" or not o.name.startswith("Gift_"):
+            continue
+        loc = list(o["rr_base_loc"]) if "rr_base_loc" in o else [round(v, 5) for v in o.location]
+        rot = list(o["rr_base_rot"]) if "rr_base_rot" in o else [round(v, 5) for v in o.rotation_euler]
+        size = list(o["rr_size"]) if "rr_size" in o else [round(0.20 * v, 5) for v in o.scale]
+        box_mat = str(o["rr_box_mat"]) if "rr_box_mat" in o else (
+            o.material_slots[0].material.name if len(o.material_slots) > 0 and o.material_slots[0].material else "Mat_Gift_Red"
+        )
+        rib_mat = str(o["rr_rib_mat"]) if "rr_rib_mat" in o else (
+            o.material_slots[1].material.name if len(o.material_slots) > 1 and o.material_slots[1].material else "Mat_Gift_Yellow"
+        )
+        items.append({
+            "name": o.name,
+            "tier": int(o["rr_tier"]) if "rr_tier" in o else 1,
+            "seed": int(o["rr_seed"]) if "rr_seed" in o else len(items) + 1,
+            "hasBow": bool(o["rr_has_bow"]) if "rr_has_bow" in o else ("Bow" in (o.data.name if o.data else "")),
+            "rotScale": round(float(o["rr_rot_scale"]), 4) if "rr_rot_scale" in o else 1.0,
+            "locB": [round(float(v), 5) for v in loc],
+            "rotB": [round(float(v), 5) for v in rot],
+            "size": [round(float(v), 5) for v in size],
+            "boxMat": box_mat,
+            "ribMat": rib_mat,
+        })
+
+    scene = bpy.context.scene
+    loop_duration = round((scene.frame_end - scene.frame_start + 1) / max(1, scene.render.fps), 4)
+    return {
+        "unitSize": 0.20,
+        "loopDuration": loop_duration,
+        "count": len(items),
+        "gifts": items,
+    }
 
 
 def optimize_and_apply_modifiers(objs):
@@ -337,7 +383,16 @@ def choose_animation_mode(objs, default_scene_clip):
     return "SCENE", default_scene_clip
 
 
-def export_asset(blend_filename, collection_name, glb_filename, default_clip_name, palette, export_animations=True):
+def export_asset(
+    blend_filename,
+    collection_name,
+    glb_filename,
+    default_clip_name,
+    palette,
+    export_animations=True,
+    extra_skip_collections=None,
+    extract_gifts_layout=False,
+):
     blend_path = os.path.join(ASSETS_DIR, blend_filename)
     glb_path = os.path.join(MODELS_OUT_DIR, glb_filename)
 
@@ -345,9 +400,10 @@ def export_asset(blend_filename, collection_name, glb_filename, default_clip_nam
     bpy.context.scene.frame_set(bpy.context.scene.frame_start)
 
     extract_materials_into(palette)
+    gifts_layout = extract_sleigh_gifts_layout() if extract_gifts_layout else None
     convert_materials_for_gltf(palette)
 
-    objs = collect_collection_objects(collection_name)
+    objs = collect_collection_objects(collection_name, extra_skip_collections=extra_skip_collections)
     stats = optimize_and_apply_modifiers(objs)
 
     bpy.ops.object.select_all(action="DESELECT")
@@ -390,20 +446,29 @@ def export_asset(blend_filename, collection_name, glb_filename, default_clip_nam
             kwargs["export_nla_strips_merged_animation_name"] = clip_name
 
     bpy.ops.export_scene.gltf(**kwargs)
-    return {
+    if gifts_layout is not None:
+        with open(GIFTS_LAYOUT_OUT_PATH, "w", encoding="utf-8") as f:
+            json.dump(gifts_layout, f, indent=2)
+            f.write("\n")
+
+    res = {
         "source": blend_filename,
         "output": glb_filename,
         "size_kb": round(os.path.getsize(glb_path) / 1024, 1),
         "anim_mode": anim_mode if export_animations else "NONE",
         **stats,
     }
+    if gifts_layout is not None:
+        res["instanced_gifts_exported"] = gifts_layout["count"]
+    return res
 
 
 def export_reusable_gift_prefab(glb_filename):
-    """Export one centered, ultra-lightweight Draco gift box prefab (`gift.glb`)
-    built from the same beveled box + ribbons + cartoon bow + SOLIDIFY outline,
-    with named slots (`Mat_Gift_Box`, `Mat_Gift_Ribbon`, `Mat_ToonOutline`) so
-    Three.js can spawn unlimited random-color falling gifts with zero duplicate geometry."""
+    """Export one ultra-lightweight modular Draco gift prefab (`gift.glb`) with TWO clean
+    parts so Three.js `InstancedMesh` can render BOTH all 60+ sleigh gifts AND all falling gifts
+    with zero duplicate geometry and uniform non-stretched bows:
+      - `Gift_Box_Prefab` (0.20x0.20x0.20 centered at origin; slots: Mat_Gift_Box, Mat_Gift_Ribbon, Mat_ToonOutline)
+      - `Gift_Bow_Prefab` (cartoon bow with base at origin; slots: Mat_Gift_Bow, Mat_ToonOutline)"""
     import bmesh
     from mathutils import Matrix
 
@@ -425,32 +490,35 @@ def export_reusable_gift_prefab(glb_filename):
 
     mat_box = make_placeholder_mat("Mat_Gift_Box", (0.62, 0.085, 0.075), False)
     mat_rib = make_placeholder_mat("Mat_Gift_Ribbon", (0.88, 0.61, 0.115), False)
-    mat_out = make_placeholder_mat("Mat_ToonOutline", (0.0091, 0.007, 0.008), True)
+    mat_bow = make_placeholder_mat("Mat_Gift_Bow", (0.88, 0.61, 0.115), False)
+    mat_out_box = make_placeholder_mat("Mat_ToonOutline_Box", (0.0091, 0.007, 0.008), True)
+    mat_out_bow = make_placeholder_mat("Mat_ToonOutline_Bow", (0.0091, 0.007, 0.008), True)
 
-    w, d, h = 0.22, 0.21, 0.22
-    pad = 0.0045
-    mesh = bpy.data.meshes.new("Gift_Prefab_Mesh")
-    mesh.materials.append(mat_box)
-    mesh.materials.append(mat_rib)
-    mesh.materials.append(mat_out)
+    s = 0.20
+    pad = 0.0042
+
+    # --- PART 1: Centered Unit Gift Box + 6-sided Wrap Ribbons + Outline ---
+    box_mesh = bpy.data.meshes.new("Gift_Box_Prefab_Mesh")
+    box_mesh.materials.append(mat_box)
+    box_mesh.materials.append(mat_rib)
+    box_mesh.materials.append(mat_out_box)
 
     bm = bmesh.new()
-    # Centered around (0, 0, 0) so mid-air tumbling rotates around the center of mass!
-    # Box body
     ret = bmesh.ops.create_cube(bm, size=1.0)
     verts = ret["verts"]
-    bmesh.ops.transform(bm, matrix=Matrix.Diagonal((w, d, h, 1.0)), verts=verts)
+    bmesh.ops.transform(bm, matrix=Matrix.Diagonal((s, s, s, 1.0)), verts=verts)
     edges = list({e for v in verts for e in v.link_edges})
-    bev = bmesh.ops.bevel(bm, geom=edges, offset=0.010, offset_type="OFFSET", segments=1, profile=0.5, affect="EDGES", clamp_overlap=True)
+    bev = bmesh.ops.bevel(
+        bm, geom=edges, offset=0.009, offset_type="OFFSET", segments=1, profile=0.5, affect="EDGES", clamp_overlap=True
+    )
     all_v = set(verts) | set(bev.get("verts", []))
     for f in bm.faces:
         if all(v in all_v for v in f.verts):
             f.material_index = 0
             f.smooth = False
 
-    # Cross ribbons (all 6 sides wrapped since falling gifts tumble upside-down too!)
-    rw = min(w, d) * 0.195
-    for rx, ry, rz in ((rw, d + pad * 2, h + pad * 2), (w + pad * 2, rw, h + pad * 2)):
+    rw = s * 0.20
+    for rx, ry, rz in ((rw, s + pad * 2, s + pad * 2), (s + pad * 2, rw, s + pad * 2)):
         rret = bmesh.ops.create_cube(bm, size=1.0)
         rverts = rret["verts"]
         bmesh.ops.transform(bm, matrix=Matrix.Diagonal((rx, ry, rz, 1.0)), verts=rverts)
@@ -460,31 +528,45 @@ def export_reusable_gift_prefab(glb_filename):
                 f.material_index = 1
                 f.smooth = False
 
-    # Cute cartoon bow on +Z top face
-    top_z = h * 0.5 + pad
-    scale_xy = 1.05
-    # Center knot
-    kret = bmesh.ops.create_cube(bm, size=1.0)
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    bm.to_mesh(box_mesh)
+    bm.free()
+    box_mesh.validate(verbose=False)
+
+    box_obj = bpy.data.objects.new("Gift_Box_Prefab", box_mesh)
+    bpy.context.scene.collection.objects.link(box_obj)
+    mod_b = box_obj.modifiers.new(name="ToonOutline", type="SOLIDIFY")
+    mod_b.thickness = -0.0042
+    mod_b.offset = 1.0
+    mod_b.use_even_offset = True
+    mod_b.use_flip_normals = True
+    mod_b.material_offset = 2
+
+    # --- PART 2: Standalone Cartoon Bow (origin at base z=0) + Outline ---
+    bow_mesh = bpy.data.meshes.new("Gift_Bow_Prefab_Mesh")
+    bow_mesh.materials.append(mat_bow)
+    bow_mesh.materials.append(mat_out_bow)
+
+    bm2 = bmesh.new()
+    scale_xy = 1.02
+    kret = bmesh.ops.create_cube(bm2, size=1.0)
     kverts = kret["verts"]
     bmesh.ops.transform(
-        bm,
-        matrix=Matrix.Translation((0.0, 0.0, top_z + 0.011 * scale_xy))
+        bm2,
+        matrix=Matrix.Translation((0.0, 0.0, 0.011 * scale_xy))
         @ Matrix.Diagonal((0.032 * scale_xy, 0.030 * scale_xy, 0.022 * scale_xy, 1.0)),
         verts=kverts,
     )
-    kvset = set(kverts)
-    for f in bm.faces:
-        if all(v in kvset for v in f.verts):
-            f.material_index = 1
-            f.smooth = False
+    for f in bm2.faces:
+        f.material_index = 0
+        f.smooth = False
 
-    # 2 cartoon loops
-    loop_len = 0.068 * scale_xy
-    loop_h = 0.044 * scale_xy
+    loop_len = 0.066 * scale_xy
+    loop_h = 0.043 * scale_xy
     half_depth = 0.015 * scale_xy
     profile = [
         (0.008 * scale_xy, 0.005 * scale_xy),
-        (0.038 * scale_xy, loop_h * 0.92),
+        (0.036 * scale_xy, loop_h * 0.92),
         (loop_len * 0.92, loop_h * 1.00),
         (loop_len * 1.00, loop_h * 0.55),
         (loop_len * 0.72, 0.006 * scale_xy),
@@ -492,39 +574,46 @@ def export_reusable_gift_prefab(glb_filename):
     ]
     n = len(profile)
     for sign in (-1.0, 1.0):
-        fr = [bm.verts.new((sign * r, -half_depth, top_z + zo)) for r, zo in profile]
-        bk = [bm.verts.new((sign * r, +half_depth, top_z + zo)) for r, zo in profile]
+        fr = [bm2.verts.new((sign * r, -half_depth, zo)) for r, zo in profile]
+        bk = [bm2.verts.new((sign * r, +half_depth, zo)) for r, zo in profile]
         for i in range(n):
             j = (i + 1) % n
-            face = bm.faces.new((fr[i], fr[j], bk[j], bk[i]) if sign > 0 else (bk[i], bk[j], fr[j], fr[i]))
-            face.material_index = 1
+            face = bm2.faces.new((fr[i], fr[j], bk[j], bk[i]) if sign > 0 else (bk[i], bk[j], fr[j], fr[i]))
+            face.material_index = 0
             face.smooth = True
-        ff = bm.faces.new(fr if sign > 0 else list(reversed(fr)))
-        fb = bm.faces.new(list(reversed(bk)) if sign > 0 else bk)
-        ff.material_index = fb.material_index = 1
+        ff = bm2.faces.new(fr if sign > 0 else list(reversed(fr)))
+        fb = bm2.faces.new(list(reversed(bk)) if sign > 0 else bk)
+        ff.material_index = fb.material_index = 0
         ff.smooth = fb.smooth = False
 
-    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
-    bm.to_mesh(mesh)
-    bm.free()
-    mesh.validate(verbose=False)
+    bmesh.ops.recalc_face_normals(bm2, faces=bm2.faces)
+    bm2.to_mesh(bow_mesh)
+    bm2.free()
+    bow_mesh.validate(verbose=False)
 
-    obj = bpy.data.objects.new("Gift_Prefab", mesh)
-    bpy.context.scene.collection.objects.link(obj)
-    mod = obj.modifiers.new(name="ToonOutline", type="SOLIDIFY")
-    mod.thickness = -0.0042
-    mod.offset = 1.0
-    mod.use_even_offset = True
-    mod.use_flip_normals = True
-    mod.material_offset = 2
+    bow_obj = bpy.data.objects.new("Gift_Bow_Prefab", bow_mesh)
+    bpy.context.scene.collection.objects.link(bow_obj)
+    mod_w = bow_obj.modifiers.new(name="ToonOutline", type="SOLIDIFY")
+    mod_w.thickness = -0.0038
+    mod_w.offset = 1.0
+    mod_w.use_even_offset = True
+    mod_w.use_flip_normals = True
+    mod_w.material_offset = 1
+
+    total_tris = 0
+    for o, mname in ((box_obj, mod_b.name), (bow_obj, mod_w.name)):
+        bpy.ops.object.select_all(action="DESELECT")
+        o.select_set(True)
+        bpy.context.view_layer.objects.active = o
+        bpy.ops.object.modifier_apply(modifier=mname)
+        o.data.validate(verbose=False)
+        o.data.calc_loop_triangles()
+        total_tris += len(o.data.loop_triangles)
 
     bpy.ops.object.select_all(action="DESELECT")
-    obj.select_set(True)
-    bpy.context.view_layer.objects.active = obj
-    bpy.ops.object.modifier_apply(modifier=mod.name)
-    obj.data.validate(verbose=False)
-    obj.data.calc_loop_triangles()
-    tris = len(obj.data.loop_triangles)
+    box_obj.select_set(True)
+    bow_obj.select_set(True)
+    bpy.context.view_layer.objects.active = box_obj
 
     bpy.ops.export_scene.gltf(
         filepath=glb_path,
@@ -541,11 +630,11 @@ def export_reusable_gift_prefab(glb_filename):
         export_draco_texcoord_quantization=12,
     )
     return {
-        "source": "procedural_prefab",
+        "source": "procedural_instanced_prefab",
         "output": glb_filename,
         "size_kb": round(os.path.getsize(glb_path) / 1024, 1),
-        "meshes": 1,
-        "total_tris": tris,
+        "meshes": 2,
+        "total_tris": total_tris,
     }
 
 
@@ -554,18 +643,28 @@ def main():
     report = {}
 
     exports = [
-        ("santa.blend", "Santa_Character", "santa.glb", "Santa_Run", True),
-        ("grinch.blend", "Character_Grinch", "grinch.glb", "Grinch_SleighRide", True),
-        ("reindeer-sleigh.blend", "Reindeer_And_Sleigh", "reindeer-sleigh.glb", "Sleigh_Drive", True),
-        ("environment.blend", "Environment", "environment.glb", "Environment", False),
+        ("santa.blend", "Santa_Character", "santa.glb", "Santa_Run", True, None, False),
+        ("grinch.blend", "Character_Grinch", "grinch.glb", "Grinch_SleighRide", True, None, False),
+        # Strip `Gifts` meshes from reindeer-sleigh.glb & export them as a tiny GPU-instanced layout JSON!
+        ("reindeer-sleigh.blend", "Reindeer_And_Sleigh", "reindeer-sleigh.glb", "Sleigh_Drive", True, {"Gifts"}, True),
+        ("environment.blend", "Environment", "environment.glb", "Environment", False, None, False),
     ]
 
-    for blend_file, col_name, glb_file, clip_name, has_anim in exports:
+    for blend_file, col_name, glb_file, clip_name, has_anim, skip_cols, extract_gifts in exports:
         blend_path = os.path.join(ASSETS_DIR, blend_file)
         if not os.path.exists(blend_path):
             report[glb_file] = {"skipped": f"{blend_path} not found"}
             continue
-        report[glb_file] = export_asset(blend_file, col_name, glb_file, clip_name, palette, export_animations=has_anim)
+        report[glb_file] = export_asset(
+            blend_file,
+            col_name,
+            glb_file,
+            clip_name,
+            palette,
+            export_animations=has_anim,
+            extra_skip_collections=skip_cols,
+            extract_gifts_layout=extract_gifts,
+        )
 
     report["gift.glb"] = export_reusable_gift_prefab("gift.glb")
 

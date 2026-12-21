@@ -448,6 +448,111 @@ export function getToonMaterial(name) {
   return mat
 }
 
+export const GIFT_PALETTE_NAMES = [
+  'Mat_Gift_Blue',
+  'Mat_Gift_Green',
+  'Mat_Gift_Pink',
+  'Mat_Gift_Purple',
+  'Mat_Gift_Red',
+  'Mat_Gift_Teal',
+  'Mat_Gift_Yellow',
+]
+
+export function getGiftPaletteIndex(matName) {
+  const idx = GIFT_PALETTE_NAMES.indexOf(matName)
+  return idx >= 0 ? idx : 4 // default Mat_Gift_Red
+}
+
+let instancedGiftMatCache = null
+
+/**
+ * Single shared NG_ToonShader material for GPU `THREE.InstancedMesh` gifts.
+ * Reads per-instance `aGiftPaletteIdx` (0..6) to apply the exact Blender base,
+ * shadow, and rim colors in ONE draw call for all 60+ sleigh or falling gifts.
+ */
+export function getInstancedGiftToonMaterial() {
+  if (instancedGiftMatCache) return instancedGiftMatCache
+
+  const fallbackEntry = toonPalette.Mat_Gift_Red || {
+    baseColor: [0.62, 0.085, 0.075],
+    shadowColor: [0.3, 0.03, 0.032],
+    rimColor: [0.82, 0.21, 0.185],
+    rimStrength: 0.24,
+    shadowThreshold: 0.33,
+    specularRoughness: 0.22,
+  }
+
+  const baseColors = GIFT_PALETTE_NAMES.map((name) =>
+    linearColor((toonPalette[name] || fallbackEntry).baseColor),
+  )
+  const shadowColors = GIFT_PALETTE_NAMES.map((name) =>
+    linearColor((toonPalette[name] || fallbackEntry).shadowColor),
+  )
+  const rimColors = GIFT_PALETTE_NAMES.map((name) =>
+    linearColor((toonPalette[name] || fallbackEntry).rimColor),
+  )
+
+  const mat = new THREE.MeshToonMaterial({
+    color: new THREE.Color(1, 1, 1),
+    side: THREE.FrontSide,
+  })
+
+  mat.onBeforeCompile = (shader) => {
+    shader.uniforms.uGiftBase = { value: baseColors }
+    shader.uniforms.uGiftShadow = { value: shadowColors }
+    shader.uniforms.uGiftRim = { value: rimColors }
+    shader.uniforms.uRimStrength = { value: fallbackEntry.rimStrength ?? 0.24 }
+    shader.uniforms.uShadowThreshold = { value: fallbackEntry.shadowThreshold ?? 0.33 }
+
+    shader.vertexShader = shader.vertexShader
+      .replace(
+        '#include <common>',
+        `#include <common>
+attribute float aGiftPaletteIdx;
+varying float vGiftPaletteIdx;`,
+      )
+      .replace(
+        '#include <begin_vertex>',
+        `vGiftPaletteIdx = aGiftPaletteIdx;
+#include <begin_vertex>`,
+      )
+
+    patchToonLightPipeline(shader, {
+      needsRestPos: false,
+      extraUniformDecls: /* glsl */ `
+varying float vGiftPaletteIdx;
+uniform vec3 uGiftBase[7];
+uniform vec3 uGiftShadow[7];
+uniform vec3 uGiftRim[7];
+uniform float uRimStrength;
+uniform float uShadowThreshold;`,
+      specRoughnessExpr: '0.22',
+      evalColorGlsl: /* glsl */ `
+int gIdx = int( floor( vGiftPaletteIdx + 0.5 ) );
+vec3 gBase = uGiftBase[4];
+vec3 gShadow = uGiftShadow[4];
+vec3 gRim = uGiftRim[4];
+if ( gIdx == 0 ) { gBase = uGiftBase[0]; gShadow = uGiftShadow[0]; gRim = uGiftRim[0]; }
+else if ( gIdx == 1 ) { gBase = uGiftBase[1]; gShadow = uGiftShadow[1]; gRim = uGiftRim[1]; }
+else if ( gIdx == 2 ) { gBase = uGiftBase[2]; gShadow = uGiftShadow[2]; gRim = uGiftRim[2]; }
+else if ( gIdx == 3 ) { gBase = uGiftBase[3]; gShadow = uGiftShadow[3]; gRim = uGiftRim[3]; }
+else if ( gIdx == 5 ) { gBase = uGiftBase[5]; gShadow = uGiftShadow[5]; gRim = uGiftRim[5]; }
+else if ( gIdx == 6 ) { gBase = uGiftBase[6]; gShadow = uGiftShadow[6]; gRim = uGiftRim[6]; }
+
+float lit = smoothstep( uShadowThreshold - 0.012, uShadowThreshold + 0.012, rrDiffuseLum );
+vec3 col = mix( gShadow, gBase, lit );
+float rimMask = smoothstep( 0.66, 0.72, rrRimFacing ) * lit * uRimStrength;
+col = mix( col, gRim, rimMask );
+rrFinalColor = col;`,
+    })
+  }
+
+  mat.customProgramCacheKey = () => 'rr_instanced_gift_toon_v1'
+  mat.name = 'Mat_Instanced_Gift_Toon'
+  instancedGiftMatCache = mat
+  return mat
+}
+
 /**
  * Traverse a loaded glTF scene and replace placeholder Principled materials
  * with our cached Three.js Toon Materials matching Blender's NG_ToonShader.
