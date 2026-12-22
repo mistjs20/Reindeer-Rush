@@ -424,6 +424,13 @@ export function getToonMaterial(name) {
         side: THREE.DoubleSide,
       })
       break
+    case 'emissive':
+      mat = new THREE.MeshBasicMaterial({
+        color: linearColor(entry.color),
+        side: THREE.FrontSide,
+        toneMapped: false,
+      })
+      break
     case 'ng_toon':
       mat = createNgToonMaterial(entry)
       break

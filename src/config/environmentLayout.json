@@ -1,0 +1,1205 @@
+{
+  "tileLength": 28.0,
+  "roadHalfWidth": 3.75,
+  "prefabCount": 19,
+  "instanceCount": 63,
+  "instances": [
+    {
+      "name": "Env_AFrameSign_01",
+      "prefab": "Prefab_AFrameSign",
+      "locB": [
+        -5.78,
+        -1.2,
+        0.14
+      ],
+      "rotB": [
+        0.0,
+        0.0,
+        -0.24435
+      ],
+      "scaleB": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "name": "Env_AFrameSign_02",
+      "prefab": "Prefab_AFrameSign",
+      "locB": [
+        -5.78,
+        -9.2,
+        0.14
+      ],
+      "rotB": [
+        0.0,
+        -0.0,
+        0.20944
+      ],
+      "scaleB": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "name": "Env_Guardrail_Far_01",
+      "prefab": "Prefab_Guardrail",
+      "locB": [
+        -3.96,
+        -12.15,
+        0.14
+      ],
+      "rotB": [
+        0.0,
+        -0.0,
+        0.0
+      ],
+      "scaleB": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "name": "Env_Guardrail_Far_02",
+      "prefab": "Prefab_Guardrail",
+      "locB": [
+        -3.96,
+        -8.45,
+        0.14
+      ],
+      "rotB": [
+        0.0,
+        -0.0,
+        0.0
+      ],
+      "scaleB": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "name": "Env_Guardrail_Far_03",
+      "prefab": "Prefab_Guardrail",
+      "locB": [
+        -3.96,
+        -4.75,
+        0.14
+      ],
+      "rotB": [
+        0.0,
+        -0.0,
+        0.0
+      ],
+      "scaleB": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "name": "Env_Guardrail_Far_04",
+      "prefab": "Prefab_Guardrail",
+      "locB": [
+        -3.96,
+        4.75,
+        0.14
+      ],
+      "rotB": [
+        0.0,
+        -0.0,
+        0.0
+      ],
+      "scaleB": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "name": "Env_Guardrail_Far_05",
+      "prefab": "Prefab_Guardrail",
+      "locB": [
+        -3.96,
+        8.45,
+        0.14
+      ],
+      "rotB": [
+        0.0,
+        -0.0,
+        0.0
+      ],
+      "scaleB": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "name": "Env_Guardrail_Far_06",
+      "prefab": "Prefab_Guardrail",
+      "locB": [
+        -3.96,
+        12.15,
+        0.14
+      ],
+      "rotB": [
+        0.0,
+        -0.0,
+        0.0
+      ],
+      "scaleB": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "name": "Env_Guardrail_Near_01",
+      "prefab": "Prefab_Guardrail",
+      "locB": [
+        3.96,
+        -12.15,
+        0.14
+      ],
+      "rotB": [
+        0.0,
+        -0.0,
+        -3.14159
+      ],
+      "scaleB": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "name": "Env_Guardrail_Near_02",
+      "prefab": "Prefab_Guardrail",
+      "locB": [
+        3.96,
+        -8.45,
+        0.14
+      ],
+      "rotB": [
+        0.0,
+        -0.0,
+        -3.14159
+      ],
+      "scaleB": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "name": "Env_Guardrail_Near_03",
+      "prefab": "Prefab_Guardrail",
+      "locB": [
+        3.96,
+        -4.75,
+        0.14
+      ],
+      "rotB": [
+        0.0,
+        -0.0,
+        -3.14159
+      ],
+      "scaleB": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "name": "Env_Guardrail_Near_04",
+      "prefab": "Prefab_Guardrail",
+      "locB": [
+        3.96,
+        4.75,
+        0.14
+      ],
+      "rotB": [
+        0.0,
+        -0.0,
+        -3.14159
+      ],
+      "scaleB": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "name": "Env_Guardrail_Near_05",
+      "prefab": "Prefab_Guardrail",
+      "locB": [
+        3.96,
+        8.45,
+        0.14
+      ],
+      "rotB": [
+        0.0,
+        -0.0,
+        -3.14159
+      ],
+      "scaleB": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "name": "Env_Guardrail_Near_06",
+      "prefab": "Prefab_Guardrail",
+      "locB": [
+        3.96,
+        12.15,
+        0.14
+      ],
+      "rotB": [
+        0.0,
+        -0.0,
+        -3.14159
+      ],
+      "scaleB": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "name": "Env_LowHedge_Near_01",
+      "prefab": "Prefab_LowSnowHedge",
+      "locB": [
+        6.55,
+        -11.6,
+        0.14
+      ],
+      "rotB": [
+        0.0,
+        -0.0,
+        0.0
+      ],
+      "scaleB": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "name": "Env_LowHedge_Near_02",
+      "prefab": "Prefab_LowSnowHedge",
+      "locB": [
+        6.55,
+        -6.2,
+        0.14
+      ],
+      "rotB": [
+        0.0,
+        -0.0,
+        0.0
+      ],
+      "scaleB": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "name": "Env_LowHedge_Near_03",
+      "prefab": "Prefab_LowSnowHedge",
+      "locB": [
+        6.55,
+        6.2,
+        0.14
+      ],
+      "rotB": [
+        0.0,
+        -0.0,
+        0.0
+      ],
+      "scaleB": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "name": "Env_LowHedge_Near_04",
+      "prefab": "Prefab_LowSnowHedge",
+      "locB": [
+        6.55,
+        11.6,
+        0.14
+      ],
+      "rotB": [
+        0.0,
+        -0.0,
+        0.0
+      ],
+      "scaleB": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "name": "Env_Postbox_01",
+      "prefab": "Prefab_Postbox",
+      "locB": [
+        -5.1,
+        7.65,
+        0.14
+      ],
+      "rotB": [
+        0.0,
+        0.0,
+        -0.17453
+      ],
+      "scaleB": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "name": "Env_RoadTile_01",
+      "prefab": "Prefab_RoadTile",
+      "locB": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "rotB": [
+        0.0,
+        -0.0,
+        0.0
+      ],
+      "scaleB": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "name": "Env_SnowDrift_01",
+      "prefab": "Prefab_SnowDrift",
+      "locB": [
+        -5.7,
+        2.9,
+        0.12
+      ],
+      "rotB": [
+        0.0,
+        -0.0,
+        0.2618
+      ],
+      "scaleB": [
+        0.9,
+        0.8,
+        0.85
+      ]
+    },
+    {
+      "name": "Env_SnowDrift_02",
+      "prefab": "Prefab_SnowDrift",
+      "locB": [
+        -5.55,
+        -3.55,
+        0.12
+      ],
+      "rotB": [
+        0.0,
+        0.0,
+        -0.34907
+      ],
+      "scaleB": [
+        1.0,
+        0.85,
+        0.85
+      ]
+    },
+    {
+      "name": "Env_SnowDrift_03",
+      "prefab": "Prefab_SnowDrift",
+      "locB": [
+        -4.75,
+        -6.65,
+        0.12
+      ],
+      "rotB": [
+        0.0,
+        -0.0,
+        0.61087
+      ],
+      "scaleB": [
+        0.78,
+        0.7,
+        0.75
+      ]
+    },
+    {
+      "name": "Env_SnowDrift_04",
+      "prefab": "Prefab_SnowDrift",
+      "locB": [
+        -5.45,
+        7.6,
+        0.12
+      ],
+      "rotB": [
+        0.0,
+        -0.0,
+        0.17453
+      ],
+      "scaleB": [
+        0.95,
+        0.88,
+        0.85
+      ]
+    },
+    {
+      "name": "Env_SnowDrift_05",
+      "prefab": "Prefab_SnowDrift",
+      "locB": [
+        -5.6,
+        -13.1,
+        0.12
+      ],
+      "rotB": [
+        0.0,
+        0.0,
+        -0.20944
+      ],
+      "scaleB": [
+        0.9,
+        0.82,
+        0.82
+      ]
+    },
+    {
+      "name": "Env_SnowDrift_06",
+      "prefab": "Prefab_SnowDrift",
+      "locB": [
+        -5.65,
+        13.4,
+        0.12
+      ],
+      "rotB": [
+        0.0,
+        -0.0,
+        0.41888
+      ],
+      "scaleB": [
+        0.92,
+        0.85,
+        0.84
+      ]
+    },
+    {
+      "name": "Env_SnowDrift_07",
+      "prefab": "Prefab_SnowDrift",
+      "locB": [
+        5.15,
+        -3.4,
+        0.12
+      ],
+      "rotB": [
+        0.0,
+        0.0,
+        -0.31416
+      ],
+      "scaleB": [
+        0.92,
+        0.82,
+        0.72
+      ]
+    },
+    {
+      "name": "Env_SnowDrift_08",
+      "prefab": "Prefab_SnowDrift",
+      "locB": [
+        5.2,
+        4.1,
+        0.12
+      ],
+      "rotB": [
+        0.0,
+        -0.0,
+        0.38397
+      ],
+      "scaleB": [
+        0.95,
+        0.85,
+        0.76
+      ]
+    },
+    {
+      "name": "Env_SnowDrift_09",
+      "prefab": "Prefab_SnowDrift",
+      "locB": [
+        5.4,
+        -9.2,
+        0.12
+      ],
+      "rotB": [
+        0.0,
+        -0.0,
+        0.69813
+      ],
+      "scaleB": [
+        1.0,
+        0.92,
+        0.8
+      ]
+    },
+    {
+      "name": "Env_SnowDrift_10",
+      "prefab": "Prefab_SnowDrift",
+      "locB": [
+        5.35,
+        9.6,
+        0.12
+      ],
+      "rotB": [
+        0.0,
+        0.0,
+        -0.55851
+      ],
+      "scaleB": [
+        0.96,
+        0.88,
+        0.78
+      ]
+    },
+    {
+      "name": "Env_SnowPine_01",
+      "prefab": "Prefab_SnowPine",
+      "locB": [
+        -7.65,
+        5.1,
+        0.14
+      ],
+      "rotB": [
+        0.0,
+        -0.0,
+        0.73304
+      ],
+      "scaleB": [
+        1.06,
+        1.06,
+        1.12
+      ]
+    },
+    {
+      "name": "Env_SnowPine_02",
+      "prefab": "Prefab_SnowPine",
+      "locB": [
+        -8.8,
+        3.65,
+        0.14
+      ],
+      "rotB": [
+        0.0,
+        -0.0,
+        1.8326
+      ],
+      "scaleB": [
+        1.18,
+        1.18,
+        1.24
+      ]
+    },
+    {
+      "name": "Env_SnowPine_03",
+      "prefab": "Prefab_SnowPine",
+      "locB": [
+        -6.9,
+        -4.75,
+        0.14
+      ],
+      "rotB": [
+        0.0,
+        -0.0,
+        0.2618
+      ],
+      "scaleB": [
+        1.05,
+        1.05,
+        1.08
+      ]
+    },
+    {
+      "name": "Env_SnowPine_04",
+      "prefab": "Prefab_SnowPine",
+      "locB": [
+        -7.55,
+        -6.2,
+        0.14
+      ],
+      "rotB": [
+        0.0,
+        -0.0,
+        1.25664
+      ],
+      "scaleB": [
+        0.92,
+        0.92,
+        0.96
+      ]
+    },
+    {
+      "name": "Env_SnowPine_05",
+      "prefab": "Prefab_SnowPine",
+      "locB": [
+        -9.4,
+        -7.8,
+        0.14
+      ],
+      "rotB": [
+        0.0,
+        -0.0,
+        2.26893
+      ],
+      "scaleB": [
+        1.22,
+        1.22,
+        1.3
+      ]
+    },
+    {
+      "name": "Env_SnowPine_06",
+      "prefab": "Prefab_SnowPine",
+      "locB": [
+        -11.6,
+        -2.1,
+        0.14
+      ],
+      "rotB": [
+        0.0,
+        -0.0,
+        0.38397
+      ],
+      "scaleB": [
+        1.28,
+        1.28,
+        1.38
+      ]
+    },
+    {
+      "name": "Env_SnowPine_07",
+      "prefab": "Prefab_SnowPine",
+      "locB": [
+        -11.9,
+        2.2,
+        0.14
+      ],
+      "rotB": [
+        0.0,
+        -0.0,
+        1.53589
+      ],
+      "scaleB": [
+        1.2,
+        1.2,
+        1.28
+      ]
+    },
+    {
+      "name": "Env_SnowPine_08",
+      "prefab": "Prefab_SnowPine",
+      "locB": [
+        -11.4,
+        8.2,
+        0.14
+      ],
+      "rotB": [
+        0.0,
+        -0.0,
+        2.70526
+      ],
+      "scaleB": [
+        1.24,
+        1.24,
+        1.32
+      ]
+    },
+    {
+      "name": "Env_SnowPine_09",
+      "prefab": "Prefab_SnowPine",
+      "locB": [
+        -11.2,
+        -12.6,
+        0.14
+      ],
+      "rotB": [
+        0.0,
+        -0.0,
+        1.0472
+      ],
+      "scaleB": [
+        1.22,
+        1.22,
+        1.3
+      ]
+    },
+    {
+      "name": "Env_SnowPine_10",
+      "prefab": "Prefab_SnowPine",
+      "locB": [
+        -7.2,
+        13.7,
+        0.14
+      ],
+      "rotB": [
+        0.0,
+        -0.0,
+        1.95477
+      ],
+      "scaleB": [
+        0.98,
+        0.98,
+        1.04
+      ]
+    },
+    {
+      "name": "Env_SnowPine_Lit_01",
+      "prefab": "Prefab_SnowPine_Lit",
+      "locB": [
+        -7.85,
+        6.85,
+        0.14
+      ],
+      "rotB": [
+        0.0,
+        -0.0,
+        0.31416
+      ],
+      "scaleB": [
+        0.98,
+        0.98,
+        1.02
+      ]
+    },
+    {
+      "name": "Env_SnowPine_Lit_02",
+      "prefab": "Prefab_SnowPine_Lit",
+      "locB": [
+        -7.9,
+        -5.2,
+        0.14
+      ],
+      "rotB": [
+        0.0,
+        0.0,
+        -0.43633
+      ],
+      "scaleB": [
+        0.94,
+        0.94,
+        0.98
+      ]
+    },
+    {
+      "name": "Env_SnowPine_NearBg_01",
+      "prefab": "Prefab_SnowPine",
+      "locB": [
+        12.4,
+        -9.8,
+        0.14
+      ],
+      "rotB": [
+        0.0,
+        -0.0,
+        0.61087
+      ],
+      "scaleB": [
+        1.15,
+        1.15,
+        1.22
+      ]
+    },
+    {
+      "name": "Env_SnowPine_NearBg_02",
+      "prefab": "Prefab_SnowPine",
+      "locB": [
+        12.8,
+        -2.0,
+        0.14
+      ],
+      "rotB": [
+        0.0,
+        -0.0,
+        1.65806
+      ],
+      "scaleB": [
+        1.08,
+        1.08,
+        1.14
+      ]
+    },
+    {
+      "name": "Env_SnowPine_NearBg_03",
+      "prefab": "Prefab_SnowPine",
+      "locB": [
+        12.3,
+        6.4,
+        0.14
+      ],
+      "rotB": [
+        0.0,
+        -0.0,
+        2.44346
+      ],
+      "scaleB": [
+        1.18,
+        1.18,
+        1.24
+      ]
+    },
+    {
+      "name": "Env_SnowPine_NearBg_04",
+      "prefab": "Prefab_SnowPine",
+      "locB": [
+        12.7,
+        12.2,
+        0.14
+      ],
+      "rotB": [
+        0.0,
+        -0.0,
+        -2.79253
+      ],
+      "scaleB": [
+        1.1,
+        1.1,
+        1.16
+      ]
+    },
+    {
+      "name": "Env_StreetLamp_Far_01",
+      "prefab": "Prefab_StreetLamp",
+      "locB": [
+        -4.25,
+        -13.2,
+        0.14
+      ],
+      "rotB": [
+        0.0,
+        -0.0,
+        0.0
+      ],
+      "scaleB": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "name": "Env_StreetLamp_Near_01",
+      "prefab": "Prefab_StreetLamp",
+      "locB": [
+        4.25,
+        -10.5,
+        0.14
+      ],
+      "rotB": [
+        0.0,
+        -0.0,
+        -3.14159
+      ],
+      "scaleB": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "name": "Env_StreetLamp_Near_02",
+      "prefab": "Prefab_StreetLamp",
+      "locB": [
+        4.25,
+        11.4,
+        0.14
+      ],
+      "rotB": [
+        0.0,
+        -0.0,
+        -3.14159
+      ],
+      "scaleB": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "name": "Env_Townhouse_01",
+      "prefab": "Prefab_Bldg_Townhouse",
+      "locB": [
+        -6.45,
+        10.6,
+        0.14
+      ],
+      "rotB": [
+        0.0,
+        -0.0,
+        0.0
+      ],
+      "scaleB": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "name": "Env_TrafficLight_Far",
+      "prefab": "Prefab_TrafficLight",
+      "locB": [
+        -4.12,
+        -3.95,
+        0.14
+      ],
+      "rotB": [
+        0.0,
+        -0.0,
+        0.0
+      ],
+      "scaleB": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "name": "Env_TrafficLight_Near",
+      "prefab": "Prefab_TrafficLight",
+      "locB": [
+        4.12,
+        3.35,
+        0.14
+      ],
+      "rotB": [
+        0.0,
+        -0.0,
+        -3.14159
+      ],
+      "scaleB": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "name": "Env_TrashBin_Blue_01",
+      "prefab": "Prefab_TrashBin_Blue",
+      "locB": [
+        -6.0,
+        3.05,
+        0.14
+      ],
+      "rotB": [
+        0.0,
+        -0.0,
+        0.0
+      ],
+      "scaleB": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "name": "Env_TrashBin_Blue_02",
+      "prefab": "Prefab_TrashBin_Blue",
+      "locB": [
+        -6.0,
+        -13.65,
+        0.14
+      ],
+      "rotB": [
+        0.0,
+        -0.0,
+        0.0
+      ],
+      "scaleB": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "name": "Env_TrashBin_Teal_01",
+      "prefab": "Prefab_TrashBin_Teal",
+      "locB": [
+        -6.0,
+        3.55,
+        0.14
+      ],
+      "rotB": [
+        0.0,
+        -0.0,
+        0.0
+      ],
+      "scaleB": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "name": "Env_UtilityPole_01",
+      "prefab": "Prefab_UtilityPole",
+      "locB": [
+        -4.65,
+        -6.8,
+        0.14
+      ],
+      "rotB": [
+        0.0,
+        -0.0,
+        0.0
+      ],
+      "scaleB": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "name": "Env_UtilityPole_02",
+      "prefab": "Prefab_UtilityPole",
+      "locB": [
+        -4.65,
+        7.2,
+        0.14
+      ],
+      "rotB": [
+        0.0,
+        -0.0,
+        0.0
+      ],
+      "scaleB": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "name": "Env_Vending_Cyan_01",
+      "prefab": "Prefab_Vending_Cyan",
+      "locB": [
+        -6.2,
+        4.2,
+        0.14
+      ],
+      "rotB": [
+        0.0,
+        -0.0,
+        0.0
+      ],
+      "scaleB": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "name": "Env_Vending_Cyan_02",
+      "prefab": "Prefab_Vending_Cyan",
+      "locB": [
+        -6.2,
+        -7.25,
+        0.14
+      ],
+      "rotB": [
+        0.0,
+        -0.0,
+        0.0
+      ],
+      "scaleB": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "name": "Env_Vending_Mint_01",
+      "prefab": "Prefab_Vending_Mint",
+      "locB": [
+        -6.2,
+        6.36,
+        0.14
+      ],
+      "rotB": [
+        0.0,
+        -0.0,
+        0.0
+      ],
+      "scaleB": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "name": "Env_Vending_Pink_01",
+      "prefab": "Prefab_Vending_Pink",
+      "locB": [
+        -6.2,
+        5.28,
+        0.14
+      ],
+      "rotB": [
+        0.0,
+        -0.0,
+        0.0
+      ],
+      "scaleB": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "name": "Env_WinterCafe_01",
+      "prefab": "Prefab_Bldg_WinterCafe",
+      "locB": [
+        -6.25,
+        -10.8,
+        0.14
+      ],
+      "rotB": [
+        0.0,
+        -0.0,
+        0.0
+      ],
+      "scaleB": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "name": "Env_YukiMart_01",
+      "prefab": "Prefab_Bldg_YukiMart",
+      "locB": [
+        -6.25,
+        -0.3,
+        0.14
+      ],
+      "rotB": [
+        0.0,
+        -0.0,
+        0.0
+      ],
+      "scaleB": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    }
+  ]
+}
