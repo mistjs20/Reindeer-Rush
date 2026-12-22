@@ -2,6 +2,7 @@ import { Suspense, useCallback, useRef } from 'react'
 import { ContactShadows, OrbitControls } from '@react-three/drei'
 import { EnvironmentModel } from '../components/canvas/EnvironmentModel'
 import { FallingGiftsSystem } from '../components/canvas/FallingGiftsSystem'
+import { WinterSnowfall } from '../components/canvas/WinterSnowfall'
 import { SantaModel } from '../components/canvas/SantaModel'
 import { GrinchModel } from '../components/canvas/GrinchModel'
 import { ReindeerSleighModel } from '../components/canvas/ReindeerSleighModel'
@@ -9,7 +10,8 @@ import { ReindeerSleighModel } from '../components/canvas/ReindeerSleighModel'
 /**
  * Preview scene showcasing all individual Draco GLB models (`santa.glb`,
  * `grinch.glb`, `reindeer-sleigh.glb`, `environment.glb`, `gift.glb`) with
- * our Blender-matched toon shader and speed-reactive falling gifts system.
+ * our Blender-matched toon shader, endless Japanese winter night street,
+ * GPU snowfall, and speed-reactive falling gifts system.
  */
 export function ModelShowcaseScene({
   mode = 'chase',
@@ -23,40 +25,49 @@ export function ModelShowcaseScene({
     dropAnchorRef.current = anchor
   }, [])
   const showSleigh = mode === 'chase' || mode === 'separated' || mode === 'sleigh'
+  const scrollStreet = mode === 'chase' || mode === 'sleigh' || mode === 'santa'
 
   return (
     <>
-      <color attach="background" args={['#9eaab9']} />
-      <fog attach="fog" args={['#9eaab9', 18, 48]} />
+      {/* Cozy midnight winter sky & atmospheric fog matching the Yuki Mart reference */}
+      <color attach="background" args={['#0d142a']} />
+      <fog attach="fog" args={['#0d142a', 24, 68]} />
 
-      {/* Lighting matched to Blender's Light_Key_Toon / Light_Fill_Toon */}
-      <hemisphereLight args={['#dce8ff', '#6d7b8c', 0.85]} />
+      {/* Crisp winter-night moonlight + twilight fill tuned for vibrant NG_ToonShader steps */}
+      <hemisphereLight args={['#94b8f2', '#263454', 0.88]} />
       <directionalLight
         castShadow
         position={[4.5, 9.5, 7.5]}
-        intensity={1.15}
-        color="#fffbf2"
+        intensity={1.18}
+        color="#eef5ff"
         shadow-mapSize={[2048, 2048]}
         shadow-camera-near={1}
-        shadow-camera-far={34}
-        shadow-camera-left={-9}
-        shadow-camera-right={9}
-        shadow-camera-top={9}
-        shadow-camera-bottom={-9}
+        shadow-camera-far={42}
+        shadow-camera-left={-14}
+        shadow-camera-right={14}
+        shadow-camera-top={14}
+        shadow-camera-bottom={-14}
         shadow-bias={-0.0004}
       />
 
       <ContactShadows
-        position={[0, 0.002, 0]}
-        opacity={0.28}
+        position={[0, 0.003, 0]}
+        opacity={0.34}
         scale={18}
         blur={2.2}
         far={4}
-        color="#3b4758"
+        color="#0a1024"
       />
 
+      <WinterSnowfall playing={playing} cartSpeed={scrollStreet ? cartSpeed : 1.2} timeScale={timeScale} />
+
       <Suspense fallback={null}>
-        <EnvironmentModel />
+        <EnvironmentModel
+          playing={playing}
+          scrolling={scrollStreet}
+          cartSpeed={cartSpeed}
+          timeScale={timeScale}
+        />
 
         {mode === 'chase' && (
           <group>

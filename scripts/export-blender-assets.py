@@ -23,6 +23,7 @@ ASSETS_DIR = os.environ.get(
 MODELS_OUT_DIR = os.path.join(PROJECT_DIR, "public", "game-assets", "models")
 PALETTE_OUT_PATH = os.path.join(PROJECT_DIR, "src", "config", "toonPalette.json")
 GIFTS_LAYOUT_OUT_PATH = os.path.join(PROJECT_DIR, "src", "config", "sleighGiftsLayout.json")
+ENV_LAYOUT_OUT_PATH = os.path.join(PROJECT_DIR, "src", "config", "environmentLayout.json")
 
 os.makedirs(MODELS_OUT_DIR, exist_ok=True)
 os.makedirs(os.path.dirname(PALETTE_OUT_PATH), exist_ok=True)
@@ -191,15 +192,18 @@ def extract_materials_into(palette):
             palette[mat.name] = entry
             continue
 
-        # 4. Flat emission materials (outlines, ink lines, eye glints)
+        # 4. Flat / Emissive materials (outlines, ink lines, eye glints, glowing night lights)
         em = next((n for n in nodes if n.bl_idname == "ShaderNodeEmission"), None)
         if em and not em.inputs["Color"].is_linked:
             col = safe_rgb(em.inputs["Color"].default_value)
+            strength = round(float(em.inputs["Strength"].default_value), 3)
             is_outline = mat.name in ("Mat_ToonOutline", "Mat_Toon_Outline") or mat.use_backface_culling
+            is_glow = (not is_outline) and (strength > 1.05 or "Glow" in mat.name)
             palette[mat.name] = {
-                "type": "outline" if is_outline else "flat",
+                "type": "outline" if is_outline else ("emissive" if is_glow else "flat"),
                 "backfaceCull": bool(mat.use_backface_culling),
                 "color": col,
+                "strength": strength,
                 "fallbackColor": col,
             }
 
@@ -287,6 +291,61 @@ def extract_sleigh_gifts_layout():
         "count": len(items),
         "gifts": items,
     }
+
+
+def extract_and_deduplicate_environment_prefabs(objs):
+    """For modular `environment.blend` scenes built with linked-data duplicates (`rr_prefab`),
+    extract every instance transform into a compact JSON manifest and return ONLY ONE canonical
+    zero-transform prefab object per unique prefab key so `environment.glb` stays ultra-lightweight
+    and Three.js renders the entire endless street via GPU `THREE.InstancedMesh`."""
+    root = bpy.data.objects.get("Environment_Root")
+    tile_length = float(root["rr_tile_length"]) if (root and "rr_tile_length" in root) else 28.0
+    road_half_width = float(root["rr_road_half_width"]) if (root and "rr_road_half_width" in root) else 3.75
+
+    canonical_by_prefab = {}
+    instances = []
+
+    for o in sorted(objs, key=lambda x: x.name):
+        if o.type != "MESH" or not o.data:
+            continue
+        prefab_key = str(o["rr_prefab"]) if "rr_prefab" in o else o.data.name
+        node_name = f"Prefab_{prefab_key}" if not prefab_key.startswith("Prefab_") else prefab_key
+
+        # Record exact world transform in Blender coordinates (Z-up)
+        loc, rot_q, scl = o.matrix_world.decompose()
+        rot_e = rot_q.to_euler("XYZ")
+        instances.append({
+            "name": o.name,
+            "prefab": node_name,
+            "locB": [round(float(v), 5) for v in loc],
+            "rotB": [round(float(v), 5) for v in rot_e],
+            "scaleB": [round(float(v), 5) for v in scl],
+        })
+
+        if node_name not in canonical_by_prefab:
+            canonical_by_prefab[node_name] = o
+
+    # Build clean canonical prefab list at origin (0,0,0), identity rot, unit scale
+    canonical_objs = []
+    for node_name, src_obj in sorted(canonical_by_prefab.items()):
+        # Detach from parent and reset transform to origin in-memory (original .blend is never saved)
+        src_obj.parent = None
+        src_obj.name = node_name
+        src_obj.location = (0.0, 0.0, 0.0)
+        src_obj.rotation_euler = (0.0, 0.0, 0.0)
+        src_obj.scale = (1.0, 1.0, 1.0)
+        canonical_objs.append(src_obj)
+
+    bpy.context.view_layer.update()
+
+    layout = {
+        "tileLength": round(tile_length, 4),
+        "roadHalfWidth": round(road_half_width, 4),
+        "prefabCount": len(canonical_objs),
+        "instanceCount": len(instances),
+        "instances": instances,
+    }
+    return canonical_objs, layout
 
 
 def optimize_and_apply_modifiers(objs):
@@ -475,6 +534,7 @@ def export_asset(
     export_animations=True,
     extra_skip_collections=None,
     extract_gifts_layout=False,
+    deduplicate_env_prefabs=False,
 ):
     blend_path = os.path.join(ASSETS_DIR, blend_filename)
     glb_path = os.path.join(MODELS_OUT_DIR, glb_filename)
@@ -490,6 +550,9 @@ def export_asset(
     convert_materials_for_gltf(palette)
 
     objs = collect_collection_objects(collection_name, extra_skip_collections=extra_skip_collections)
+    env_layout = None
+    if deduplicate_env_prefabs:
+        objs, env_layout = extract_and_deduplicate_environment_prefabs(objs)
     stats = optimize_and_apply_modifiers(objs)
 
     bpy.ops.object.select_all(action="DESELECT")
@@ -536,6 +599,10 @@ def export_asset(
         with open(GIFTS_LAYOUT_OUT_PATH, "w", encoding="utf-8") as f:
             json.dump(gifts_layout, f, indent=2)
             f.write("\n")
+    if env_layout is not None:
+        with open(ENV_LAYOUT_OUT_PATH, "w", encoding="utf-8") as f:
+            json.dump(env_layout, f, indent=2)
+            f.write("\n")
 
     res = {
         "source": blend_filename,
@@ -546,6 +613,10 @@ def export_asset(
     }
     if gifts_layout is not None:
         res["instanced_gifts_exported"] = gifts_layout["count"]
+    if env_layout is not None:
+        res["env_prefabs_exported"] = env_layout["prefabCount"]
+        res["env_instances_per_tile"] = env_layout["instanceCount"]
+        res["env_tile_length"] = env_layout["tileLength"]
     return res
 
 
@@ -729,14 +800,15 @@ def main():
     report = {}
 
     exports = [
-        ("santa.blend", "Santa_Character", "santa.glb", "Santa_Run", True, None, False),
-        ("grinch.blend", "Character_Grinch", "grinch.glb", "Grinch_SleighRide", True, None, False),
+        ("santa.blend", "Santa_Character", "santa.glb", "Santa_Run", True, None, False, False),
+        ("grinch.blend", "Character_Grinch", "grinch.glb", "Grinch_SleighRide", True, None, False, False),
         # Strip `Gifts` meshes from reindeer-sleigh.glb & export them as a tiny GPU-instanced layout JSON!
-        ("reindeer-sleigh.blend", "Reindeer_And_Sleigh", "reindeer-sleigh.glb", "Sleigh_Drive", True, {"Gifts"}, True),
-        ("environment.blend", "Environment", "environment.glb", "Environment", False, None, False),
+        ("reindeer-sleigh.blend", "Reindeer_And_Sleigh", "reindeer-sleigh.glb", "Sleigh_Drive", True, {"Gifts"}, True, False),
+        # Deduplicate modular street prefabs into compact `environment.glb` + GPU-instanced `environmentLayout.json`!
+        ("environment.blend", "Environment", "environment.glb", "Environment", False, None, False, True),
     ]
 
-    for blend_file, col_name, glb_file, clip_name, has_anim, skip_cols, extract_gifts in exports:
+    for blend_file, col_name, glb_file, clip_name, has_anim, skip_cols, extract_gifts, dedup_env in exports:
         blend_path = os.path.join(ASSETS_DIR, blend_file)
         if not os.path.exists(blend_path):
             report[glb_file] = {"skipped": f"{blend_path} not found"}
@@ -750,6 +822,7 @@ def main():
             export_animations=has_anim,
             extra_skip_collections=skip_cols,
             extract_gifts_layout=extract_gifts,
+            deduplicate_env_prefabs=dedup_env,
         )
 
     report["gift.glb"] = export_reusable_gift_prefab("gift.glb")
