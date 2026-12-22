@@ -3,6 +3,7 @@ import { Canvas } from '@react-three/fiber'
 import * as THREE from 'three'
 import { ModelShowcaseScene } from './scenes/ModelShowcaseScene'
 import { ShowcaseHUD } from './components/ui/ShowcaseHUD'
+import { FpsCounter } from './components/ui/FpsCounter'
 
 function App() {
   const [mode, setMode] = useState('chase')
@@ -44,6 +45,7 @@ function App() {
         fallingGifts={fallingGifts}
         onToggleFallingGifts={() => setFallingGifts((v) => !v)}
       />
+      <FpsCounter />
     </main>
   )
 }
