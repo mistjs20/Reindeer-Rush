@@ -19,6 +19,8 @@ export function ModelShowcaseScene({
   timeScale = 1,
   cartSpeed = 6.0,
   fallingGifts = true,
+  showBuildings = true,
+  showTrafficLights = true,
 }) {
   const dropAnchorRef = useRef(null)
   const handleDropAnchorReady = useCallback((anchor) => {
@@ -67,6 +69,8 @@ export function ModelShowcaseScene({
           scrolling={scrollStreet}
           cartSpeed={cartSpeed}
           timeScale={timeScale}
+          showBuildings={showBuildings}
+          showTrafficLights={showTrafficLights}
         />
 
         {mode === 'chase' && (
