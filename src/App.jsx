@@ -36,6 +36,8 @@ function positionToSpherical(position, target) {
 const DEFAULT_POS = [6.29, 2.56, 5.6]
 const DEFAULT_TARGET = [-0.5, 1.0, -0.1]
 const DEFAULT_FOV = 50
+const DEFAULT_CART_Z = 0.6
+const DEFAULT_SANTA_DISTANCE = 5.5
 
 function createDefaultCameraState() {
   const sph = positionToSpherical(DEFAULT_POS, DEFAULT_TARGET)
@@ -55,6 +57,7 @@ function App() {
   const [playing, setPlaying] = useState(true)
   const [timeScale, setTimeScale] = useState(1)
   const [cartSpeed, setCartSpeed] = useState(6.0)
+  const [santaDistance, setSantaDistance] = useState(DEFAULT_SANTA_DISTANCE)
   const [fallingGifts, setFallingGifts] = useState(true)
   const [showBuildings, setShowBuildings] = useState(true)
   const [showTrafficLights, setShowTrafficLights] = useState(true)
@@ -112,6 +115,8 @@ function App() {
           playing={playing}
           timeScale={timeScale}
           cartSpeed={cartSpeed}
+          santaDistance={santaDistance}
+          cartZ={DEFAULT_CART_Z}
           fallingGifts={fallingGifts}
           showBuildings={showBuildings}
           showTrafficLights={showTrafficLights}
@@ -129,6 +134,9 @@ function App() {
         onTimeScaleChange={setTimeScale}
         cartSpeed={cartSpeed}
         onCartSpeedChange={setCartSpeed}
+        santaDistance={santaDistance}
+        cartZ={DEFAULT_CART_Z}
+        onSantaDistanceChange={setSantaDistance}
         fallingGifts={fallingGifts}
         onToggleFallingGifts={() => setFallingGifts((v) => !v)}
         showBuildings={showBuildings}

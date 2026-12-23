@@ -71,6 +71,8 @@ export function ModelShowcaseScene({
   playing = true,
   timeScale = 1,
   cartSpeed = 6.0,
+  santaDistance = 5.5,
+  cartZ = 0.6,
   fallingGifts = true,
   showBuildings = true,
   showTrafficLights = true,
@@ -135,13 +137,17 @@ export function ModelShowcaseScene({
               playing={playing}
               timeScale={timeScale}
               onDropAnchorReady={handleDropAnchorReady}
-              position={[0, 0, 0.6]}
+              position={[0, 0, cartZ]}
             >
               <GrinchModel playing={playing} timeScale={timeScale} />
             </ReindeerSleighModel>
 
             {/* Santa running right behind the stolen sleigh */}
-            <SantaModel playing={playing} timeScale={timeScale} position={[-0.05, 0, -2.55]} />
+            <SantaModel
+              playing={playing}
+              timeScale={timeScale}
+              position={[-0.05, 0, Number((cartZ - santaDistance).toFixed(3))]}
+            />
           </group>
         )}
 

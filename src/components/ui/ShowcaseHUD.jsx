@@ -56,6 +56,9 @@ export function ShowcaseHUD({
   onTimeScaleChange,
   cartSpeed,
   onCartSpeedChange,
+  santaDistance = 5.5,
+  cartZ = 0.6,
+  onSantaDistanceChange,
   fallingGifts,
   onToggleFallingGifts,
   showBuildings,
@@ -69,6 +72,7 @@ export function ShowcaseHUD({
   const [minimized, setMinimized] = useState(false)
   const [cameraOpen, setCameraOpen] = useState(false)
   const [copied, setCopied] = useState(false)
+  const [distCopied, setDistCopied] = useState(false)
 
   if (minimized) {
     return (
@@ -89,11 +93,20 @@ export function ShowcaseHUD({
     ? `pos: [${cameraState.position.map((v) => v.toFixed(2)).join(', ')}] | target: [${cameraState.target.map((v) => v.toFixed(2)).join(', ')}] | fov: ${cameraState.fov}`
     : ''
 
+  const santaZ = Number((cartZ - santaDistance).toFixed(2))
+  const distSummary = `santaDistance: ${santaDistance.toFixed(2)} | cartZ: ${cartZ.toFixed(2)} | santaZ: ${santaZ.toFixed(2)}`
+
   const handleCopyCamera = () => {
     if (!camSummary) return
     navigator.clipboard?.writeText(camSummary).catch(() => {})
     setCopied(true)
     window.setTimeout(() => setCopied(false), 1400)
+  }
+
+  const handleCopyDistance = () => {
+    navigator.clipboard?.writeText(distSummary).catch(() => {})
+    setDistCopied(true)
+    window.setTimeout(() => setDistCopied(false), 1400)
   }
 
   const updateTargetAxis = (axisIdx, val) => {
@@ -164,6 +177,30 @@ export function ShowcaseHUD({
           />
         </label>
       </div>
+
+      {onSantaDistanceChange && (
+        <div className="hud-dist-row">
+          <label className="hud-slider hud-slider-grow">
+            <span>Santa–Cart: {santaDistance.toFixed(2)}m</span>
+            <input
+              type="range"
+              min="1.8"
+              max="10.0"
+              step="0.05"
+              value={santaDistance}
+              onChange={(e) => onSantaDistanceChange(Number(e.target.value))}
+            />
+          </label>
+          <button
+            type="button"
+            className="hud-btn hud-btn-xs"
+            onClick={handleCopyDistance}
+            title={distSummary}
+          >
+            {distCopied ? 'Copied!' : 'Copy'}
+          </button>
+        </div>
+      )}
 
       <div className="hud-toggles" role="group" aria-label="Scene Visibility">
         <button
