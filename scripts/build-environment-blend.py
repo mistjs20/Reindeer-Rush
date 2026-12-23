@@ -27,9 +27,11 @@ ENV_BLEND_PATH = os.environ.get(
 )
 
 TILE_LENGTH = 28.0
-ROAD_HALF_W = 3.75  # 7.50m total = 3 generous 2.50m lanes (sleigh is 1.55m wide)
+ROAD_HALF_W = 4.875  # 9.75m total (+30% wider than 7.5m) = 3 generous 3.25m lanes for sleigh lane-switching!
+LANE_WIDTH = (ROAD_HALF_W * 2.0) / 3.0  # 3.25m per lane (dividers at X = +/-1.625)
+SIDEWALK_SHIFT = ROAD_HALF_W - 3.75  # +1.125m outward shift for all sidewalk & roadside props
 SIDEWALK_H = 0.14
-SIDEWALK_OUTER_X = 16.5
+SIDEWALK_OUTER_X = 18.0
 
 
 # ---------------------------------------------------------------------------
@@ -636,42 +638,44 @@ def build_road_tile_prefab(M):
     for s in (-1.0, 1.0):
         mb.add_quad_flat(s * (ROAD_HALF_W - 0.28), 0.0, 0.004, 0.12, L, M["stripe"])
 
-    # 4. 3-lane dashed white lane dividers (2.50m wide lanes, exact 4.0m stride across 28.0m)
-    for lx in (-1.25, 1.25):
+    # 4. 3-lane dashed white lane dividers (3.25m wide lanes, dividers at +/-1.625, exact 4.0m stride across 28.0m)
+    lane_div_x = LANE_WIDTH * 0.5
+    for lx in (-lane_div_x, lane_div_x):
         for i in range(7):
             cy = -12.0 + i * 4.0
             if -2.4 < cy < 3.0:
                 continue
-            mb.add_quad_flat(lx, cy, 0.004, 0.12, 2.0, M["stripe"])
+            mb.add_quad_flat(lx, cy, 0.004, 0.13, 2.0, M["stripe"])
 
-    # 5. Zebra crosswalk right in front of Yuki Mart (Y in [-0.9, +1.7])
-    for ci in range(7):
-        cx = -3.00 + ci * 1.00
-        mb.add_quad_flat(cx, 0.40, 0.005, 0.54, 2.60, M["stripe"])
+    # 5. Zebra crosswalk right in front of Yuki Mart (Y in [-0.9, +1.7]) — 9 crisp bars spanning all 3 wider lanes!
+    for ci in range(9):
+        cx = -4.00 + ci * 1.00
+        mb.add_quad_flat(cx, 0.40, 0.005, 0.56, 2.60, M["stripe"])
 
     # 6. White stop bars before & after the crosswalk
     mb.add_quad_flat(0.0, -2.05, 0.005, ROAD_HALF_W * 2.0 - 0.9, 0.24, M["stripe"])
     mb.add_quad_flat(0.0, 2.85, 0.005, ROAD_HALF_W * 2.0 - 0.9, 0.24, M["stripe"])
 
     # 7. Tactile yellow Japanese braille crossing pads on BOTH sidewalks
-    mb.add_quad_flat(-4.35, 0.40, SIDEWALK_H + 0.004, 0.48, 2.30, M["tactile"])
-    mb.add_quad_flat(-5.25, 0.40, SIDEWALK_H + 0.004, 1.35, 0.52, M["tactile"])
-    mb.add_quad_flat(4.35, 0.40, SIDEWALK_H + 0.004, 0.48, 2.30, M["tactile"])
+    dx = SIDEWALK_SHIFT
+    mb.add_quad_flat(-4.35 - dx, 0.40, SIDEWALK_H + 0.004, 0.48, 2.30, M["tactile"])
+    mb.add_quad_flat(-5.25 - dx, 0.40, SIDEWALK_H + 0.004, 1.35, 0.52, M["tactile"])
+    mb.add_quad_flat(4.35 + dx, 0.40, SIDEWALK_H + 0.004, 0.48, 2.30, M["tactile"])
 
     # 8. Soft anime light-spill snow pools on the far sidewalk (warm storefront + cyan vending glow!)
-    mb.add_puddle_flat(-5.20, -0.20, SIDEWALK_H + 0.002, 1.35, 2.95, M["spill_warm"], segs=12)
-    mb.add_puddle_flat(-5.20, 5.20, SIDEWALK_H + 0.002, 1.25, 2.05, M["spill_cyan"], segs=12)
-    mb.add_puddle_flat(-5.20, -10.80, SIDEWALK_H + 0.002, 1.20, 2.35, M["spill_warm"], segs=12)
-    mb.add_puddle_flat(-5.30, 10.60, SIDEWALK_H + 0.002, 1.15, 2.15, M["spill_warm"], segs=12)
+    mb.add_puddle_flat(-5.20 - dx, -0.20, SIDEWALK_H + 0.002, 1.35, 2.95, M["spill_warm"], segs=12)
+    mb.add_puddle_flat(-5.20 - dx, 5.20, SIDEWALK_H + 0.002, 1.25, 2.05, M["spill_cyan"], segs=12)
+    mb.add_puddle_flat(-5.20 - dx, -10.80, SIDEWALK_H + 0.002, 1.20, 2.35, M["spill_warm"], segs=12)
+    mb.add_puddle_flat(-5.30 - dx, 10.60, SIDEWALK_H + 0.002, 1.15, 2.15, M["spill_warm"], segs=12)
 
-    # 9. Organic rounded winter snow/slush puddles (like the footprints/slush near vending machines & curbs!)
+    # 9. Organic rounded winter snow/slush puddles (shifted cleanly with wider road & sidewalks!)
     for sx, sy, rx, ry, rot in (
-        (-4.72, 5.30, 0.44, 0.34, 0.3),
-        (-5.02, 4.35, 0.36, 0.28, -0.4),
-        (-4.58, 6.25, 0.32, 0.24, 0.6),
-        (-2.85, 3.65, 0.58, 0.36, 0.2),
-        (2.70, -3.75, 0.54, 0.32, -0.25),
-        (-2.75, -8.35, 0.56, 0.38, 0.15),
+        (-4.72 - dx, 5.30, 0.44, 0.34, 0.3),
+        (-5.02 - dx, 4.35, 0.36, 0.28, -0.4),
+        (-4.58 - dx, 6.25, 0.32, 0.24, 0.6),
+        (-(ROAD_HALF_W - 0.90), 3.65, 0.62, 0.38, 0.2),
+        (ROAD_HALF_W - 1.05, -3.75, 0.58, 0.34, -0.25),
+        (-(ROAD_HALF_W - 1.00), -8.35, 0.60, 0.40, 0.15),
     ):
         z_h = SIDEWALK_H + 0.004 if abs(sx) > ROAD_HALF_W else 0.005
         mb.add_puddle_flat(sx, sy, z_h, rx, ry, M["slush"], segs=9, rot_z=rot)
@@ -1004,9 +1008,9 @@ def build_traffic_light_prefab(M):
     mb.add_cyl((0.0, 0.0, H * 0.5), 0.095, 0.075, H, M["pole"], segs=8)
     mb.add_cyl((0.0, 0.0, 0.08), 0.14, 0.12, 0.16, M["dark_metal"], segs=8)
 
-    arm_len = 2.25
+    arm_len = 2.85
     mb.add_box((arm_len * 0.5, 0.0, H - 0.12), (arm_len, 0.07, 0.07), M["pole"], outline=0.7)
-    mb.add_box((0.55, 0.0, H - 0.42), (0.05, 0.05, 1.10), M["pole"], rot_xyz=(0.0, -0.95, 0.0), outline=0.0)
+    mb.add_box((0.68, 0.0, H - 0.44), (0.05, 0.05, 1.28), M["pole"], rot_xyz=(0.0, -1.02, 0.0), outline=0.0)
 
     sig_x = arm_len - 0.35
     sig_z = H - 0.34
@@ -1066,16 +1070,16 @@ def build_streetlamp_prefab(M):
 
     arm_pts = [
         (0.00, 0.0, 4.10),
-        (0.18, 0.0, 4.55),
-        (0.55, 0.0, 4.82),
-        (1.02, 0.0, 4.86),
-        (1.38, 0.0, 4.74),
+        (0.22, 0.0, 4.56),
+        (0.68, 0.0, 4.84),
+        (1.22, 0.0, 4.88),
+        (1.65, 0.0, 4.74),
     ]
     mb.add_tube(arm_pts, radius=0.042, mat=M["dark_metal"], sides=6, smooth=True, outline=0.8)
 
-    mb.add_box((1.46, 0.0, 4.72), (0.50, 0.28, 0.11), M["dark_metal"], bevel=0.02)
-    mb.add_box((1.46, 0.0, 4.80), (0.46, 0.26, 0.07), M["snow"], bevel=0.025, smooth=True, outline=0.6)
-    mb.add_box((1.46, 0.0, 4.63), (0.38, 0.20, 0.08), M["glow_lamp"], bevel=0.02, outline=0.0)
+    mb.add_box((1.73, 0.0, 4.72), (0.50, 0.28, 0.11), M["dark_metal"], bevel=0.02)
+    mb.add_box((1.73, 0.0, 4.80), (0.46, 0.26, 0.07), M["snow"], bevel=0.025, smooth=True, outline=0.6)
+    mb.add_box((1.73, 0.0, 4.63), (0.38, 0.20, 0.08), M["glow_lamp"], bevel=0.02, outline=0.0)
 
     return mb.build_mesh(add_outline_slot=True)
 
@@ -1183,8 +1187,9 @@ def setup_night_preview_world_and_lights():
         key.data.energy = 2.6 if key.data.type == "SUN" else 650.0
 
 
-def build_environment():
-    bpy.ops.wm.open_mainfile(filepath=ENV_BLEND_PATH)
+def build_environment(open_file=True, save_file=True):
+    if open_file:
+        bpy.ops.wm.open_mainfile(filepath=ENV_BLEND_PATH)
 
     env_col = bpy.data.collections.get("Environment")
     if not env_col:
@@ -1240,103 +1245,110 @@ def build_environment():
         return place_instance(name, key, mesh, out_slot, out_w, thick, col, root, loc, rot, scale)
 
     sw_z = SIDEWALK_H
+    dx = SIDEWALK_SHIFT  # +1.125m outward shift on both sides for the 30% wider road
+
+    def sx_far(x):
+        return x - dx
+
+    def sx_near(x):
+        return x + dx
 
     # 1. Seamless Road & Snow Sidewalk Base
     spawn("Env_RoadTile_01", "RoadTile", ground_col, (0.0, 0.0, 0.0))
 
     # 2. Far Side (-X) Hero Buildings
-    spawn("Env_YukiMart_01", "Bldg_YukiMart", props_col, (-6.25, -0.30, sw_z))
-    spawn("Env_WinterCafe_01", "Bldg_WinterCafe", props_col, (-6.25, -10.80, sw_z))
-    spawn("Env_Townhouse_01", "Bldg_Townhouse", props_col, (-6.45, 10.60, sw_z))
+    spawn("Env_YukiMart_01", "Bldg_YukiMart", props_col, (sx_far(-6.25), -0.30, sw_z))
+    spawn("Env_WinterCafe_01", "Bldg_WinterCafe", props_col, (sx_far(-6.25), -10.80, sw_z))
+    spawn("Env_Townhouse_01", "Bldg_Townhouse", props_col, (sx_far(-6.45), 10.60, sw_z))
 
     # 3. Glowing Japanese Vending Machines (3-pack right beside Yuki Mart + extra down street!)
-    spawn("Env_Vending_Cyan_01", "Vending_Cyan", props_col, (-6.20, 4.20, sw_z))
-    spawn("Env_Vending_Pink_01", "Vending_Pink", props_col, (-6.20, 5.28, sw_z))
-    spawn("Env_Vending_Mint_01", "Vending_Mint", props_col, (-6.20, 6.36, sw_z))
-    spawn("Env_Vending_Cyan_02", "Vending_Cyan", props_col, (-6.20, -7.25, sw_z))
+    spawn("Env_Vending_Cyan_01", "Vending_Cyan", props_col, (sx_far(-6.20), 4.20, sw_z))
+    spawn("Env_Vending_Pink_01", "Vending_Pink", props_col, (sx_far(-6.20), 5.28, sw_z))
+    spawn("Env_Vending_Mint_01", "Vending_Mint", props_col, (sx_far(-6.20), 6.36, sw_z))
+    spawn("Env_Vending_Cyan_02", "Vending_Cyan", props_col, (sx_far(-6.20), -7.25, sw_z))
 
     # 4. Storefront Hero Details
-    spawn("Env_TrashBin_Blue_01", "TrashBin_Blue", props_col, (-6.00, 3.05, sw_z))
-    spawn("Env_TrashBin_Teal_01", "TrashBin_Teal", props_col, (-6.00, 3.55, sw_z))
-    spawn("Env_TrashBin_Blue_02", "TrashBin_Blue", props_col, (-6.00, -13.65, sw_z))
-    spawn("Env_AFrameSign_01", "AFrameSign", props_col, (-5.78, -1.20, sw_z), rot=(0, 0, -14))
-    spawn("Env_AFrameSign_02", "AFrameSign", props_col, (-5.78, -9.20, sw_z), rot=(0, 0, 12))
-    spawn("Env_Postbox_01", "Postbox", props_col, (-5.10, 7.65, sw_z), rot=(0, 0, -10))
+    spawn("Env_TrashBin_Blue_01", "TrashBin_Blue", props_col, (sx_far(-6.00), 3.05, sw_z))
+    spawn("Env_TrashBin_Teal_01", "TrashBin_Teal", props_col, (sx_far(-6.00), 3.55, sw_z))
+    spawn("Env_TrashBin_Blue_02", "TrashBin_Blue", props_col, (sx_far(-6.00), -13.65, sw_z))
+    spawn("Env_AFrameSign_01", "AFrameSign", props_col, (sx_far(-5.78), -1.20, sw_z), rot=(0, 0, -14))
+    spawn("Env_AFrameSign_02", "AFrameSign", props_col, (sx_far(-5.78), -9.20, sw_z), rot=(0, 0, 12))
+    spawn("Env_Postbox_01", "Postbox", props_col, (sx_far(-5.10), 7.65, sw_z), rot=(0, 0, -10))
 
     # 5. Japanese Concrete Utility Poles + Seamless 14.0m Periodic Overhead Power Lines
-    #    Positioned in the snowy pine gaps (-6.80 & +7.20 -> exact 14.0m stride!) so NO storefront is bisected!
-    spawn("Env_UtilityPole_01", "UtilityPole", props_col, (-4.65, -6.80, sw_z))
-    spawn("Env_UtilityPole_02", "UtilityPole", props_col, (-4.65, 7.20, sw_z))
+    spawn("Env_UtilityPole_01", "UtilityPole", props_col, (sx_far(-4.65), -6.80, sw_z))
+    spawn("Env_UtilityPole_02", "UtilityPole", props_col, (sx_far(-4.65), 7.20, sw_z))
 
     # 6. Japanese Overhead Traffic Lights & Pedestrian Signals (placed cleanly clear of Yuki Mart sign!)
-    spawn("Env_TrafficLight_Far", "TrafficLight", props_col, (-4.12, -3.95, sw_z), rot=(0, 0, 0))
-    spawn("Env_TrafficLight_Near", "TrafficLight", props_col, (4.12, 3.35, sw_z), rot=(0, 0, 180))
+    spawn("Env_TrafficLight_Far", "TrafficLight", props_col, (sx_far(-4.12), -3.95, sw_z), rot=(0, 0, 0))
+    spawn("Env_TrafficLight_Near", "TrafficLight", props_col, (sx_near(4.12), 3.35, sw_z), rot=(0, 0, 180))
 
     # 7. Warm Curved-Arm Streetlamps along BOTH sidewalks
-    spawn("Env_StreetLamp_Far_01", "StreetLamp", props_col, (-4.25, -13.20, sw_z), rot=(0, 0, 0))
-    spawn("Env_StreetLamp_Near_01", "StreetLamp", props_col, (4.25, -10.50, sw_z), rot=(0, 0, 180))
-    spawn("Env_StreetLamp_Near_02", "StreetLamp", props_col, (4.25, 11.40, sw_z), rot=(0, 0, 180))
+    spawn("Env_StreetLamp_Far_01", "StreetLamp", props_col, (sx_far(-4.25), -13.20, sw_z), rot=(0, 0, 0))
+    spawn("Env_StreetLamp_Near_01", "StreetLamp", props_col, (sx_near(4.25), -10.50, sw_z), rot=(0, 0, 180))
+    spawn("Env_StreetLamp_Near_02", "StreetLamp", props_col, (sx_near(4.25), 11.40, sw_z), rot=(0, 0, 180))
 
     # 8. Modular W-Beam White Metal Guardrails along BOTH curbs (opening cleanly for the crosswalk)
     far_guard_ys = (-12.15, -8.45, -4.75, 4.75, 8.45, 12.15)
     for i, gy in enumerate(far_guard_ys, 1):
-        spawn(f"Env_Guardrail_Far_{i:02d}", "Guardrail", props_col, (-3.96, gy, sw_z), rot=(0, 0, 0))
+        spawn(f"Env_Guardrail_Far_{i:02d}", "Guardrail", props_col, (sx_far(-3.96), gy, sw_z), rot=(0, 0, 0))
     for i, gy in enumerate(far_guard_ys, 1):
-        spawn(f"Env_Guardrail_Near_{i:02d}", "Guardrail", props_col, (3.96, gy, sw_z), rot=(0, 0, 180))
+        spawn(f"Env_Guardrail_Near_{i:02d}", "Guardrail", props_col, (sx_near(3.96), gy, sw_z), rot=(0, 0, 180))
 
     # 9. Snow-Covered Pine / Evergreen Clusters
     pine_placements = [
-        ("Env_SnowPine_Lit_01", "SnowPine_Lit", (-7.85, 6.85, sw_z), (0, 0, 18), (0.98, 0.98, 1.02)),
-        ("Env_SnowPine_Lit_02", "SnowPine_Lit", (-7.90, -5.20, sw_z), (0, 0, -25), (0.94, 0.94, 0.98)),
-        ("Env_SnowPine_01", "SnowPine", (-7.65, 5.10, sw_z), (0, 0, 42), (1.06, 1.06, 1.12)),
-        ("Env_SnowPine_02", "SnowPine", (-8.80, 3.65, sw_z), (0, 0, 105), (1.18, 1.18, 1.24)),
-        ("Env_SnowPine_03", "SnowPine", (-6.90, -4.75, sw_z), (0, 0, 15), (1.05, 1.05, 1.08)),
-        ("Env_SnowPine_04", "SnowPine", (-7.55, -6.20, sw_z), (0, 0, 72), (0.92, 0.92, 0.96)),
-        ("Env_SnowPine_05", "SnowPine", (-9.40, -7.80, sw_z), (0, 0, 130), (1.22, 1.22, 1.30)),
-        ("Env_SnowPine_06", "SnowPine", (-11.60, -2.10, sw_z), (0, 0, 22), (1.28, 1.28, 1.38)),
-        ("Env_SnowPine_07", "SnowPine", (-11.90, 2.20, sw_z), (0, 0, 88), (1.20, 1.20, 1.28)),
-        ("Env_SnowPine_08", "SnowPine", (-11.40, 8.20, sw_z), (0, 0, 155), (1.24, 1.24, 1.32)),
-        ("Env_SnowPine_09", "SnowPine", (-11.20, -12.60, sw_z), (0, 0, 60), (1.22, 1.22, 1.30)),
-        ("Env_SnowPine_10", "SnowPine", (-7.20, 13.70, sw_z), (0, 0, 112), (0.98, 0.98, 1.04)),
-        # Distant trees behind the near-side camera (X >= +12.3 -> zero camera obstruction!)
-        ("Env_SnowPine_NearBg_01", "SnowPine", (12.40, -9.80, sw_z), (0, 0, 35), (1.15, 1.15, 1.22)),
-        ("Env_SnowPine_NearBg_02", "SnowPine", (12.80, -2.00, sw_z), (0, 0, 95), (1.08, 1.08, 1.14)),
-        ("Env_SnowPine_NearBg_03", "SnowPine", (12.30, 6.40, sw_z), (0, 0, 140), (1.18, 1.18, 1.24)),
-        ("Env_SnowPine_NearBg_04", "SnowPine", (12.70, 12.20, sw_z), (0, 0, 200), (1.10, 1.10, 1.16)),
+        ("Env_SnowPine_Lit_01", "SnowPine_Lit", (sx_far(-7.85), 6.85, sw_z), (0, 0, 18), (0.98, 0.98, 1.02)),
+        ("Env_SnowPine_Lit_02", "SnowPine_Lit", (sx_far(-7.90), -5.20, sw_z), (0, 0, -25), (0.94, 0.94, 0.98)),
+        ("Env_SnowPine_01", "SnowPine", (sx_far(-7.65), 5.10, sw_z), (0, 0, 42), (1.06, 1.06, 1.12)),
+        ("Env_SnowPine_02", "SnowPine", (sx_far(-8.80), 3.65, sw_z), (0, 0, 105), (1.18, 1.18, 1.24)),
+        ("Env_SnowPine_03", "SnowPine", (sx_far(-6.90), -4.75, sw_z), (0, 0, 15), (1.05, 1.05, 1.08)),
+        ("Env_SnowPine_04", "SnowPine", (sx_far(-7.55), -6.20, sw_z), (0, 0, 72), (0.92, 0.92, 0.96)),
+        ("Env_SnowPine_05", "SnowPine", (sx_far(-9.40), -7.80, sw_z), (0, 0, 130), (1.22, 1.22, 1.30)),
+        ("Env_SnowPine_06", "SnowPine", (sx_far(-11.60), -2.10, sw_z), (0, 0, 22), (1.28, 1.28, 1.38)),
+        ("Env_SnowPine_07", "SnowPine", (sx_far(-11.90), 2.20, sw_z), (0, 0, 88), (1.20, 1.20, 1.28)),
+        ("Env_SnowPine_08", "SnowPine", (sx_far(-11.40), 8.20, sw_z), (0, 0, 155), (1.24, 1.24, 1.32)),
+        ("Env_SnowPine_09", "SnowPine", (sx_far(-11.20), -12.60, sw_z), (0, 0, 60), (1.22, 1.22, 1.30)),
+        ("Env_SnowPine_10", "SnowPine", (sx_far(-7.20), 13.70, sw_z), (0, 0, 112), (0.98, 0.98, 1.04)),
+        # Distant trees behind the near-side camera (zero camera obstruction!)
+        ("Env_SnowPine_NearBg_01", "SnowPine", (sx_near(12.40), -9.80, sw_z), (0, 0, 35), (1.15, 1.15, 1.22)),
+        ("Env_SnowPine_NearBg_02", "SnowPine", (sx_near(12.80), -2.00, sw_z), (0, 0, 95), (1.08, 1.08, 1.14)),
+        ("Env_SnowPine_NearBg_03", "SnowPine", (sx_near(12.30), 6.40, sw_z), (0, 0, 140), (1.18, 1.18, 1.24)),
+        ("Env_SnowPine_NearBg_04", "SnowPine", (sx_near(12.70), 12.20, sw_z), (0, 0, 200), (1.10, 1.10, 1.16)),
     ]
     for pname, pkey, ploc, prot, pscl in pine_placements:
         spawn(pname, pkey, props_col, ploc, rot=prot, scale=pscl)
 
     # 10. Low Snow Hedges on Near Sidewalk Verge
     for i, hy in enumerate((-11.6, -6.2, 6.2, 11.6), 1):
-        spawn(f"Env_LowHedge_Near_{i:02d}", "LowSnowHedge", props_col, (6.55, hy, sw_z))
+        spawn(f"Env_LowHedge_Near_{i:02d}", "LowSnowHedge", props_col, (sx_near(6.55), hy, sw_z))
 
     # 11. Organic Low Snow Drifts melting into the snowy sidewalk
     drifts = [
-        (-5.70, 2.90, 0.90, 0.80, 0.85, 15),
-        (-5.55, -3.55, 1.00, 0.85, 0.85, -20),
-        (-4.75, -6.65, 0.78, 0.70, 0.75, 35),
-        (-5.45, 7.60, 0.95, 0.88, 0.85, 10),
-        (-5.60, -13.10, 0.90, 0.82, 0.82, -12),
-        (-5.65, 13.40, 0.92, 0.85, 0.84, 24),
-        (5.15, -3.40, 0.92, 0.82, 0.72, -18),
-        (5.20, 4.10, 0.95, 0.85, 0.76, 22),
-        (5.40, -9.20, 1.00, 0.92, 0.80, 40),
-        (5.35, 9.60, 0.96, 0.88, 0.78, -32),
+        (sx_far(-5.70), 2.90, 0.90, 0.80, 0.85, 15),
+        (sx_far(-5.55), -3.55, 1.00, 0.85, 0.85, -20),
+        (sx_far(-4.75), -6.65, 0.78, 0.70, 0.75, 35),
+        (sx_far(-5.45), 7.60, 0.95, 0.88, 0.85, 10),
+        (sx_far(-5.60), -13.10, 0.90, 0.82, 0.82, -12),
+        (sx_far(-5.65), 13.40, 0.92, 0.85, 0.84, 24),
+        (sx_near(5.15), -3.40, 0.92, 0.82, 0.72, -18),
+        (sx_near(5.20), 4.10, 0.95, 0.85, 0.76, 22),
+        (sx_near(5.40), -9.20, 1.00, 0.92, 0.80, 40),
+        (sx_near(5.35), 9.60, 0.96, 0.88, 0.78, -32),
     ]
-    for i, (dx, dy, sx, sy, sz, rz) in enumerate(drifts, 1):
+    for i, (dx_pos, dy, sx, sy, sz, rz) in enumerate(drifts, 1):
         spawn(
             f"Env_SnowDrift_{i:02d}",
             "SnowDrift",
             props_col,
-            (dx, dy, sw_z - 0.02),
+            (dx_pos, dy, sw_z - 0.02),
             rot=(0, 0, rz),
             scale=(sx, sy, sz),
         )
 
     setup_night_preview_world_and_lights()
     bpy.ops.outliner.orphans_purge(do_local_ids=True, do_linked_ids=False, do_recursive=True)
-    bpy.ops.wm.save_as_mainfile(filepath=ENV_BLEND_PATH)
+    if save_file:
+        bpy.ops.wm.save_as_mainfile(filepath=ENV_BLEND_PATH)
 
     all_objs = list(ground_col.objects) + list(props_col.objects)
     unique_meshes = {o.data.name for o in all_objs if o.type == "MESH"}
