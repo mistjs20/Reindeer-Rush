@@ -1,6 +1,6 @@
 {
   "tileLength": 28.0,
-  "roadHalfWidth": 3.75,
+  "roadHalfWidth": 4.875,
   "prefabCount": 19,
   "instanceCount": 63,
   "instances": [
@@ -8,7 +8,7 @@
       "name": "Env_AFrameSign_01",
       "prefab": "Prefab_AFrameSign",
       "locB": [
-        -5.78,
+        -6.905,
         -1.2,
         0.14
       ],
@@ -27,7 +27,7 @@
       "name": "Env_AFrameSign_02",
       "prefab": "Prefab_AFrameSign",
       "locB": [
-        -5.78,
+        -6.905,
         -9.2,
         0.14
       ],
@@ -46,7 +46,7 @@
       "name": "Env_Guardrail_Far_01",
       "prefab": "Prefab_Guardrail",
       "locB": [
-        -3.96,
+        -5.085,
         -12.15,
         0.14
       ],
@@ -65,7 +65,7 @@
       "name": "Env_Guardrail_Far_02",
       "prefab": "Prefab_Guardrail",
       "locB": [
-        -3.96,
+        -5.085,
         -8.45,
         0.14
       ],
@@ -84,7 +84,7 @@
       "name": "Env_Guardrail_Far_03",
       "prefab": "Prefab_Guardrail",
       "locB": [
-        -3.96,
+        -5.085,
         -4.75,
         0.14
       ],
@@ -103,7 +103,7 @@
       "name": "Env_Guardrail_Far_04",
       "prefab": "Prefab_Guardrail",
       "locB": [
-        -3.96,
+        -5.085,
         4.75,
         0.14
       ],
@@ -122,7 +122,7 @@
       "name": "Env_Guardrail_Far_05",
       "prefab": "Prefab_Guardrail",
       "locB": [
-        -3.96,
+        -5.085,
         8.45,
         0.14
       ],
@@ -141,7 +141,7 @@
       "name": "Env_Guardrail_Far_06",
       "prefab": "Prefab_Guardrail",
       "locB": [
-        -3.96,
+        -5.085,
         12.15,
         0.14
       ],
@@ -160,7 +160,7 @@
       "name": "Env_Guardrail_Near_01",
       "prefab": "Prefab_Guardrail",
       "locB": [
-        3.96,
+        5.085,
         -12.15,
         0.14
       ],
@@ -179,7 +179,7 @@
       "name": "Env_Guardrail_Near_02",
       "prefab": "Prefab_Guardrail",
       "locB": [
-        3.96,
+        5.085,
         -8.45,
         0.14
       ],
@@ -198,7 +198,7 @@
       "name": "Env_Guardrail_Near_03",
       "prefab": "Prefab_Guardrail",
       "locB": [
-        3.96,
+        5.085,
         -4.75,
         0.14
       ],
@@ -217,7 +217,7 @@
       "name": "Env_Guardrail_Near_04",
       "prefab": "Prefab_Guardrail",
       "locB": [
-        3.96,
+        5.085,
         4.75,
         0.14
       ],
@@ -236,7 +236,7 @@
       "name": "Env_Guardrail_Near_05",
       "prefab": "Prefab_Guardrail",
       "locB": [
-        3.96,
+        5.085,
         8.45,
         0.14
       ],
@@ -255,7 +255,7 @@
       "name": "Env_Guardrail_Near_06",
       "prefab": "Prefab_Guardrail",
       "locB": [
-        3.96,
+        5.085,
         12.15,
         0.14
       ],
@@ -274,7 +274,7 @@
       "name": "Env_LowHedge_Near_01",
       "prefab": "Prefab_LowSnowHedge",
       "locB": [
-        6.55,
+        7.675,
         -11.6,
         0.14
       ],
@@ -293,7 +293,7 @@
       "name": "Env_LowHedge_Near_02",
       "prefab": "Prefab_LowSnowHedge",
       "locB": [
-        6.55,
+        7.675,
         -6.2,
         0.14
       ],
@@ -312,7 +312,7 @@
       "name": "Env_LowHedge_Near_03",
       "prefab": "Prefab_LowSnowHedge",
       "locB": [
-        6.55,
+        7.675,
         6.2,
         0.14
       ],
@@ -331,7 +331,7 @@
       "name": "Env_LowHedge_Near_04",
       "prefab": "Prefab_LowSnowHedge",
       "locB": [
-        6.55,
+        7.675,
         11.6,
         0.14
       ],
@@ -350,7 +350,7 @@
       "name": "Env_Postbox_01",
       "prefab": "Prefab_Postbox",
       "locB": [
-        -5.1,
+        -6.225,
         7.65,
         0.14
       ],
@@ -388,7 +388,7 @@
       "name": "Env_SnowDrift_01",
       "prefab": "Prefab_SnowDrift",
       "locB": [
-        -5.7,
+        -6.825,
         2.9,
         0.12
       ],
@@ -407,7 +407,7 @@
       "name": "Env_SnowDrift_02",
       "prefab": "Prefab_SnowDrift",
       "locB": [
-        -5.55,
+        -6.675,
         -3.55,
         0.12
       ],
@@ -426,7 +426,7 @@
       "name": "Env_SnowDrift_03",
       "prefab": "Prefab_SnowDrift",
       "locB": [
-        -4.75,
+        -5.875,
         -6.65,
         0.12
       ],
@@ -445,7 +445,7 @@
       "name": "Env_SnowDrift_04",
       "prefab": "Prefab_SnowDrift",
       "locB": [
-        -5.45,
+        -6.575,
         7.6,
         0.12
       ],
@@ -464,7 +464,7 @@
       "name": "Env_SnowDrift_05",
       "prefab": "Prefab_SnowDrift",
       "locB": [
-        -5.6,
+        -6.725,
         -13.1,
         0.12
       ],
@@ -483,7 +483,7 @@
       "name": "Env_SnowDrift_06",
       "prefab": "Prefab_SnowDrift",
       "locB": [
-        -5.65,
+        -6.775,
         13.4,
         0.12
       ],
@@ -502,7 +502,7 @@
       "name": "Env_SnowDrift_07",
       "prefab": "Prefab_SnowDrift",
       "locB": [
-        5.15,
+        6.275,
         -3.4,
         0.12
       ],
@@ -521,7 +521,7 @@
       "name": "Env_SnowDrift_08",
       "prefab": "Prefab_SnowDrift",
       "locB": [
-        5.2,
+        6.325,
         4.1,
         0.12
       ],
@@ -540,7 +540,7 @@
       "name": "Env_SnowDrift_09",
       "prefab": "Prefab_SnowDrift",
       "locB": [
-        5.4,
+        6.525,
         -9.2,
         0.12
       ],
@@ -559,7 +559,7 @@
       "name": "Env_SnowDrift_10",
       "prefab": "Prefab_SnowDrift",
       "locB": [
-        5.35,
+        6.475,
         9.6,
         0.12
       ],
@@ -578,7 +578,7 @@
       "name": "Env_SnowPine_01",
       "prefab": "Prefab_SnowPine",
       "locB": [
-        -7.65,
+        -8.775,
         5.1,
         0.14
       ],
@@ -597,7 +597,7 @@
       "name": "Env_SnowPine_02",
       "prefab": "Prefab_SnowPine",
       "locB": [
-        -8.8,
+        -9.925,
         3.65,
         0.14
       ],
@@ -616,7 +616,7 @@
       "name": "Env_SnowPine_03",
       "prefab": "Prefab_SnowPine",
       "locB": [
-        -6.9,
+        -8.025,
         -4.75,
         0.14
       ],
@@ -635,7 +635,7 @@
       "name": "Env_SnowPine_04",
       "prefab": "Prefab_SnowPine",
       "locB": [
-        -7.55,
+        -8.675,
         -6.2,
         0.14
       ],
@@ -654,7 +654,7 @@
       "name": "Env_SnowPine_05",
       "prefab": "Prefab_SnowPine",
       "locB": [
-        -9.4,
+        -10.525,
         -7.8,
         0.14
       ],
@@ -673,7 +673,7 @@
       "name": "Env_SnowPine_06",
       "prefab": "Prefab_SnowPine",
       "locB": [
-        -11.6,
+        -12.725,
         -2.1,
         0.14
       ],
@@ -692,7 +692,7 @@
       "name": "Env_SnowPine_07",
       "prefab": "Prefab_SnowPine",
       "locB": [
-        -11.9,
+        -13.025,
         2.2,
         0.14
       ],
@@ -711,7 +711,7 @@
       "name": "Env_SnowPine_08",
       "prefab": "Prefab_SnowPine",
       "locB": [
-        -11.4,
+        -12.525,
         8.2,
         0.14
       ],
@@ -730,7 +730,7 @@
       "name": "Env_SnowPine_09",
       "prefab": "Prefab_SnowPine",
       "locB": [
-        -11.2,
+        -12.325,
         -12.6,
         0.14
       ],
@@ -749,7 +749,7 @@
       "name": "Env_SnowPine_10",
       "prefab": "Prefab_SnowPine",
       "locB": [
-        -7.2,
+        -8.325,
         13.7,
         0.14
       ],
@@ -768,7 +768,7 @@
       "name": "Env_SnowPine_Lit_01",
       "prefab": "Prefab_SnowPine_Lit",
       "locB": [
-        -7.85,
+        -8.975,
         6.85,
         0.14
       ],
@@ -787,7 +787,7 @@
       "name": "Env_SnowPine_Lit_02",
       "prefab": "Prefab_SnowPine_Lit",
       "locB": [
-        -7.9,
+        -9.025,
         -5.2,
         0.14
       ],
@@ -806,7 +806,7 @@
       "name": "Env_SnowPine_NearBg_01",
       "prefab": "Prefab_SnowPine",
       "locB": [
-        12.4,
+        13.525,
         -9.8,
         0.14
       ],
@@ -825,7 +825,7 @@
       "name": "Env_SnowPine_NearBg_02",
       "prefab": "Prefab_SnowPine",
       "locB": [
-        12.8,
+        13.925,
         -2.0,
         0.14
       ],
@@ -844,7 +844,7 @@
       "name": "Env_SnowPine_NearBg_03",
       "prefab": "Prefab_SnowPine",
       "locB": [
-        12.3,
+        13.425,
         6.4,
         0.14
       ],
@@ -863,7 +863,7 @@
       "name": "Env_SnowPine_NearBg_04",
       "prefab": "Prefab_SnowPine",
       "locB": [
-        12.7,
+        13.825,
         12.2,
         0.14
       ],
@@ -882,7 +882,7 @@
       "name": "Env_StreetLamp_Far_01",
       "prefab": "Prefab_StreetLamp",
       "locB": [
-        -4.25,
+        -5.375,
         -13.2,
         0.14
       ],
@@ -901,7 +901,7 @@
       "name": "Env_StreetLamp_Near_01",
       "prefab": "Prefab_StreetLamp",
       "locB": [
-        4.25,
+        5.375,
         -10.5,
         0.14
       ],
@@ -920,7 +920,7 @@
       "name": "Env_StreetLamp_Near_02",
       "prefab": "Prefab_StreetLamp",
       "locB": [
-        4.25,
+        5.375,
         11.4,
         0.14
       ],
@@ -939,7 +939,7 @@
       "name": "Env_Townhouse_01",
       "prefab": "Prefab_Bldg_Townhouse",
       "locB": [
-        -6.45,
+        -7.575,
         10.6,
         0.14
       ],
@@ -958,7 +958,7 @@
       "name": "Env_TrafficLight_Far",
       "prefab": "Prefab_TrafficLight",
       "locB": [
-        -4.12,
+        -5.245,
         -3.95,
         0.14
       ],
@@ -977,7 +977,7 @@
       "name": "Env_TrafficLight_Near",
       "prefab": "Prefab_TrafficLight",
       "locB": [
-        4.12,
+        5.245,
         3.35,
         0.14
       ],
@@ -996,7 +996,7 @@
       "name": "Env_TrashBin_Blue_01",
       "prefab": "Prefab_TrashBin_Blue",
       "locB": [
-        -6.0,
+        -7.125,
         3.05,
         0.14
       ],
@@ -1015,7 +1015,7 @@
       "name": "Env_TrashBin_Blue_02",
       "prefab": "Prefab_TrashBin_Blue",
       "locB": [
-        -6.0,
+        -7.125,
         -13.65,
         0.14
       ],
@@ -1034,7 +1034,7 @@
       "name": "Env_TrashBin_Teal_01",
       "prefab": "Prefab_TrashBin_Teal",
       "locB": [
-        -6.0,
+        -7.125,
         3.55,
         0.14
       ],
@@ -1053,7 +1053,7 @@
       "name": "Env_UtilityPole_01",
       "prefab": "Prefab_UtilityPole",
       "locB": [
-        -4.65,
+        -5.775,
         -6.8,
         0.14
       ],
@@ -1072,7 +1072,7 @@
       "name": "Env_UtilityPole_02",
       "prefab": "Prefab_UtilityPole",
       "locB": [
-        -4.65,
+        -5.775,
         7.2,
         0.14
       ],
@@ -1091,7 +1091,7 @@
       "name": "Env_Vending_Cyan_01",
       "prefab": "Prefab_Vending_Cyan",
       "locB": [
-        -6.2,
+        -7.325,
         4.2,
         0.14
       ],
@@ -1110,7 +1110,7 @@
       "name": "Env_Vending_Cyan_02",
       "prefab": "Prefab_Vending_Cyan",
       "locB": [
-        -6.2,
+        -7.325,
         -7.25,
         0.14
       ],
@@ -1129,7 +1129,7 @@
       "name": "Env_Vending_Mint_01",
       "prefab": "Prefab_Vending_Mint",
       "locB": [
-        -6.2,
+        -7.325,
         6.36,
         0.14
       ],
@@ -1148,7 +1148,7 @@
       "name": "Env_Vending_Pink_01",
       "prefab": "Prefab_Vending_Pink",
       "locB": [
-        -6.2,
+        -7.325,
         5.28,
         0.14
       ],
@@ -1167,7 +1167,7 @@
       "name": "Env_WinterCafe_01",
       "prefab": "Prefab_Bldg_WinterCafe",
       "locB": [
-        -6.25,
+        -7.375,
         -10.8,
         0.14
       ],
@@ -1186,7 +1186,7 @@
       "name": "Env_YukiMart_01",
       "prefab": "Prefab_Bldg_YukiMart",
       "locB": [
-        -6.25,
+        -7.375,
         -0.3,
         0.14
       ],
