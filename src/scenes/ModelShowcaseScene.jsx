@@ -76,10 +76,20 @@ export function ModelShowcaseScene({
   fallingGifts = true,
   showBuildings = true,
   showTrafficLights = true,
+  laneState = null,
   cameraState = null,
   onCameraOrbitSync = null,
 }) {
   const dropAnchorRef = useRef(null)
+  const lanePhysicsRef = useRef({
+    x: 0,
+    z: cartZ,
+    velX: 0,
+    accelX: 0,
+    leanG: 0,
+    driftSlip: 0,
+    laneIndex: 0,
+  })
   const handleDropAnchorReady = useCallback((anchor) => {
     dropAnchorRef.current = anchor
   }, [])
@@ -132,14 +142,22 @@ export function ModelShowcaseScene({
 
         {mode === 'chase' && (
           <group>
-            {/* Reindeer + Sleigh driving forward (+Z) with Grinch snapped onto Grinch_Seat_Anchor */}
+            {/* Reindeer + Sleigh driving forward (+Z) with ArrowUp/ArrowDown lane switching */}
             <ReindeerSleighModel
               playing={playing}
               timeScale={timeScale}
+              cartSpeed={cartSpeed}
+              laneState={laneState}
+              enableLaneControl
+              lanePhysicsRef={lanePhysicsRef}
               onDropAnchorReady={handleDropAnchorReady}
               position={[0, 0, cartZ]}
             >
-              <GrinchModel playing={playing} timeScale={timeScale} />
+              <GrinchModel
+                playing={playing}
+                timeScale={timeScale}
+                lanePhysicsRef={lanePhysicsRef}
+              />
             </ReindeerSleighModel>
 
             {/* Santa running right behind the stolen sleigh */}
@@ -185,14 +203,19 @@ export function ModelShowcaseScene({
           <ReindeerSleighModel
             playing={playing}
             timeScale={timeScale}
+            cartSpeed={cartSpeed}
+            laneState={laneState}
+            enableLaneControl
+            lanePhysicsRef={lanePhysicsRef}
             onDropAnchorReady={handleDropAnchorReady}
             position={[0, 0, 0]}
           />
         )}
 
-        {/* Unlimited random-color falling gifts spilling from the hidden rear blind spot */}
+        {/* Unlimited random-color falling gifts + sleigh runner snow-drift spray */}
         <FallingGiftsSystem
           anchorRef={dropAnchorRef}
+          lanePhysicsRef={mode === 'chase' || mode === 'sleigh' ? lanePhysicsRef : null}
           cartSpeed={cartSpeed}
           playing={playing}
           timeScale={timeScale}

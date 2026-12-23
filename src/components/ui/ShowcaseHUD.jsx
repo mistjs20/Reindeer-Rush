@@ -65,6 +65,9 @@ export function ShowcaseHUD({
   onToggleBuildings,
   showTrafficLights,
   onToggleTrafficLights,
+  laneIndex = 0,
+  onMoveLaneUp,
+  onMoveLaneDown,
   cameraState,
   onCameraChange,
   onCameraReset,
@@ -232,6 +235,34 @@ export function ShowcaseHUD({
           Camera {cameraOpen ? '▾' : '▸'}
         </button>
       </div>
+
+      {(mode === 'chase' || mode === 'sleigh') && onMoveLaneUp && onMoveLaneDown && (
+        <div className="hud-lane-row" role="group" aria-label="Cart Lane">
+          <span className="hud-lane-label">
+            Lane: <strong>{laneIndex === -1 ? 'Top' : laneIndex === 1 ? 'Bottom' : 'Center'}</strong>
+          </span>
+          <div className="hud-header-actions">
+            <button
+              type="button"
+              className="hud-btn hud-btn-xs"
+              disabled={laneIndex <= -1}
+              onClick={onMoveLaneUp}
+              title="Move to Upper Lane (ArrowUp)"
+            >
+              ↑ Up
+            </button>
+            <button
+              type="button"
+              className="hud-btn hud-btn-xs"
+              disabled={laneIndex >= 1}
+              onClick={onMoveLaneDown}
+              title="Move to Lower Lane (ArrowDown)"
+            >
+              ↓ Down
+            </button>
+          </div>
+        </div>
+      )}
 
       {cameraOpen && cameraState && onCameraChange && (
         <section className="cam-panel" aria-label="Camera Adjust">

@@ -1,25 +1,44 @@
 import { useEffect, useMemo, useRef } from 'react'
-import { createPortal } from '@react-three/fiber'
-import { useGLTF } from '@react-three/drei'
+import { createPortal, useFrame } from '@react-three/fiber'
+import { useAnimations, useGLTF } from '@react-three/drei'
+import * as THREE from 'three'
 import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js'
 import { ASSETS, DRACO_DECODER_PATH } from '../../config/assets'
-import { useModelAnimation } from '../../hooks/useModelAnimation'
+import environmentLayout from '../../config/environmentLayout.json'
 import { applyToonMaterials } from '../../utils/toonMaterial'
 import { SleighGiftsInstanced } from './SleighGiftsInstanced'
 
+// Exact lane spacing matched to the 3-lane road (9.75m total -> 3.25m per lane)
+const LANE_WIDTH = ((environmentLayout.roadHalfWidth || 4.875) * 2) / 3
+
+// Lateral lane-change spring (snappy ~0.52s crossing across 3.25m with smooth runner catch)
+const POS_STIFFNESS = 76.0
+const POS_DAMPING = 14.8
+
+// Secondary centrifugal inertia spring (gives Grinch & 64 gifts realistic G-force lag + counter-whip!)
+const LEAN_STIFFNESS = 54.0
+const LEAN_DAMPING = 7.8
+
+// Playback speed multiplier for the 1.25s Blender lane-change clips (~0.83s active turn + drift settle)
+const LANE_CLIP_SPEED = 1.48
+
 /**
  * Standalone animated Reindeer team + Sleigh + Gifts model (`reindeer-sleigh.glb`).
- * Centered at origin with runners/hooves on `y = 0`, facing `+Z`.
- *
- * - Pass `<GrinchModel />` as `children` to snap him onto `Grinch_Seat_Anchor`.
- * - Pass `dropAnchorRef` to read the animated blind-spot `Gift_Drop_Anchor` world
- *   transform for `<FallingGiftsSystem />`.
+ * Supports multi-clip NLA crossfading (`Sleigh_Drive`, `Sleigh_Lane_Up`, `Sleigh_Lane_Down`)
+ * paired with real 2nd-order lane-switching physics across the 3 road lanes (`-3.25 / 0 / +3.25`),
+ * feeding live lateral velocity, acceleration, and centrifugal G-force via `lanePhysicsRef` to
+ * `SleighGiftsInstanced`, `GrinchModel`, and `FallingGiftsSystem`.
  */
 export function ReindeerSleighModel({
   actionName = 'Sleigh_Drive',
   playing = true,
   timeScale = 1,
+  cartSpeed = 6.0,
+  laneState = null,
+  enableLaneControl = false,
+  lanePhysicsRef = null,
   onDropAnchorReady = null,
+  position = [0, 0, 0],
   children,
   ...props
 }) {
@@ -37,6 +56,92 @@ export function ReindeerSleighModel({
     }
   }, [scene])
 
+  const { actions, names, mixer } = useAnimations(animations, groupRef)
+
+  const activeLaneClipRef = useRef(null)
+  const lastHandledSeqRef = useRef(laneState ? laneState.seq : 0)
+
+  // Keep base `Sleigh_Drive` running cleanly on mount
+  useEffect(() => {
+    const driveKey = actions[actionName] ? actionName : names[0]
+    const driveAct = driveKey ? actions[driveKey] : null
+    if (!driveAct) return undefined
+
+    driveAct.reset().setLoop(THREE.LoopRepeat, Infinity).setEffectiveWeight(1).play()
+    return () => {
+      driveAct.fadeOut(0.15)
+    }
+  }, [actions, actionName, names])
+
+  // Sync play/pause & timeScale across active actions
+  useEffect(() => {
+    const driveKey = actions[actionName] ? actionName : names[0]
+    const driveAct = driveKey ? actions[driveKey] : null
+    if (driveAct) {
+      driveAct.setEffectiveTimeScale(playing ? timeScale : 0)
+    }
+    const laneAct = activeLaneClipRef.current
+    if (laneAct) {
+      laneAct.setEffectiveTimeScale(playing ? timeScale * LANE_CLIP_SPEED : 0)
+    }
+  }, [actions, actionName, names, playing, timeScale])
+
+  // Trigger Blender `Sleigh_Lane_Up` / `Sleigh_Lane_Down` one-shot clips cleanly on valid lane changes!
+  useEffect(() => {
+    if (!enableLaneControl || !laneState) return
+    if (laneState.seq === lastHandledSeqRef.current) return
+    lastHandledSeqRef.current = laneState.seq
+
+    if (laneState.dir === 0) return
+
+    const driveKey = actions[actionName] ? actionName : names[0]
+    const driveAct = driveKey ? actions[driveKey] : null
+    const laneClipKey = laneState.dir < 0 ? 'Sleigh_Lane_Up' : 'Sleigh_Lane_Down'
+    const laneAct = actions[laneClipKey]
+    if (!laneAct) return
+
+    // Fade out any previously mid-flight lane clip cleanly (handles rapid Up->Down or Up->Up combos!)
+    const prevLaneAct = activeLaneClipRef.current
+    if (prevLaneAct && prevLaneAct !== laneAct) {
+      prevLaneAct.fadeOut(0.1)
+    }
+
+    laneAct.reset()
+    laneAct.setLoop(THREE.LoopOnce, 1)
+    laneAct.setEffectiveTimeScale(playing ? timeScale * LANE_CLIP_SPEED : 0)
+    laneAct.setEffectiveWeight(1)
+    laneAct.play()
+
+    if (driveAct) {
+      // Crossfade smoothly from looping gallop into lane-change drift!
+      driveAct.crossFadeTo(laneAct, 0.09, false)
+    }
+    activeLaneClipRef.current = laneAct
+  }, [actions, actionName, names, enableLaneControl, laneState, playing, timeScale])
+
+  // Seamlessly crossfade back to `Sleigh_Drive` right as the one-shot lane clip finishes
+  useEffect(() => {
+    if (!mixer) return undefined
+    const handleFinished = (evt) => {
+      if (evt.action !== activeLaneClipRef.current) return
+      const driveKey = actions[actionName] ? actionName : names[0]
+      const driveAct = driveKey ? actions[driveKey] : null
+      if (driveAct) {
+        driveAct.reset()
+        driveAct.setLoop(THREE.LoopRepeat, Infinity)
+        driveAct.setEffectiveWeight(1)
+        driveAct.setEffectiveTimeScale(playing ? timeScale : 0)
+        driveAct.play()
+        evt.action.crossFadeTo(driveAct, 0.16, false)
+      }
+      activeLaneClipRef.current = null
+    }
+    mixer.addEventListener('finished', handleFinished)
+    return () => {
+      mixer.removeEventListener('finished', handleFinished)
+    }
+  }, [mixer, actions, actionName, names, playing, timeScale])
+
   useEffect(() => {
     if (!onDropAnchorReady) return undefined
     onDropAnchorReady(dropAnchor)
@@ -45,14 +150,107 @@ export function ReindeerSleighModel({
     }
   }, [dropAnchor, onDropAnchorReady])
 
-  useModelAnimation(animations, groupRef, { actionName, playing, timeScale })
+  // Internal 60 FPS lateral spring & centrifugal G-force state (zero allocations per frame!)
+  const physRef = useRef({
+    x: position[0] || 0,
+    velX: 0,
+    accelX: 0,
+    leanG: 0,
+    leanVel: 0,
+    yawSmooth: 0,
+  })
+
+  useFrame((_, rawDelta) => {
+    const grp = groupRef.current
+    if (!grp) return
+
+    const baseX = position[0] || 0
+    const baseY = position[1] || 0
+    const baseZ = position[2] || 0
+    const targetLane = enableLaneControl && laneState ? laneState.index : 0
+    const targetX = baseX + targetLane * LANE_WIDTH
+
+    const p = physRef.current
+
+    if (playing) {
+      const dt = Math.min(rawDelta, 0.05) * timeScale
+
+      // 1. Primary 2nd-order lane-change spring across 3.25m lanes
+      const disp = targetX - p.x
+      const accelX = POS_STIFFNESS * disp - POS_DAMPING * p.velX
+      p.velX += accelX * dt
+      p.x += p.velX * dt
+      p.accelX = accelX
+
+      // Snap tiny residual oscillation once settled
+      if (Math.abs(targetX - p.x) < 0.0015 && Math.abs(p.velX) < 0.003) {
+        p.x = targetX
+        p.velX = 0
+        p.accelX = 0
+      }
+
+      // 2. Secondary centrifugal inertia spring (`leanG` in [-1.25, +1.25])
+      //    Negative accelX (accelerating Up toward -X) produces POSITIVE outward centrifugal G (+X),
+      //    then braking into the target lane reverses accelX -> negative counter-whip!
+      const rawG = THREE.MathUtils.clamp(-p.accelX / 26.0, -1.25, 1.25)
+      const leanAcc = LEAN_STIFFNESS * (rawG - p.leanG) - LEAN_DAMPING * p.leanVel
+      p.leanVel += leanAcc * dt
+      p.leanG += p.leanVel * dt
+      if (Math.abs(rawG) < 0.002 && Math.abs(p.leanG) < 0.002 && Math.abs(p.leanVel) < 0.004) {
+        p.leanG = 0
+        p.leanVel = 0
+      }
+
+      // 3. Subtle root heading yaw tracking live diagonal path (complements Blender's sleigh drift yaw!)
+      const speedRef = Math.max(4.5, cartSpeed)
+      const targetYaw = THREE.MathUtils.clamp(Math.atan2(p.velX, speedRef) * 0.18, -0.22, 0.22)
+      p.yawSmooth += (targetYaw - p.yawSmooth) * Math.min(1, dt * 14.0)
+
+      // Smoothly kick back to Sleigh_Drive slightly before one-shot end so the loop stays seamless
+      const laneAct = activeLaneClipRef.current
+      if (laneAct) {
+        const clipDur = laneAct.getClip().duration
+        if (laneAct.time >= clipDur - 0.14) {
+          const driveKey = actions[actionName] ? actionName : names[0]
+          const driveAct = driveKey ? actions[driveKey] : null
+          if (driveAct) {
+            driveAct.reset()
+            driveAct.setLoop(THREE.LoopRepeat, Infinity)
+            driveAct.setEffectiveWeight(1)
+            driveAct.setEffectiveTimeScale(timeScale)
+            driveAct.play()
+            laneAct.crossFadeTo(driveAct, 0.14, false)
+          }
+          activeLaneClipRef.current = null
+        }
+      }
+    }
+
+    grp.position.set(p.x, baseY, baseZ)
+    grp.rotation.set(0, p.yawSmooth, 0)
+
+    if (lanePhysicsRef) {
+      const out = lanePhysicsRef.current
+      out.x = p.x
+      out.z = baseZ
+      out.velX = p.velX
+      out.accelX = p.accelX
+      out.leanG = p.leanG
+      out.driftSlip = THREE.MathUtils.clamp(Math.abs(p.velX) / 6.5, 0, 1)
+      out.laneIndex = targetLane
+    }
+  })
 
   return (
-    <group ref={groupRef} {...props}>
+    <group ref={groupRef} position={position} {...props}>
       <primitive object={clonedScene} />
       {sleighMotionRoot
         ? createPortal(
-            <SleighGiftsInstanced playing={playing} timeScale={timeScale} />,
+            <SleighGiftsInstanced
+              playing={playing}
+              timeScale={timeScale}
+              lanePhysicsRef={lanePhysicsRef}
+            />,
             sleighMotionRoot,
           )
         : null}
