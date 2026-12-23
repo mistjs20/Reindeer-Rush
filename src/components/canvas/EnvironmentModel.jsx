@@ -22,11 +22,20 @@ const Q_B2G_INV = Q_B2G.clone().invert()
  * - Scrolling is `O(1)` per frame (shifts a single parent group along `-Z` modulo `tileLength`
  *   at exact `cartSpeed` so fallen gifts stay locked to the moving asphalt with zero slip).
  */
+const ROAD_BASE_PREFABS = new Set(['Prefab_RoadTile', 'Prefab_Guardrail'])
+const TRAFFIC_AND_POLE_PREFABS = new Set([
+  'Prefab_TrafficLight',
+  'Prefab_UtilityPole',
+  'Prefab_StreetLamp',
+])
+
 export function EnvironmentModel({
   playing = true,
   scrolling = true,
   cartSpeed = 6.0,
   timeScale = 1.0,
+  showBuildings = true,
+  showTrafficLights = true,
   ...props
 }) {
   const { scene } = useGLTF(ASSETS.models.environment, DRACO_DECODER_PATH)
@@ -62,6 +71,11 @@ export function EnvironmentModel({
       if (!prefabNode || tileInstances.length === 0) continue
 
       const isRoadTile = prefabName === 'Prefab_RoadTile'
+      const category = ROAD_BASE_PREFABS.has(prefabName)
+        ? 'road'
+        : TRAFFIC_AND_POLE_PREFABS.has(prefabName)
+          ? 'traffic'
+          : 'buildings'
       const prefabWorldInv = prefabNode.matrixWorld.clone().invert()
       const primitives = []
 
@@ -116,6 +130,7 @@ export function EnvironmentModel({
 
         result.push({
           key: prim.key,
+          category,
           geometry: prim.geometry,
           material: prim.material,
           count: totalCount,
@@ -163,18 +178,25 @@ export function EnvironmentModel({
   return (
     <group name="Endless_Japanese_Winter_Street" {...props}>
       <group ref={scrollGroupRef}>
-        {batches.map((batch, idx) => (
-          <instancedMesh
-            key={batch.key}
-            ref={(el) => {
-              meshRefs.current[idx] = el
-            }}
-            args={[batch.geometry, batch.material, batch.count]}
-            castShadow={batch.castShadow}
-            receiveShadow={batch.receiveShadow}
-            frustumCulled={false}
-          />
-        ))}
+        {batches.map((batch, idx) => {
+          const isVisible =
+            batch.category === 'road' ||
+            (batch.category === 'buildings' && showBuildings) ||
+            (batch.category === 'traffic' && showTrafficLights)
+          return (
+            <instancedMesh
+              key={batch.key}
+              ref={(el) => {
+                meshRefs.current[idx] = el
+              }}
+              args={[batch.geometry, batch.material, batch.count]}
+              visible={isVisible}
+              castShadow={batch.castShadow}
+              receiveShadow={batch.receiveShadow}
+              frustumCulled={false}
+            />
+          )
+        })}
       </group>
     </group>
   )

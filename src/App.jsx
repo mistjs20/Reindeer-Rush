@@ -11,6 +11,8 @@ function App() {
   const [timeScale, setTimeScale] = useState(1)
   const [cartSpeed, setCartSpeed] = useState(6.0)
   const [fallingGifts, setFallingGifts] = useState(true)
+  const [showBuildings, setShowBuildings] = useState(true)
+  const [showTrafficLights, setShowTrafficLights] = useState(true)
 
   return (
     <main className="app">
@@ -30,6 +32,8 @@ function App() {
           timeScale={timeScale}
           cartSpeed={cartSpeed}
           fallingGifts={fallingGifts}
+          showBuildings={showBuildings}
+          showTrafficLights={showTrafficLights}
         />
       </Canvas>
 
@@ -44,6 +48,10 @@ function App() {
         onCartSpeedChange={setCartSpeed}
         fallingGifts={fallingGifts}
         onToggleFallingGifts={() => setFallingGifts((v) => !v)}
+        showBuildings={showBuildings}
+        onToggleBuildings={() => setShowBuildings((v) => !v)}
+        showTrafficLights={showTrafficLights}
+        onToggleTrafficLights={() => setShowTrafficLights((v) => !v)}
       />
       <FpsCounter />
     </main>
