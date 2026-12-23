@@ -38,10 +38,21 @@ const DEFAULT_TARGET = [-0.5, 1.0, -0.1]
 const DEFAULT_FOV = 50
 const DEFAULT_CART_Z = 0.6
 const DEFAULT_SANTA_DISTANCE = 5.5
+const DEFAULT_LIGHT_POS = [-14.0, 8.25, 20.0]
+const DEFAULT_LIGHT_INTENSITY = 0.84
 
 // Discrete 3-lane indices from camera perspective: -1 = Top (far/Yuki Mart), 0 = Center, +1 = Bottom (near)
 const MIN_LANE = -1
 const MAX_LANE = 1
+
+function createDefaultLightState() {
+  return {
+    pos: [...DEFAULT_LIGHT_POS],
+    intensity: DEFAULT_LIGHT_INTENSITY,
+    antlerShadow: false,
+    sunShadow: false,
+  }
+}
 
 function createDefaultCameraState() {
   const sph = positionToSpherical(DEFAULT_POS, DEFAULT_TARGET)
@@ -66,6 +77,7 @@ function App() {
   const [showBuildings, setShowBuildings] = useState(true)
   const [showTrafficLights, setShowTrafficLights] = useState(true)
   const [cameraState, setCameraState] = useState(createDefaultCameraState)
+  const [lightState, setLightState] = useState(createDefaultLightState)
 
   // Discrete cart lane state & monotonic event trigger for Blender lane-change clips
   const [laneState, setLaneState] = useState({ index: 0, dir: 0, seq: 0 })
@@ -141,6 +153,18 @@ function App() {
     }))
   }, [])
 
+  const handleLightChange = useCallback((patch) => {
+    setLightState((prev) => ({
+      ...prev,
+      ...patch,
+      pos: patch.pos ? [...patch.pos] : prev.pos,
+    }))
+  }, [])
+
+  const handleLightReset = useCallback(() => {
+    setLightState(createDefaultLightState())
+  }, [])
+
   return (
     <main className="app">
       <Canvas
@@ -165,6 +189,7 @@ function App() {
           showTrafficLights={showTrafficLights}
           laneState={laneState}
           cameraState={cameraState}
+          lightState={lightState}
           onCameraOrbitSync={handleCameraOrbitSync}
         />
       </Canvas>
@@ -193,6 +218,9 @@ function App() {
         cameraState={cameraState}
         onCameraChange={handleCameraUiChange}
         onCameraReset={handleCameraReset}
+        lightState={lightState}
+        onLightChange={handleLightChange}
+        onLightReset={handleLightReset}
       />
       <FpsCounter />
     </main>

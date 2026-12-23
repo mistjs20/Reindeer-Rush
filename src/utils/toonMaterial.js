@@ -76,7 +76,72 @@ float rrSpecRoughnessLocal = 0.22;
 float rrRimFacing = 0.0;
 `
 
-function patchToonLightPipeline(shader, { needsRestPos, extraUniformDecls, specRoughnessExpr, evalColorGlsl }) {
+// Deterministic 9-tap (3x3 Tent) Hardware-PCF shadow filter replacing Three.js 0.187's
+// randomized Interleaved Gradient Noise (IGN) Vogel disk sampler, which otherwise creates
+// stippled/checkerboard dots when quantized by a sharp cel shader.
+const RR_TOON_SHADOW_HELPER_GLSL = /* glsl */ `
+#ifdef USE_SHADOWMAP
+  #if defined( SHADOWMAP_TYPE_PCF )
+    float rrGetToonShadow( sampler2DShadow shadowMap, vec2 shadowMapSize, float shadowIntensity, float shadowBias, float shadowRadius, vec4 shadowCoord ) {
+      float shadow = 1.0;
+      shadowCoord.xyz /= shadowCoord.w;
+      #ifdef USE_REVERSED_DEPTH_BUFFER
+        shadowCoord.z -= shadowBias;
+      #else
+        shadowCoord.z += shadowBias;
+      #endif
+      bool inFrustum = shadowCoord.x >= 0.0 && shadowCoord.x <= 1.0 && shadowCoord.y >= 0.0 && shadowCoord.y <= 1.0;
+      if ( inFrustum && shadowCoord.z <= 1.0 ) {
+        vec2 texelSize = ( vec2( 1.0 ) / shadowMapSize ) * max( shadowRadius, 1.0 );
+        float s = 0.0;
+        s += texture( shadowMap, vec3( shadowCoord.xy + vec2( -1.0, -1.0 ) * texelSize, shadowCoord.z ) ) * 1.0;
+        s += texture( shadowMap, vec3( shadowCoord.xy + vec2(  0.0, -1.0 ) * texelSize, shadowCoord.z ) ) * 2.0;
+        s += texture( shadowMap, vec3( shadowCoord.xy + vec2(  1.0, -1.0 ) * texelSize, shadowCoord.z ) ) * 1.0;
+        s += texture( shadowMap, vec3( shadowCoord.xy + vec2( -1.0,  0.0 ) * texelSize, shadowCoord.z ) ) * 2.0;
+        s += texture( shadowMap, vec3( shadowCoord.xy + vec2(  0.0,  0.0 ) * texelSize, shadowCoord.z ) ) * 4.0;
+        s += texture( shadowMap, vec3( shadowCoord.xy + vec2(  1.0,  0.0 ) * texelSize, shadowCoord.z ) ) * 2.0;
+        s += texture( shadowMap, vec3( shadowCoord.xy + vec2( -1.0,  1.0 ) * texelSize, shadowCoord.z ) ) * 1.0;
+        s += texture( shadowMap, vec3( shadowCoord.xy + vec2(  0.0,  1.0 ) * texelSize, shadowCoord.z ) ) * 2.0;
+        s += texture( shadowMap, vec3( shadowCoord.xy + vec2(  1.0,  1.0 ) * texelSize, shadowCoord.z ) ) * 1.0;
+        shadow = s / 16.0;
+      }
+      return mix( 1.0, shadow, shadowIntensity );
+    }
+  #else
+    float rrGetToonShadow( sampler2D shadowMap, vec2 shadowMapSize, float shadowIntensity, float shadowBias, float shadowRadius, vec4 shadowCoord ) {
+      return getShadow( shadowMap, shadowMapSize, shadowIntensity, shadowBias, shadowRadius, shadowCoord );
+    }
+  #endif
+#endif
+`
+
+// Patch Three.js's lights_fragment_begin once so directional shadow attenuation is captured
+// cleanly in `rrCastShadow` instead of contaminating `directLight.color` before cel quantization.
+const PATCHED_LIGHTS_FRAGMENT_BEGIN = THREE.ShaderChunk.lights_fragment_begin.replace(
+  'directLight.color *= ( directLight.visible && receiveShadow ) ? getShadow( directionalShadowMap[ i ], directionalLightShadow.shadowMapSize, directionalLightShadow.shadowIntensity, directionalLightShadow.shadowBias, directionalLightShadow.shadowRadius, vDirectionalShadowCoord[ i ] ) : 1.0;',
+  `{
+    float rrSh = ( directLight.visible && receiveShadow ) ? rrGetToonShadow( directionalShadowMap[ i ], directionalLightShadow.shadowMapSize, directionalLightShadow.shadowIntensity, directionalLightShadow.shadowBias, directionalLightShadow.shadowRadius, vDirectionalShadowCoord[ i ] ) : 1.0;
+    rrCastShadow = min( rrCastShadow, rrSh );
+  }`,
+)
+
+function patchToonLightPipeline(
+  shader,
+  {
+    needsRestPos,
+    extraUniformDecls,
+    specRoughnessExpr,
+    evalColorGlsl,
+    diffuseWrap = 0.0,
+    ambientWeight = 0.12,
+  },
+) {
+  const ndlExpr =
+    diffuseWrap > 0.001
+      ? `clamp( ( dot( geometryNormal, directLight.direction ) + ${diffuseWrap.toFixed(3)} ) / ${(1.0 + diffuseWrap).toFixed(3)}, 0.0, 1.0 )`
+      : 'max( dot( geometryNormal, directLight.direction ), 0.0 )'
+  const ambWeightLiteral = ambientWeight.toFixed(3)
+
   if (needsRestPos) {
     shader.vertexShader = shader.vertexShader
       .replace(
@@ -99,6 +164,11 @@ ${needsRestPos ? 'varying vec3 vRestBlenderPos;' : ''}
 ${extraUniformDecls}`,
     )
     .replace(
+      '#include <shadowmap_pars_fragment>',
+      `#include <shadowmap_pars_fragment>
+${RR_TOON_SHADOW_HELPER_GLSL}`,
+    )
+    .replace(
       '#include <lights_toon_pars_fragment>',
       `varying vec3 vViewPosition;
 struct ToonMaterial {
@@ -108,9 +178,9 @@ struct ToonMaterial {
   float specRoughness;
 };
 void RE_Direct_Toon( const in IncidentLight directLight, const in vec3 geometryPosition, const in vec3 geometryNormal, const in vec3 geometryViewDir, const in vec3 geometryClearcoatNormal, const in ToonMaterial material, inout ReflectedLight reflectedLight ) {
-  float ndl = max( dot( geometryNormal, directLight.direction ), 0.0 );
+  float ndl = ${ndlExpr};
   float lightStrength = max( directLight.color.r, max( directLight.color.g, directLight.color.b ) );
-  // Accumulate cel diffuse irradiance (directLight.color already includes shadow map attenuation)
+  // Accumulate pure smooth vertex-normal diffuse (cast shadow stays separated in rrCastShadow!)
   reflectedLight.directDiffuse.r += ndl * lightStrength;
 
   vec3 halfDir = normalize( directLight.direction + geometryViewDir );
@@ -121,7 +191,7 @@ void RE_Direct_Toon( const in IncidentLight directLight, const in vec3 geometryP
 }
 void RE_IndirectDiffuse_Toon( const in vec3 irradiance, const in vec3 geometryPosition, const in vec3 geometryNormal, const in vec3 geometryViewDir, const in vec3 geometryClearcoatNormal, const in ToonMaterial material, inout ReflectedLight reflectedLight ) {
   float ambLum = dot( irradiance, vec3( 0.2126, 0.7152, 0.0722 ) );
-  reflectedLight.indirectDiffuse.r += ambLum * 0.12;
+  reflectedLight.indirectDiffuse.r += ambLum * ${ambWeightLiteral};
 }
 #define RE_Direct          RE_Direct_Toon
 #define RE_IndirectDiffuse RE_IndirectDiffuse_Toon`,
@@ -132,15 +202,21 @@ void RE_IndirectDiffuse_Toon( const in vec3 irradiance, const in vec3 geometryPo
 material.diffuseColor = diffuseColor.rgb;
 material.diffuseLum = 0.0;
 material.specPeak = 0.0;
-material.specRoughness = ${specRoughnessExpr};`,
+material.specRoughness = ${specRoughnessExpr};
+float rrCastShadow = 1.0;`,
     )
+    .replace('#include <lights_fragment_begin>', PATCHED_LIGHTS_FRAGMENT_BEGIN)
     .replace(
       '#include <lights_fragment_end>',
       `#include <lights_fragment_end>
 {
   ${SHARED_TOON_LIGHT_ACCUMULATOR}
   rrDiffuseLum = clamp( reflectedLight.directDiffuse.r + reflectedLight.indirectDiffuse.r, 0.0, 1.0 );
-  rrSpecPeak = reflectedLight.directDiffuse.g;
+  // Slice the smooth 3x3 Tent PCF shadow contour at 0.52 with fwidth() anti-aliasing:
+  // yields vector-crisp curved anime cast shadows while rejecting grazing shadow ripples!
+  float rrFwCast = max( fwidth( rrCastShadow ) * 0.85, 0.045 );
+  float rrCastLit = smoothstep( 0.52 - rrFwCast, 0.52 + rrFwCast, rrCastShadow );
+  rrSpecPeak = reflectedLight.directDiffuse.g * rrCastLit;
   rrRimFacing = 1.0 - pow( clamp( dot( geometryNormal, geometryViewDir ), 0.0, 1.0 ), 0.5 );
   vec3 rrFinalColor = vec3( 1.0 );
   ${evalColorGlsl}
@@ -150,11 +226,15 @@ material.specRoughness = ${specRoughnessExpr};`,
     )
 }
 
-function createNgToonMaterial(entry) {
+function createNgToonMaterial(name, entry) {
   const mat = new THREE.MeshToonMaterial({
     color: linearColor(entry.baseColor),
     side: THREE.FrontSide,
   })
+
+  // Crisp anime cel shading with subtle organic fur contour on reindeer legs/ears
+  // (matches Mat_Reindeer_Coat seamlessly so body & legs share identical crisp toon shading)
+  const isReindeerFur = name === 'Mat_Reindeer_Fur' || name === 'Mat_Reindeer_Cream'
 
   mat.onBeforeCompile = (shader) => {
     shader.uniforms.uBaseColor = { value: linearColor(entry.baseColor) }
@@ -168,6 +248,8 @@ function createNgToonMaterial(entry) {
 
     patchToonLightPipeline(shader, {
       needsRestPos: false,
+      diffuseWrap: isReindeerFur ? 0.16 : 0.0,
+      ambientWeight: isReindeerFur ? 0.15 : 0.12,
       extraUniformDecls: /* glsl */ `
 uniform vec3 uBaseColor;
 uniform vec3 uShadowColor;
@@ -178,8 +260,21 @@ uniform float uSpecStrength;
 uniform float uSpecRoughness;
 uniform float uShadowThreshold;`,
       specRoughnessExpr: 'uSpecRoughness',
-      evalColorGlsl: /* glsl */ `
-float lit = smoothstep( uShadowThreshold - 0.012, uShadowThreshold + 0.012, rrDiffuseLum );
+      evalColorGlsl: isReindeerFur
+        ? /* glsl */ `
+float rrFwForm = max( fwidth( rrDiffuseLum ) * 0.9, 0.024 );
+float rrFormLit = smoothstep( uShadowThreshold + 0.05 - rrFwForm, uShadowThreshold + 0.05 + rrFwForm, rrDiffuseLum );
+float lit = min( rrFormLit, rrCastLit );
+vec3 col = mix( uShadowColor, uBaseColor, lit );
+float specMask = smoothstep( 0.56, 0.62, rrSpecPeak ) * uSpecStrength;
+col = mix( col, uHighlightColor, specMask );
+float rimMask = smoothstep( 0.64, 0.74, rrRimFacing ) * lit * uRimStrength;
+col = mix( col, uRimColor, rimMask );
+rrFinalColor = col;`
+        : /* glsl */ `
+float rrFwForm = max( fwidth( rrDiffuseLum ) * 0.85, 0.012 );
+float rrFormLit = smoothstep( uShadowThreshold - rrFwForm, uShadowThreshold + rrFwForm, rrDiffuseLum );
+float lit = min( rrFormLit, rrCastLit );
 vec3 col = mix( uShadowColor, uBaseColor, lit );
 float specMask = smoothstep( 0.56, 0.62, rrSpecPeak ) * uSpecStrength;
 col = mix( col, uHighlightColor, specMask );
@@ -188,7 +283,8 @@ col = mix( col, uRimColor, rimMask );
 rrFinalColor = col;`,
     })
   }
-  mat.customProgramCacheKey = () => 'rr_ng_toon_v1'
+  mat.customProgramCacheKey = () =>
+    isReindeerFur ? 'rr_reindeer_fur_toon_v2' : 'rr_ng_toon_v2'
   return mat
 }
 
@@ -219,7 +315,9 @@ uniform float uSpecRoughness;
 uniform vec3 uSpecColor;`,
       specRoughnessExpr: 'uSpecRoughness',
       evalColorGlsl: /* glsl */ `
-vec3 col = texture2D( uRampTex, vec2( rrDiffuseLum, 0.5 ) ).rgb;
+// Crisp anime cast shadow shifts the ramp lookup cleanly into the dark shadow band
+float rrRampLum = min( rrDiffuseLum, mix( 0.08, 1.0, rrCastLit ) );
+vec3 col = texture2D( uRampTex, vec2( rrRampLum, 0.5 ) ).rgb;
 if ( uSpecStrength > 0.001 ) {
   float specMask = smoothstep( uSpecMin, uSpecMax, rrSpecPeak ) * uSpecStrength;
   col = mix( col, uSpecColor, specMask );
@@ -227,7 +325,7 @@ if ( uSpecStrength > 0.001 ) {
 rrFinalColor = col;`,
     })
   }
-  mat.customProgramCacheKey = () => 'rr_color_ramp_v1'
+  mat.customProgramCacheKey = () => 'rr_color_ramp_v2'
   return mat
 }
 
@@ -253,6 +351,8 @@ function createReindeerCoatMaterial(entry) {
 
     patchToonLightPipeline(shader, {
       needsRestPos: true,
+      diffuseWrap: 0.16,
+      ambientWeight: 0.15,
       extraUniformDecls: /* glsl */ `
 uniform vec3 uCoatBase;
 uniform vec3 uCoatShadow;
@@ -296,16 +396,22 @@ vec3 shadowC = mix( uCoatShadow, uCreamShadow, creamMask );
 vec3 highC = mix( uCoatHighlight, uCreamHighlight, creamMask );
 vec3 rimC = mix( uCoatRim, uCreamRim, creamMask );
 
-float lit = smoothstep( uShadowThreshold - 0.012, uShadowThreshold + 0.012, rrDiffuseLum );
+// Crisp anime toon cel shading matching Mat_Reindeer_Fur on legs & ears seamlessly.
+// Keep the reindeer's back/torso/rump (from behind the leather collar to the tail crease)
+// completely in nighttime toon shadow while leaving the head, neck, chest, and tail highlight intact.
+float rrFwForm = max( fwidth( rrDiffuseLum ) * 0.9, 0.024 );
+float rrFormLit = smoothstep( uShadowThreshold + 0.05 - rrFwForm, uShadowThreshold + 0.05 + rrFwForm, rrDiffuseLum );
+float rrBackShadowMask = smoothstep( -0.36, -0.30, p.y ) * ( 1.0 - smoothstep( 0.41, 0.445, p.y ) );
+float lit = min( rrFormLit, rrCastLit ) * ( 1.0 - rrBackShadowMask );
 vec3 col = mix( shadowC, baseC, lit );
-float specMask = smoothstep( 0.56, 0.62, rrSpecPeak ) * uSpecStrength;
+float specMask = smoothstep( 0.56, 0.62, rrSpecPeak ) * lit * uSpecStrength;
 col = mix( col, highC, specMask );
-float rimMask = smoothstep( 0.66, 0.72, rrRimFacing ) * lit * uRimStrength;
+float rimMask = smoothstep( 0.64, 0.74, rrRimFacing ) * lit * uRimStrength;
 col = mix( col, rimC, rimMask );
 rrFinalColor = col;`,
     })
   }
-  mat.customProgramCacheKey = () => 'rr_reindeer_coat_v1'
+  mat.customProgramCacheKey = () => 'rr_reindeer_coat_toon_v3'
   return mat
 }
 
@@ -331,8 +437,9 @@ uniform vec3 uLipTint;`,
       specRoughnessExpr: '0.25',
       evalColorGlsl: /* glsl */ `
 vec3 p = vRestBlenderPos;
-vec3 furCol = texture2D( uFurRampTex, vec2( rrDiffuseLum, 0.5 ) ).rgb;
-vec3 faceCol = texture2D( uFaceRampTex, vec2( rrDiffuseLum, 0.5 ) ).rgb;
+float rrRampLum = min( rrDiffuseLum, mix( 0.08, 1.0, rrCastLit ) );
+vec3 furCol = texture2D( uFurRampTex, vec2( rrRampLum, 0.5 ) ).rgb;
+vec3 faceCol = texture2D( uFaceRampTex, vec2( rrRampLum, 0.5 ) ).rgb;
 
 float nx = p.x / 0.098;
 float nz = ( p.z - 1.298 ) / 0.062;
@@ -347,7 +454,7 @@ float lipFactor = lipRing * lipHeight * frontMask * 0.68;
 rrFinalColor = mix( col, uLipTint, lipFactor );`,
     })
   }
-  mat.customProgramCacheKey = () => 'rr_grinch_head_v1'
+  mat.customProgramCacheKey = () => 'rr_grinch_head_v2'
   return mat
 }
 
@@ -387,7 +494,8 @@ float dx = gen.x - uCenterXZ.x;
 float dz = gen.z - uCenterXZ.y;
 float r = sqrt( dx * dx + dz * dz );
 vec3 irisCol = texture2D( uIrisRampTex, vec2( clamp( r, 0.0, 1.0 ), 0.5 ) ).rgb;
-vec3 shadeCol = texture2D( uShadeRampTex, vec2( rrDiffuseLum, 0.5 ) ).rgb;
+float rrRampLum = min( rrDiffuseLum, mix( 0.08, 1.0, rrCastLit ) );
+vec3 shadeCol = texture2D( uShadeRampTex, vec2( rrRampLum, 0.5 ) ).rgb;
 vec3 col = irisCol * shadeCol;
 
 float gx = dx + 0.055;
@@ -397,7 +505,7 @@ float glint = ( glintDist < 0.044 && gen.y < 0.5 ) ? 1.0 : 0.0;
 rrFinalColor = mix( col, vec3( 1.0 ), glint );`,
     })
   }
-  mat.customProgramCacheKey = () => 'rr_grinch_eye_v1'
+  mat.customProgramCacheKey = () => 'rr_grinch_eye_v2'
   return mat
 }
 
@@ -432,7 +540,7 @@ export function getToonMaterial(name) {
       })
       break
     case 'ng_toon':
-      mat = createNgToonMaterial(entry)
+      mat = createNgToonMaterial(name, entry)
       break
     case 'color_ramp':
       mat = createColorRampMaterial(name, entry)
@@ -546,7 +654,9 @@ else if ( gIdx == 3 ) { gBase = uGiftBase[3]; gShadow = uGiftShadow[3]; gRim = u
 else if ( gIdx == 5 ) { gBase = uGiftBase[5]; gShadow = uGiftShadow[5]; gRim = uGiftRim[5]; }
 else if ( gIdx == 6 ) { gBase = uGiftBase[6]; gShadow = uGiftShadow[6]; gRim = uGiftRim[6]; }
 
-float lit = smoothstep( uShadowThreshold - 0.012, uShadowThreshold + 0.012, rrDiffuseLum );
+float rrFwForm = max( fwidth( rrDiffuseLum ) * 0.85, 0.012 );
+float rrFormLit = smoothstep( uShadowThreshold - rrFwForm, uShadowThreshold + rrFwForm, rrDiffuseLum );
+float lit = min( rrFormLit, rrCastLit );
 vec3 col = mix( gShadow, gBase, lit );
 float rimMask = smoothstep( 0.66, 0.72, rrRimFacing ) * lit * uRimStrength;
 col = mix( col, gRim, rimMask );
@@ -554,17 +664,30 @@ rrFinalColor = col;`,
     })
   }
 
-  mat.customProgramCacheKey = () => 'rr_instanced_gift_toon_v1'
+  mat.customProgramCacheKey = () => 'rr_instanced_gift_toon_v2'
   mat.name = 'Mat_Instanced_Gift_Toon'
   instancedGiftMatCache = mat
   return mat
 }
 
+function isNonShadowMaterial(mat) {
+  if (!mat) return false
+  const name = mat.name || ''
+  if (name.startsWith('Mat_ToonOutline') || name === 'Mat_Toon_Outline') return true
+  const entry = toonPalette[name]
+  return entry?.type === 'outline' || entry?.type === 'flat' || entry?.type === 'emissive'
+}
+
 /**
  * Traverse a loaded glTF scene and replace placeholder Principled materials
  * with our cached Three.js Toon Materials matching Blender's NG_ToonShader.
+ *
+ * Enables real-time deterministic anime cast shadows (`receiveShadow = true`)
+ * across all solid cel-shaded characters & props while excluding outlines,
+ * flat ink seams (`Sleigh_Wood_PlankLines`, mouth lines), emissives, thin face
+ * decals, and sub-centimeter floating ropes/straps from casting shadow-map noise.
  */
-export function applyToonMaterials(root) {
+export function applyToonMaterials(root, { receiveShadow = true } = {}) {
   root.traverse((obj) => {
     if (!obj.isMesh) return
 
@@ -580,9 +703,9 @@ export function applyToonMaterials(root) {
       obj.material = mapSingle(obj.material)
     }
 
-    const isOutlineMesh =
-      !Array.isArray(obj.material) &&
-      (obj.material?.name === 'Mat_ToonOutline' || obj.material?.name === 'Mat_Toon_Outline')
+    const isNonShadowMat = Array.isArray(obj.material)
+      ? obj.material.every(isNonShadowMaterial)
+      : isNonShadowMaterial(obj.material)
 
     const isFaceDecalOrCavity =
       obj.name.startsWith('Grinch_Eyelids') ||
@@ -590,9 +713,15 @@ export function applyToonMaterials(root) {
       obj.name.startsWith('Grinch_OpenMouth') ||
       obj.name.startsWith('Grinch_Eye_')
 
-    // Outline meshes and thin facial overlays/eyes should not cast noisy self-shadow artifacts
-    obj.castShadow = !isOutlineMesh && !isFaceDecalOrCavity
-    obj.receiveShadow = !isOutlineMesh && !isFaceDecalOrCavity
+    // Sub-centimeter ropes & flush leather straps still RECEIVE crisp anime shadows
+    // from the reindeer's head/neck, but don't cast 1cm aliasing scratches onto the coat
+    const isThinHarnessDetail =
+      obj.name.startsWith('Harness_Traces_And_Reins') ||
+      obj.name.startsWith('Harness_Reindeer_')
+
+    const canReceive = !isNonShadowMat && !isFaceDecalOrCavity
+    obj.castShadow = canReceive && !isThinHarnessDetail
+    obj.receiveShadow = receiveShadow && canReceive
     // Prevent skinned characters from vanishing when bones move outside rest bbox
     if (obj.isSkinnedMesh) {
       obj.frustumCulled = false

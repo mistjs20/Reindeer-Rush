@@ -84,16 +84,20 @@ export function EnvironmentModel({
         const localMat = prefabWorldInv.clone().multiply(child.matrixWorld)
         const matName = child.material?.name || ''
         const toonMat = getToonMaterial(matName) || child.material
-        const isOutline = matName === 'Mat_ToonOutline' || matName === 'Mat_Toon_Outline'
-        const isEmissive = matName.includes('Glow') || matName === 'Mat_Env_PowerCable'
+        const isOutline = matName.startsWith('Mat_ToonOutline') || matName === 'Mat_Toon_Outline'
+        const isEmissiveOrFlat =
+          matName.includes('Glow') ||
+          matName === 'Mat_Env_PowerCable' ||
+          matName === 'Mat_Santa_InkBlack' ||
+          matName === 'Mat_Toon_Ink'
 
         primitives.push({
           key: `${prefabName}__${matName}__${primitives.length}`,
           geometry: child.geometry,
           material: toonMat,
           localMat,
-          castShadow: !isRoadTile && !isOutline && !isEmissive,
-          receiveShadow: !isOutline && !isEmissive,
+          castShadow: !isRoadTile && !isOutline && !isEmissiveOrFlat,
+          receiveShadow: !isOutline && !isEmissiveOrFlat,
         })
       })
 
