@@ -86,6 +86,7 @@ const ZERO_MAT = new THREE.Matrix4().makeScale(0, 0, 0)
  */
 export function FallingGiftsSystem({
   anchorRef,
+  lanePhysicsRef = null,
   cartSpeed = 6.0,
   playing = true,
   timeScale = 1.0,
@@ -186,6 +187,7 @@ export function FallingGiftsSystem({
   const puffPoolRef = useRef(null)
   const scratchRef = useRef(null)
   const spawnTimerRef = useRef(0.35)
+  const driftSprayTimerRef = useRef(0)
   const lastComboRef = useRef(-1)
   const clearedOnceRef = useRef(false)
 
@@ -445,11 +447,14 @@ export function FallingGiftsSystem({
         if (u >= 1) {
           slot.phase = 'falling'
           const slipSpeed = Math.min(2.6, 0.9 + speed * 0.15) + Math.random() * 0.25
+          const cartVelX = lanePhysicsRef?.current?.velX || 0
           const driftSide = slot.sideOffset * 2.2 + (Math.random() - 0.5) * 0.38
           slot.vel
             .copy(slot.backDir)
             .multiplyScalar(slipSpeed)
             .addScaledVector(slot.rightDir, driftSide)
+          // Inherit real lateral sleigh velocity when a gift slips off during a lane-change drift!
+          slot.vel.x += cartVelX * 0.55
           slot.vel.y = -(0.75 + Math.random() * 0.35)
 
           const tumbleRate = 3.2 + Math.min(speed * 0.22, 2.2) + Math.random() * 1.3
@@ -552,7 +557,36 @@ export function FallingGiftsSystem({
       if (bowOutInst) bowOutInst.instanceMatrix.needsUpdate = true
     }
 
-    // 4. Step instanced snow impact puff particles
+    // 4. Spawn stylized snow-drift spray puffs from the sleigh runners during active lane-change drifts!
+    const phys = lanePhysicsRef?.current
+    if (phys && Math.abs(phys.velX) > 1.65) {
+      driftSprayTimerRef.current -= dt
+      if (driftSprayTimerRef.current <= 0) {
+        driftSprayTimerRef.current = 0.048
+        const outwardSign = -Math.sign(phys.velX) // snow sprays opposite the slide direction!
+        for (const runnerSide of [-0.54, 0.54]) {
+          const freePuff = puffs.find((pf) => !pf.active)
+          if (!freePuff) break
+          freePuff.active = true
+          freePuff.age = 0
+          freePuff.maxAge = 0.34 + Math.random() * 0.14
+          freePuff.baseScale = 0.85 + Math.min(0.6, Math.abs(phys.velX) * 0.08) + Math.random() * 0.35
+          freePuff.backDir.set(0, 0, -1)
+          freePuff.pos.set(
+            phys.x + runnerSide + outwardSign * 0.14 + (Math.random() - 0.5) * 0.12,
+            0.07,
+            (phys.z || 0.6) - 0.55 + (Math.random() - 0.5) * 0.75,
+          )
+          freePuff.vel.set(
+            outwardSign * (1.2 + Math.abs(phys.velX) * 0.32) + (Math.random() - 0.5) * 0.4,
+            0.75 + Math.random() * 0.55,
+            -(speed * 0.85 + Math.random() * 0.6),
+          )
+        }
+      }
+    }
+
+    // 5. Step instanced snow impact & runner-drift spray puff particles
     let puffsDirty = false
     for (let i = 0; i < PUFF_POOL_SIZE; i += 1) {
       const pf = puffs[i]

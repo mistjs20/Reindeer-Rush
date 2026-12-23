@@ -179,6 +179,29 @@ body,
   background: rgba(255, 255, 255, 0.16);
 }
 
+.hud-btn:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+.hud-lane-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding-top: 6px;
+  border-top: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.hud-lane-label {
+  font-size: 0.76rem;
+  color: #cbd5e1;
+}
+
+.hud-lane-label strong {
+  color: #fde047;
+}
+
 .hud-btn-active {
   background: #dc2626;
   border-color: #f87171;

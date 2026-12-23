@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { Canvas } from '@react-three/fiber'
 import * as THREE from 'three'
 import { ModelShowcaseScene } from './scenes/ModelShowcaseScene'
@@ -39,6 +39,10 @@ const DEFAULT_FOV = 50
 const DEFAULT_CART_Z = 0.6
 const DEFAULT_SANTA_DISTANCE = 5.5
 
+// Discrete 3-lane indices from camera perspective: -1 = Top (far/Yuki Mart), 0 = Center, +1 = Bottom (near)
+const MIN_LANE = -1
+const MAX_LANE = 1
+
 function createDefaultCameraState() {
   const sph = positionToSpherical(DEFAULT_POS, DEFAULT_TARGET)
   return {
@@ -62,6 +66,45 @@ function App() {
   const [showBuildings, setShowBuildings] = useState(true)
   const [showTrafficLights, setShowTrafficLights] = useState(true)
   const [cameraState, setCameraState] = useState(createDefaultCameraState)
+
+  // Discrete cart lane state & monotonic event trigger for Blender lane-change clips
+  const [laneState, setLaneState] = useState({ index: 0, dir: 0, seq: 0 })
+  const canSwitchLane = playing && (mode === 'chase' || mode === 'sleigh')
+
+  const moveLane = useCallback(
+    (delta) => {
+      if (!canSwitchLane) return
+      setLaneState((prev) => {
+        const nextIdx = prev.index + delta
+        // Strict top/bottom lane boundary: ignore ArrowUp at Top (-1) and ArrowDown at Bottom (+1)
+        if (nextIdx < MIN_LANE || nextIdx > MAX_LANE) {
+          return prev
+        }
+        return {
+          index: nextIdx,
+          dir: delta,
+          seq: prev.seq + 1,
+        }
+      })
+    },
+    [canSwitchLane],
+  )
+
+  useEffect(() => {
+    const handleKeyDown = (e) => {
+      if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return
+      const tag = document.activeElement?.tagName
+      if (tag === 'TEXTAREA' || (tag === 'INPUT' && document.activeElement.type === 'text')) {
+        return
+      }
+      e.preventDefault()
+      if (e.repeat) return
+      // ArrowUp moves toward Top lane (-X, index - 1); ArrowDown moves toward Bottom lane (+X, index + 1)
+      moveLane(e.key === 'ArrowUp' ? -1 : 1)
+    }
+    window.addEventListener('keydown', handleKeyDown)
+    return () => window.removeEventListener('keydown', handleKeyDown)
+  }, [moveLane])
 
   const handleCameraUiChange = useCallback((patch) => {
     setCameraState((prev) => {
@@ -120,6 +163,7 @@ function App() {
           fallingGifts={fallingGifts}
           showBuildings={showBuildings}
           showTrafficLights={showTrafficLights}
+          laneState={laneState}
           cameraState={cameraState}
           onCameraOrbitSync={handleCameraOrbitSync}
         />
@@ -143,6 +187,9 @@ function App() {
         onToggleBuildings={() => setShowBuildings((v) => !v)}
         showTrafficLights={showTrafficLights}
         onToggleTrafficLights={() => setShowTrafficLights((v) => !v)}
+        laneIndex={laneState.index}
+        onMoveLaneUp={() => moveLane(-1)}
+        onMoveLaneDown={() => moveLane(1)}
         cameraState={cameraState}
         onCameraChange={handleCameraUiChange}
         onCameraReset={handleCameraReset}

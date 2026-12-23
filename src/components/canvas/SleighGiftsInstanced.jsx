@@ -25,6 +25,15 @@ const TIER_SHAKE_PARAMS = {
   5: [0.068, 0.018, 0.007, 8.2, 7.2],
 }
 
+// Tier-proportional lateral gravity/inertia pull during lane changes: [maxSlideX (m), maxRollDeg, maxLiftZ (m)]
+const TIER_INERTIA_PARAMS = {
+  1: [0.004, 1.4, 0.001],
+  2: [0.011, 3.6, 0.002],
+  3: [0.022, 6.4, 0.004],
+  4: [0.036, 10.2, 0.006],
+  5: [0.054, 15.0, 0.009],
+}
+
 // Basis change quaternion: Blender Z-up -> glTF/Three.js Y-up: (bx, by, bz) -> (bx, bz, -by)
 const Q_B2G = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), -Math.PI / 2)
 const Q_B2G_INV = Q_B2G.clone().invert()
@@ -38,7 +47,7 @@ const Q_B2G_INV = Q_B2G.clone().invert()
  * running the exact Blender-verified lively gallop-synced bounce with zero
  * per-frame allocations.
  */
-export function SleighGiftsInstanced({ playing = true, timeScale = 1 }) {
+export function SleighGiftsInstanced({ playing = true, timeScale = 1, lanePhysicsRef = null }) {
   const { scene } = useGLTF(ASSETS.models.gift, DRACO_DECODER_PATH)
 
   const gifts = sleighGiftsLayout.gifts
@@ -174,12 +183,19 @@ export function SleighGiftsInstanced({ playing = true, timeScale = 1 }) {
     const bowMesh = bowMeshRef.current
     const bowOutlineMesh = bowOutlineMeshRef.current
 
+    // Live centrifugal lateral G-force (-1.25..+1.25) from lane-switching physics:
+    // Positive leanG pulls gifts outward toward +X (rolling around Blender +Y axis!)
+    const leanG = lanePhysicsRef?.current?.leanG || 0
+    const absLeanG = Math.abs(leanG)
+
     let bowCursor = 0
 
     for (let i = 0; i < gifts.length; i += 1) {
       const g = gifts[i]
       const params = TIER_SHAKE_PARAMS[g.tier] || TIER_SHAKE_PARAMS[1]
       const [ampZ, ampRadial, ampSway, rotXYDeg, rotZDeg] = params
+      const inertia = TIER_INERTIA_PARAMS[g.tier] || TIER_INERTIA_PARAMS[1]
+      const [maxSlideX, maxRollDeg, maxLiftZ] = inertia
 
       const ph1 = g.seed * 1.73
       const ph2 = g.seed * 2.41 + 0.7
@@ -194,17 +210,23 @@ export function SleighGiftsInstanced({ playing = true, timeScale = 1 }) {
       const rxDir = rLen > 0.04 ? rcx / rLen : 0
       const ryDir = rLen > 0.04 ? rcy / rLen : 0
 
-      const dx = ampSway * sin5 + rxDir * ampRadial * hop
+      // Slight organic variation per gift so stacked tiers ripple naturally under lateral gravity pull
+      const giftInertiaScale = 0.86 + 0.28 * ((g.seed * 37) % 10) / 9
+      const pullX = leanG * maxSlideX * giftInertiaScale
+      const pullRollY = leanG * maxRollDeg * DEG_TO_RAD * giftInertiaScale
+      const pullLiftZ = absLeanG * maxLiftZ * giftInertiaScale
+
+      const dx = ampSway * sin5 + rxDir * ampRadial * hop + pullX
       const dy = ampSway * 0.65 * cos5 + ryDir * ampRadial * hop
       const shimmer = 1.0 + 0.04 * Math.sin(5.0 * tau + ph1)
-      const dz = ampZ * hop * shimmer
+      const dz = ampZ * hop * shimmer + pullLiftZ
 
       const rScale = g.rotScale ?? 1.0
       const rotXY = rotXYDeg * rScale * DEG_TO_RAD
       const rotZ = rotZDeg * rScale * DEG_TO_RAD
       const drx = rotXY * hop * Math.sin(5.0 * tau + ph1)
-      const dry = rotXY * hop * Math.cos(5.0 * tau + ph2)
-      const drz = rotZ * hop * Math.sin(5.0 * tau + ph1 * 0.5 + ph2)
+      const dry = rotXY * hop * Math.cos(5.0 * tau + ph2) + pullRollY
+      const drz = rotZ * hop * Math.sin(5.0 * tau + ph1 * 0.5 + ph2) - leanG * 0.04 * (g.tier / 5)
 
       // Exact Blender Z-up -> Three.js Y-up basis conjugation: R_g = C * R_b * C^T
       s.eulerB.set(g.rotB[0] + drx, g.rotB[1] + dry, g.rotB[2] + drz, 'XYZ')

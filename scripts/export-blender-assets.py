@@ -566,6 +566,13 @@ def export_asset(
     anim_mode, clip_name = choose_animation_mode(objs, default_clip_name)
     if anim_mode == "SCENE":
         bpy.context.scene.name = clip_name
+    elif anim_mode == "NLA_TRACKS":
+        # Unmute all NLA tracks in memory so multi-clip assets export every authored clip cleanly
+        # (original .blend files are never modified or saved by this exporter).
+        for o in objs:
+            if o.animation_data:
+                for tr in o.animation_data.nla_tracks:
+                    tr.mute = False
 
     kwargs = dict(
         filepath=glb_path,
