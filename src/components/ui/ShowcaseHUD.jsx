@@ -8,6 +8,45 @@ const MODES = [
   { id: 'sleigh', label: 'Reindeer + Cart' },
 ]
 
+function clamp(v, min, max) {
+  return Math.max(min, Math.min(max, v))
+}
+
+function StepSlider({ label, value, displayValue, min, max, step, buttonStep, onChange }) {
+  const bStep = buttonStep ?? step
+  return (
+    <div className="cam-row">
+      <span className="cam-label">{label}</span>
+      <button
+        type="button"
+        className="cam-step-btn"
+        onClick={() => onChange(Number(clamp(value - bStep, min, max).toFixed(2)))}
+        aria-label={`Decrease ${label}`}
+      >
+        -
+      </button>
+      <input
+        type="range"
+        className="cam-range"
+        min={min}
+        max={max}
+        step={step}
+        value={clamp(value, min, max)}
+        onChange={(e) => onChange(Number(e.target.value))}
+      />
+      <button
+        type="button"
+        className="cam-step-btn"
+        onClick={() => onChange(Number(clamp(value + bStep, min, max).toFixed(2)))}
+        aria-label={`Increase ${label}`}
+      >
+        +
+      </button>
+      <span className="cam-val">{displayValue}</span>
+    </div>
+  )
+}
+
 export function ShowcaseHUD({
   mode,
   onModeChange,
@@ -23,8 +62,13 @@ export function ShowcaseHUD({
   onToggleBuildings,
   showTrafficLights,
   onToggleTrafficLights,
+  cameraState,
+  onCameraChange,
+  onCameraReset,
 }) {
   const [minimized, setMinimized] = useState(false)
+  const [cameraOpen, setCameraOpen] = useState(false)
+  const [copied, setCopied] = useState(false)
 
   if (minimized) {
     return (
@@ -39,6 +83,24 @@ export function ShowcaseHUD({
         <span>UI</span>
       </button>
     )
+  }
+
+  const camSummary = cameraState
+    ? `pos: [${cameraState.position.map((v) => v.toFixed(2)).join(', ')}] | target: [${cameraState.target.map((v) => v.toFixed(2)).join(', ')}] | fov: ${cameraState.fov}`
+    : ''
+
+  const handleCopyCamera = () => {
+    if (!camSummary) return
+    navigator.clipboard?.writeText(camSummary).catch(() => {})
+    setCopied(true)
+    window.setTimeout(() => setCopied(false), 1400)
+  }
+
+  const updateTargetAxis = (axisIdx, val) => {
+    if (!cameraState || !onCameraChange) return
+    const nextTarget = [...cameraState.target]
+    nextTarget[axisIdx] = val
+    onCameraChange({ target: nextTarget })
   }
 
   return (
@@ -125,7 +187,105 @@ export function ShowcaseHUD({
         >
           Traffic Lights: {showTrafficLights ? 'ON' : 'OFF'}
         </button>
+        <button
+          type="button"
+          className={`hud-btn ${cameraOpen ? 'hud-btn-primary' : ''}`}
+          onClick={() => setCameraOpen((v) => !v)}
+        >
+          Camera {cameraOpen ? '▾' : '▸'}
+        </button>
       </div>
+
+      {cameraOpen && cameraState && onCameraChange && (
+        <section className="cam-panel" aria-label="Camera Adjust">
+          <div className="cam-panel-header">
+            <span className="cam-panel-title">Camera Adjust</span>
+            <div className="hud-header-actions">
+              <button type="button" className="hud-btn hud-btn-xs" onClick={handleCopyCamera}>
+                {copied ? 'Copied!' : 'Copy'}
+              </button>
+              <button type="button" className="hud-btn hud-btn-xs" onClick={onCameraReset}>
+                Reset
+              </button>
+            </div>
+          </div>
+
+          <StepSlider
+            label="Zoom"
+            value={cameraState.distance}
+            displayValue={`${cameraState.distance.toFixed(1)}m`}
+            min={3.0}
+            max={30.0}
+            step={0.2}
+            buttonStep={0.5}
+            onChange={(distance) => onCameraChange({ distance })}
+          />
+          <StepSlider
+            label="Rotate"
+            value={cameraState.yaw}
+            displayValue={`${cameraState.yaw.toFixed(0)}°`}
+            min={-180}
+            max={180}
+            step={1}
+            buttonStep={5}
+            onChange={(yaw) => onCameraChange({ yaw })}
+          />
+          <StepSlider
+            label="Tilt"
+            value={cameraState.pitch}
+            displayValue={`${cameraState.pitch.toFixed(0)}°`}
+            min={3}
+            max={78}
+            step={1}
+            buttonStep={2}
+            onChange={(pitch) => onCameraChange({ pitch })}
+          />
+          <StepSlider
+            label="FOV"
+            value={cameraState.fov}
+            displayValue={`${cameraState.fov}°`}
+            min={20}
+            max={70}
+            step={1}
+            buttonStep={2}
+            onChange={(fov) => onCameraChange({ fov })}
+          />
+          <StepSlider
+            label="Pan X"
+            value={cameraState.target[0]}
+            displayValue={cameraState.target[0].toFixed(1)}
+            min={-6.0}
+            max={6.0}
+            step={0.1}
+            buttonStep={0.25}
+            onChange={(v) => updateTargetAxis(0, v)}
+          />
+          <StepSlider
+            label="Pan Y"
+            value={cameraState.target[1]}
+            displayValue={cameraState.target[1].toFixed(1)}
+            min={0.0}
+            max={5.0}
+            step={0.1}
+            buttonStep={0.25}
+            onChange={(v) => updateTargetAxis(1, v)}
+          />
+          <StepSlider
+            label="Pan Z"
+            value={cameraState.target[2]}
+            displayValue={cameraState.target[2].toFixed(1)}
+            min={-6.0}
+            max={6.0}
+            step={0.1}
+            buttonStep={0.25}
+            onChange={(v) => updateTargetAxis(2, v)}
+          />
+
+          <code className="cam-readout" title="Share this line to lock the default camera">
+            {camSummary}
+          </code>
+        </section>
+      )}
     </aside>
   )
 }

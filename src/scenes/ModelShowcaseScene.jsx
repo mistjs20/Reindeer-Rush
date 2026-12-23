@@ -1,4 +1,5 @@
-import { Suspense, useCallback, useRef } from 'react'
+import { Suspense, useCallback, useEffect, useRef } from 'react'
+import { useThree } from '@react-three/fiber'
 import { ContactShadows, OrbitControls } from '@react-three/drei'
 import { EnvironmentModel } from '../components/canvas/EnvironmentModel'
 import { FallingGiftsSystem } from '../components/canvas/FallingGiftsSystem'
@@ -6,6 +7,58 @@ import { WinterSnowfall } from '../components/canvas/WinterSnowfall'
 import { SantaModel } from '../components/canvas/SantaModel'
 import { GrinchModel } from '../components/canvas/GrinchModel'
 import { ReindeerSleighModel } from '../components/canvas/ReindeerSleighModel'
+
+function CameraRig({ cameraState, onOrbitSync }) {
+  const getThree = useThree((s) => s.get)
+  const controlsRef = useRef(null)
+  const applyingFromUiRef = useRef(false)
+  const lastAppliedRevRef = useRef(0)
+
+  // Apply UI slider/step updates directly to the Three.js camera & OrbitControls
+  useEffect(() => {
+    if (!cameraState || cameraState.uiRevision === lastAppliedRevRef.current) return
+    lastAppliedRevRef.current = cameraState.uiRevision
+
+    const { camera } = getThree()
+    applyingFromUiRef.current = true
+    const [px, py, pz] = cameraState.position
+    const [tx, ty, tz] = cameraState.target
+    camera.position.set(px, py, pz)
+    if (camera.fov !== cameraState.fov) {
+      camera.fov = cameraState.fov
+      camera.updateProjectionMatrix()
+    }
+    if (controlsRef.current) {
+      controlsRef.current.target.set(tx, ty, tz)
+      controlsRef.current.update()
+    } else {
+      camera.lookAt(tx, ty, tz)
+    }
+    applyingFromUiRef.current = false
+  }, [getThree, cameraState])
+
+  const handleOrbitEnd = useCallback(() => {
+    if (applyingFromUiRef.current || !onOrbitSync || !controlsRef.current) return
+    const { camera } = getThree()
+    const p = camera.position
+    const t = controlsRef.current.target
+    onOrbitSync([p.x, p.y, p.z], [t.x, t.y, t.z], camera.fov)
+  }, [getThree, onOrbitSync])
+
+  return (
+    <OrbitControls
+      ref={controlsRef}
+      makeDefault
+      target={[-0.5, 1.0, -0.1]}
+      minDistance={2.2}
+      maxDistance={35}
+      maxPolarAngle={Math.PI / 2 - 0.03}
+      enableDamping
+      dampingFactor={0.08}
+      onEnd={handleOrbitEnd}
+    />
+  )
+}
 
 /**
  * Preview scene showcasing all individual Draco GLB models (`santa.glb`,
@@ -21,6 +74,8 @@ export function ModelShowcaseScene({
   fallingGifts = true,
   showBuildings = true,
   showTrafficLights = true,
+  cameraState = null,
+  onCameraOrbitSync = null,
 }) {
   const dropAnchorRef = useRef(null)
   const handleDropAnchorReady = useCallback((anchor) => {
@@ -139,15 +194,7 @@ export function ModelShowcaseScene({
         />
       </Suspense>
 
-      <OrbitControls
-        makeDefault
-        target={[0, 1.0, -0.3]}
-        minDistance={2.2}
-        maxDistance={20}
-        maxPolarAngle={Math.PI / 2 - 0.03}
-        enableDamping
-        dampingFactor={0.08}
-      />
+      <CameraRig cameraState={cameraState} onOrbitSync={onCameraOrbitSync} />
     </>
   )
 }
