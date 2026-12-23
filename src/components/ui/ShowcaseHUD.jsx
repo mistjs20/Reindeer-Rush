@@ -73,6 +73,8 @@ export function ShowcaseHUD({
   onMoveSantaLaneUp,
   onMoveSantaLaneDown,
   cameraState,
+  laneCameraEnabled = true,
+  onToggleLaneCamera,
   onCameraChange,
   onCameraReset,
   lightState,
@@ -326,6 +328,16 @@ export function ShowcaseHUD({
           <div className="cam-panel-header">
             <span className="cam-panel-title">Camera Adjust</span>
             <div className="hud-header-actions">
+              {onToggleLaneCamera && (
+                <button
+                  type="button"
+                  className={`hud-btn hud-btn-xs ${laneCameraEnabled ? 'hud-btn-active' : ''}`}
+                  onClick={onToggleLaneCamera}
+                  title="Automatically ease camera zoom & rotation when the cart shifts lanes"
+                >
+                  Lane Cam: {laneCameraEnabled ? 'ON' : 'OFF'}
+                </button>
+              )}
               <button type="button" className="hud-btn hud-btn-xs" onClick={handleCopyCamera}>
                 {copied ? 'Copied!' : 'Copy'}
               </button>

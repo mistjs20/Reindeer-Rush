@@ -64,6 +64,7 @@ function createDefaultCameraState() {
     target: [...DEFAULT_TARGET],
     position: [...DEFAULT_POS],
     uiRevision: 0,
+    resetRevision: 0,
   }
 }
 
@@ -78,6 +79,7 @@ function App() {
   const [showBuildings, setShowBuildings] = useState(true)
   const [showTrafficLights, setShowTrafficLights] = useState(true)
   const [cameraState, setCameraState] = useState(createDefaultCameraState)
+  const [laneCameraEnabled, setLaneCameraEnabled] = useState(true)
   const [lightState, setLightState] = useState(createDefaultLightState)
 
   // Automatic Reindeer + Cart lane state (driven by obstacle avoidance AI, NOT manual ArrowUp/ArrowDown!)
@@ -214,9 +216,10 @@ function App() {
   }, [])
 
   const handleCameraReset = useCallback(() => {
+    setLaneCameraEnabled(true)
     setCameraState((prev) => ({
-      ...createDefaultCameraState(),
-      uiRevision: prev.uiRevision + 1,
+      ...prev,
+      resetRevision: (prev.resetRevision || 0) + 1,
     }))
   }, [])
 
@@ -262,6 +265,7 @@ function App() {
           onSantaHit={handleSantaHit}
           onSantaDodged={handleSantaDodged}
           cameraState={cameraState}
+          laneCameraEnabled={laneCameraEnabled}
           lightState={lightState}
           onCameraOrbitSync={handleCameraOrbitSync}
         />
@@ -293,6 +297,8 @@ function App() {
         onMoveSantaLaneUp={() => moveSantaLane(-1)}
         onMoveSantaLaneDown={() => moveSantaLane(1)}
         cameraState={cameraState}
+        laneCameraEnabled={laneCameraEnabled}
+        onToggleLaneCamera={() => setLaneCameraEnabled((v) => !v)}
         onCameraChange={handleCameraUiChange}
         onCameraReset={handleCameraReset}
         lightState={lightState}
