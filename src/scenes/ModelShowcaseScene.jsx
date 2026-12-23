@@ -1,5 +1,5 @@
 import { Suspense, useCallback, useEffect, useRef } from 'react'
-import { useThree } from '@react-three/fiber'
+import { useFrame, useThree } from '@react-three/fiber'
 import { ContactShadows, OrbitControls } from '@react-three/drei'
 import { EnvironmentModel } from '../components/canvas/EnvironmentModel'
 import { FallingGiftsSystem } from '../components/canvas/FallingGiftsSystem'
@@ -9,19 +9,312 @@ import { SantaModel } from '../components/canvas/SantaModel'
 import { GrinchModel } from '../components/canvas/GrinchModel'
 import { ReindeerSleighModel } from '../components/canvas/ReindeerSleighModel'
 
-function CameraRig({ cameraState, onOrbitSync }) {
+const DEG2RAD = Math.PI / 180
+const RAD2DEG = 180 / Math.PI
+
+const DEFAULT_CAMERA_POS = [6.29, 2.56, 5.6]
+const DEFAULT_CAMERA_TARGET = [-0.5, 1.0, -0.1]
+const DEFAULT_CAMERA_FOV = 50
+
+const DEFAULT_DX = DEFAULT_CAMERA_POS[0] - DEFAULT_CAMERA_TARGET[0]
+const DEFAULT_DY = DEFAULT_CAMERA_POS[1] - DEFAULT_CAMERA_TARGET[1]
+const DEFAULT_DZ = DEFAULT_CAMERA_POS[2] - DEFAULT_CAMERA_TARGET[2]
+const DEFAULT_DISTANCE = Math.hypot(DEFAULT_DX, DEFAULT_DY, DEFAULT_DZ)
+const DEFAULT_YAW = Math.atan2(DEFAULT_DX, DEFAULT_DZ) * RAD2DEG
+const DEFAULT_PITCH =
+  Math.asin(Math.max(-0.999, Math.min(0.999, DEFAULT_DY / DEFAULT_DISTANCE))) * RAD2DEG
+
+// Cart-lane camera presets (spherical around default target):
+// - Top lane (-1):    Zoom 8.0m,  Rotate 40°
+// - Middle lane (0):  Default camera settings (9.0m, 50°, pos [6.29, 2.56, 5.60])
+// - Bottom lane (+1): Zoom 10.0m, Rotate 60°
+const LANE_CAMERA_PRESETS = {
+  [-1]: {
+    distance: 8.0,
+    yaw: 40.0,
+    pitch: DEFAULT_PITCH,
+    tx: DEFAULT_CAMERA_TARGET[0],
+    ty: DEFAULT_CAMERA_TARGET[1],
+    tz: DEFAULT_CAMERA_TARGET[2],
+    fov: DEFAULT_CAMERA_FOV,
+  },
+  0: {
+    distance: DEFAULT_DISTANCE,
+    yaw: DEFAULT_YAW,
+    pitch: DEFAULT_PITCH,
+    tx: DEFAULT_CAMERA_TARGET[0],
+    ty: DEFAULT_CAMERA_TARGET[1],
+    tz: DEFAULT_CAMERA_TARGET[2],
+    fov: DEFAULT_CAMERA_FOV,
+  },
+  1: {
+    distance: 10.0,
+    yaw: 60.0,
+    pitch: DEFAULT_PITCH,
+    tx: DEFAULT_CAMERA_TARGET[0],
+    ty: DEFAULT_CAMERA_TARGET[1],
+    tz: DEFAULT_CAMERA_TARGET[2],
+    fov: DEFAULT_CAMERA_FOV,
+  },
+}
+
+const CAMERA_CHANNELS = ['distance', 'yaw', 'pitch', 'tx', 'ty', 'tz', 'fov']
+
+function wrapAngleDeg(deg) {
+  let a = (((deg + 180) % 360) + 360) % 360 - 180
+  if (a === -180) a = 180
+  return a
+}
+
+function getLaneCameraPreset(laneIndex) {
+  if (laneIndex <= -1) return LANE_CAMERA_PRESETS[-1]
+  if (laneIndex >= 1) return LANE_CAMERA_PRESETS[1]
+  return LANE_CAMERA_PRESETS[0]
+}
+
+function readLiveCameraSpherical(camera, controls) {
+  const tx = controls ? controls.target.x : DEFAULT_CAMERA_TARGET[0]
+  const ty = controls ? controls.target.y : DEFAULT_CAMERA_TARGET[1]
+  const tz = controls ? controls.target.z : DEFAULT_CAMERA_TARGET[2]
+  const dx = camera.position.x - tx
+  const dy = camera.position.y - ty
+  const dz = camera.position.z - tz
+  const distance = Math.max(0.5, Math.hypot(dx, dy, dz))
+  const pitch = Math.asin(Math.max(-0.999, Math.min(0.999, dy / distance))) * RAD2DEG
+  const yaw = Math.atan2(dx, dz) * RAD2DEG
+  return {
+    distance,
+    yaw,
+    pitch,
+    tx,
+    ty,
+    tz,
+    fov: camera.fov || DEFAULT_CAMERA_FOV,
+  }
+}
+
+function sphericalToCartesian(pose) {
+  const p = pose.pitch * DEG2RAD
+  const y = pose.yaw * DEG2RAD
+  const horiz = pose.distance * Math.cos(p)
+  return [
+    pose.tx + horiz * Math.sin(y),
+    pose.ty + pose.distance * Math.sin(p),
+    pose.tz + horiz * Math.cos(y),
+  ]
+}
+
+function clampHermiteTangent(vel, delta, duration) {
+  const m = vel * duration
+  const absDelta = Math.abs(delta)
+  if (absDelta < 1e-4) {
+    return Math.max(-0.15, Math.min(0.15, m * 0.25))
+  }
+  const sameDir = m * delta >= 0
+  // Same-direction clamp (<= 2.2 * |delta|) guarantees strictly monotonic ease with zero overshoot;
+  // Reversal clamp (<= 0.35 * |delta|) gives silky inertial turn-around on rapid mid-flight reversals.
+  const maxMag = absDelta * (sameDir ? 2.2 : 0.35)
+  return Math.max(-maxMag, Math.min(maxMag, m))
+}
+
+function evalEaseChannel(p0, p1, m0, u, duration, useQuintic) {
+  const delta = p1 - p0
+  if (useQuintic) {
+    // C² quintic smootherstep (zero velocity & acceleration at both endpoints)
+    const u2 = u * u
+    const u3 = u2 * u
+    const s = u3 * (u * (6 * u - 15) + 10)
+    const ds = 30 * u2 * (1 - u) * (1 - u)
+    return {
+      val: p0 + delta * s,
+      vel: (delta * ds) / duration,
+    }
+  }
+  // C¹ cubic Hermite preserving live momentum during interrupted mid-flight transitions
+  const u2 = u * u
+  const u3 = u2 * u
+  const h00 = 2 * u3 - 3 * u2 + 1
+  const h10 = u3 - 2 * u2 + u
+  const h01 = -2 * u3 + 3 * u2
+  const dh00 = 6 * u2 - 6 * u
+  const dh10 = 3 * u2 - 4 * u + 1
+  const dh01 = -6 * u2 + 6 * u
+  return {
+    val: h00 * p0 + h10 * m0 + h01 * p1,
+    vel: (dh00 * p0 + dh10 * m0 + dh01 * p1) / duration,
+  }
+}
+
+function zeroVelocities() {
+  return { distance: 0, yaw: 0, pitch: 0, tx: 0, ty: 0, tz: 0, fov: 0 }
+}
+
+function CameraRig({
+  cameraState,
+  onOrbitSync,
+  laneCameraEnabled = true,
+  targetLaneIndex = 0,
+  playing = true,
+  timeScale = 1,
+  cartSpeed = 6.0,
+}) {
   const getThree = useThree((s) => s.get)
   const controlsRef = useRef(null)
-  const applyingFromUiRef = useRef(false)
-  const lastAppliedRevRef = useRef(0)
+  const applyingFromRigRef = useRef(false)
+  const pointerDownRef = useRef(false)
+  const userDraggingRef = useRef(false)
+  const lastAppliedUiRevRef = useRef(cameraState?.uiRevision ?? 0)
+  const lastAppliedResetRevRef = useRef(cameraState?.resetRevision ?? 0)
+  const lastTargetLaneRef = useRef(null)
+  const lastLaneCamEnabledRef = useRef(laneCameraEnabled)
 
-  // Apply UI slider/step updates directly to the Three.js camera & OrbitControls
+  const tweenRef = useRef({
+    active: false,
+    useQuintic: true,
+    elapsed: 0,
+    duration: 0.78,
+    syncAccum: 0,
+    start: { ...LANE_CAMERA_PRESETS[0] },
+    target: { ...LANE_CAMERA_PRESETS[0] },
+    tangent: zeroVelocities(),
+    cur: { ...LANE_CAMERA_PRESETS[0] },
+    vel: zeroVelocities(),
+  })
+
+  const applyPoseToCamera = useCallback(
+    (pose) => {
+      const { camera } = getThree()
+      const controls = controlsRef.current
+      const [px, py, pz] = sphericalToCartesian(pose)
+
+      applyingFromRigRef.current = true
+      camera.position.set(px, py, pz)
+      if (Math.abs(camera.fov - pose.fov) > 1e-3) {
+        camera.fov = pose.fov
+        camera.updateProjectionMatrix()
+      }
+      if (controls) {
+        // Temporarily disable damping during update so residual mouse-orbit momentum cannot fight the ease
+        const prevDamping = controls.enableDamping
+        controls.enableDamping = false
+        controls.target.set(pose.tx, pose.ty, pose.tz)
+        controls.update()
+        controls.enableDamping = prevDamping
+      } else {
+        camera.lookAt(pose.tx, pose.ty, pose.tz)
+      }
+      applyingFromRigRef.current = false
+      return [px, py, pz]
+    },
+    [getThree],
+  )
+
+  const beginEaseToPreset = useCallback(
+    (preset, speedFactor = 1.0) => {
+      const { camera } = getThree()
+      const controls = controlsRef.current
+      const tw = tweenRef.current
+
+      const live = tw.active ? { ...tw.cur } : readLiveCameraSpherical(camera, controls)
+      const liveVel = tw.active ? { ...tw.vel } : zeroVelocities()
+
+      // Shortest angular arc for yaw so even 180° wraps ease smoothly
+      const yawDelta = wrapAngleDeg(preset.yaw - live.yaw)
+      const target = {
+        ...preset,
+        yaw: live.yaw + yawDelta,
+      }
+
+      const spanNorm = Math.max(
+        Math.abs(target.distance - live.distance) / 1.0,
+        Math.abs(yawDelta) / 10.0,
+        Math.abs(target.pitch - live.pitch) / 10.0,
+        Math.hypot(target.tx - live.tx, target.ty - live.ty, target.tz - live.tz) / 1.0,
+        Math.abs(target.fov - live.fov) / 10.0,
+      )
+
+      const maxVel = Math.max(
+        Math.abs(liveVel.distance),
+        Math.abs(liveVel.yaw) / 10.0,
+        Math.abs(liveVel.pitch) / 10.0,
+        Math.abs(liveVel.tx),
+        Math.abs(liveVel.ty),
+        Math.abs(liveVel.tz),
+        Math.abs(liveVel.fov) / 10.0,
+      )
+
+      // Already settled at the exact destination
+      if (spanNorm < 1e-4 && maxVel < 1e-3) {
+        tw.active = false
+        tw.cur = { ...preset }
+        tw.vel = zeroVelocities()
+        const pos = applyPoseToCamera(preset)
+        if (onOrbitSync) {
+          onOrbitSync(pos, [preset.tx, preset.ty, preset.tz], preset.fov)
+        }
+        return
+      }
+
+      // Scale duration naturally across 1-lane (0.78s), 2-lane (1.00s), and far Reset (1.25s) transitions
+      const baseDuration = Math.max(0.48, Math.min(1.25, 0.56 + 0.22 * spanNorm))
+      const duration = Math.max(0.42, baseDuration / speedFactor)
+
+      const useQuintic = !tw.active || maxVel < 1e-3
+      const tangent = zeroVelocities()
+      if (!useQuintic) {
+        for (let i = 0; i < CAMERA_CHANNELS.length; i += 1) {
+          const ch = CAMERA_CHANNELS[i]
+          tangent[ch] = clampHermiteTangent(liveVel[ch], target[ch] - live[ch], duration)
+        }
+      }
+
+      tw.active = true
+      tw.useQuintic = useQuintic
+      tw.elapsed = 0
+      tw.duration = duration
+      tw.syncAccum = 0
+      tw.start = live
+      tw.target = target
+      tw.tangent = tangent
+      tw.cur = { ...live }
+      tw.vel = liveVel
+    },
+    [applyPoseToCamera, getThree, onOrbitSync],
+  )
+
+  // Trigger smooth ease whenever the active cart lane changes (all 6 lane pairs + mid-flight interruptions!)
+  // Also immediately syncs on mount/HMR or when re-enabling Lane Cam!
   useEffect(() => {
-    if (!cameraState || cameraState.uiRevision === lastAppliedRevRef.current) return
-    lastAppliedRevRef.current = cameraState.uiRevision
+    const laneChanged = targetLaneIndex !== lastTargetLaneRef.current
+    const reEnabled = laneCameraEnabled && !lastLaneCamEnabledRef.current
+    lastTargetLaneRef.current = targetLaneIndex
+    lastLaneCamEnabledRef.current = laneCameraEnabled
+
+    if (!laneCameraEnabled) {
+      tweenRef.current.active = false
+      tweenRef.current.vel = zeroVelocities()
+      return
+    }
+    if (!laneChanged && !reEnabled) return
+    if (userDraggingRef.current) return
+
+    const speedFactor = Math.max(0.85, Math.min(1.35, Math.sqrt(Math.max(1.0, cartSpeed) / 6.0)))
+    beginEaseToPreset(getLaneCameraPreset(targetLaneIndex), speedFactor)
+  }, [targetLaneIndex, laneCameraEnabled, cartSpeed, beginEaseToPreset])
+
+  // Apply manual Camera Adjust UI slider edits directly without permanently disabling lane tracking
+  useEffect(() => {
+    if (!cameraState) return
+    const uiRev = cameraState.uiRevision ?? 0
+    if (uiRev === lastAppliedUiRevRef.current) return
+    lastAppliedUiRevRef.current = uiRev
+
+    const tw = tweenRef.current
+    tw.active = false
+    tw.vel = zeroVelocities()
 
     const { camera } = getThree()
-    applyingFromUiRef.current = true
+    applyingFromRigRef.current = true
     const [px, py, pz] = cameraState.position
     const [tx, ty, tz] = cameraState.target
     camera.position.set(px, py, pz)
@@ -30,16 +323,93 @@ function CameraRig({ cameraState, onOrbitSync }) {
       camera.updateProjectionMatrix()
     }
     if (controlsRef.current) {
+      const prevDamping = controlsRef.current.enableDamping
+      controlsRef.current.enableDamping = false
       controlsRef.current.target.set(tx, ty, tz)
       controlsRef.current.update()
+      controlsRef.current.enableDamping = prevDamping
     } else {
       camera.lookAt(tx, ty, tz)
     }
-    applyingFromUiRef.current = false
+    applyingFromRigRef.current = false
   }, [getThree, cameraState])
 
+  // Clicking Reset in Camera Adjust smoothly eases back to the live lane preset
+  useEffect(() => {
+    if (!cameraState) return
+    const resetRev = cameraState.resetRevision ?? 0
+    if (resetRev === lastAppliedResetRevRef.current) return
+    lastAppliedResetRevRef.current = resetRev
+
+    userDraggingRef.current = false
+    pointerDownRef.current = false
+    beginEaseToPreset(getLaneCameraPreset(targetLaneIndex), 1.0)
+  }, [cameraState, targetLaneIndex, beginEaseToPreset])
+
+  useFrame((_, rawDelta) => {
+    const tw = tweenRef.current
+    if (!tw.active || userDraggingRef.current) return
+
+    const dt = Math.min(rawDelta, 0.05) * (playing ? Math.max(0.6, Math.min(1.8, timeScale)) : 1.0)
+    tw.elapsed += dt
+    const u = Math.min(1, tw.elapsed / tw.duration)
+
+    for (let i = 0; i < CAMERA_CHANNELS.length; i += 1) {
+      const ch = CAMERA_CHANNELS[i]
+      const res = evalEaseChannel(
+        tw.start[ch],
+        tw.target[ch],
+        tw.tangent[ch],
+        u,
+        tw.duration,
+        tw.useQuintic,
+      )
+      tw.cur[ch] = res.val
+      tw.vel[ch] = res.vel
+    }
+
+    if (u >= 1) {
+      // Normalize yaw cleanly into (-180, 180] and settle at exact preset coordinates
+      tw.cur = { ...tw.target, yaw: wrapAngleDeg(tw.target.yaw) }
+      tw.vel = zeroVelocities()
+      tw.active = false
+      const pos = applyPoseToCamera(tw.cur)
+      if (onOrbitSync) {
+        onOrbitSync(pos, [tw.cur.tx, tw.cur.ty, tw.cur.tz], tw.cur.fov)
+      }
+      return
+    }
+
+    const pos = applyPoseToCamera(tw.cur)
+
+    // Lightly sync Camera Adjust readout (~12 Hz) while easing so Zoom/Rotate visibly animate when open
+    tw.syncAccum += rawDelta
+    if (onOrbitSync && tw.syncAccum >= 0.08) {
+      tw.syncAccum = 0
+      onOrbitSync(pos, [tw.cur.tx, tw.cur.ty, tw.cur.tz], tw.cur.fov)
+    }
+  })
+
+  // Simple focus clicks on the canvas do NOT interrupt or disable lane camera easing;
+  // only an actual mouse drag or wheel zoom yields control while the gesture is active.
+  const handleOrbitStart = useCallback(() => {
+    if (applyingFromRigRef.current) return
+    pointerDownRef.current = true
+  }, [])
+
+  const handleOrbitChange = useCallback(() => {
+    if (applyingFromRigRef.current || !pointerDownRef.current) return
+    userDraggingRef.current = true
+    const tw = tweenRef.current
+    tw.active = false
+    tw.vel = zeroVelocities()
+  }, [])
+
   const handleOrbitEnd = useCallback(() => {
-    if (applyingFromUiRef.current || !onOrbitSync || !controlsRef.current) return
+    const wasDragging = userDraggingRef.current
+    pointerDownRef.current = false
+    userDraggingRef.current = false
+    if (applyingFromRigRef.current || !wasDragging || !onOrbitSync || !controlsRef.current) return
     const { camera } = getThree()
     const p = camera.position
     const t = controlsRef.current.target
@@ -50,12 +420,14 @@ function CameraRig({ cameraState, onOrbitSync }) {
     <OrbitControls
       ref={controlsRef}
       makeDefault
-      target={[-0.5, 1.0, -0.1]}
+      target={DEFAULT_CAMERA_TARGET}
       minDistance={2.2}
       maxDistance={35}
       maxPolarAngle={Math.PI / 2 - 0.03}
       enableDamping
       dampingFactor={0.08}
+      onStart={handleOrbitStart}
+      onChange={handleOrbitChange}
       onEnd={handleOrbitEnd}
     />
   )
@@ -85,6 +457,7 @@ export function ModelShowcaseScene({
   onSantaHit = null,
   onSantaDodged = null,
   cameraState = null,
+  laneCameraEnabled = true,
   lightState = null,
   onCameraOrbitSync = null,
 }) {
@@ -277,7 +650,15 @@ export function ModelShowcaseScene({
         />
       </Suspense>
 
-      <CameraRig cameraState={cameraState} onOrbitSync={onCameraOrbitSync} />
+      <CameraRig
+        cameraState={cameraState}
+        onOrbitSync={onCameraOrbitSync}
+        laneCameraEnabled={laneCameraEnabled}
+        targetLaneIndex={mode === 'chase' || mode === 'sleigh' ? (cartLaneState ? cartLaneState.index : 0) : 0}
+        playing={playing}
+        timeScale={timeScale}
+        cartSpeed={cartSpeed}
+      />
     </>
   )
 }
