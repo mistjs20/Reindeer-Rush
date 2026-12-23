@@ -396,22 +396,19 @@ vec3 shadowC = mix( uCoatShadow, uCreamShadow, creamMask );
 vec3 highC = mix( uCoatHighlight, uCreamHighlight, creamMask );
 vec3 rimC = mix( uCoatRim, uCreamRim, creamMask );
 
-// Crisp anime toon cel shading matching Mat_Reindeer_Fur on legs & ears seamlessly.
-// Keep the reindeer's back/torso/rump (from behind the leather collar to the tail crease)
-// completely in nighttime toon shadow while leaving the head, neck, chest, and tail highlight intact.
+// Crisp anime toon cel shading matching Mat_Reindeer_Fur on legs & ears seamlessly
 float rrFwForm = max( fwidth( rrDiffuseLum ) * 0.9, 0.024 );
 float rrFormLit = smoothstep( uShadowThreshold + 0.05 - rrFwForm, uShadowThreshold + 0.05 + rrFwForm, rrDiffuseLum );
-float rrBackShadowMask = smoothstep( -0.36, -0.30, p.y ) * ( 1.0 - smoothstep( 0.41, 0.445, p.y ) );
-float lit = min( rrFormLit, rrCastLit ) * ( 1.0 - rrBackShadowMask );
+float lit = min( rrFormLit, rrCastLit );
 vec3 col = mix( shadowC, baseC, lit );
-float specMask = smoothstep( 0.56, 0.62, rrSpecPeak ) * lit * uSpecStrength;
+float specMask = smoothstep( 0.56, 0.62, rrSpecPeak ) * uSpecStrength;
 col = mix( col, highC, specMask );
 float rimMask = smoothstep( 0.64, 0.74, rrRimFacing ) * lit * uRimStrength;
 col = mix( col, rimC, rimMask );
 rrFinalColor = col;`,
     })
   }
-  mat.customProgramCacheKey = () => 'rr_reindeer_coat_toon_v3'
+  mat.customProgramCacheKey = () => 'rr_reindeer_coat_toon_v2'
   return mat
 }
 

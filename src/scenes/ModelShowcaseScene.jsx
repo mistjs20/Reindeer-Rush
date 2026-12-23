@@ -96,8 +96,8 @@ export function ModelShowcaseScene({
   }, [])
   const showSleigh = mode === 'chase' || mode === 'separated' || mode === 'sleigh'
   const scrollStreet = mode === 'chase' || mode === 'sleigh' || mode === 'santa'
-  const lightPos = lightState?.pos || [-14.0, 8.25, 20.0]
-  const lightIntensity = lightState?.intensity ?? 0.84
+  const lightPos = lightState?.pos || [-14.0, 15.25, 17.25]
+  const lightIntensity = lightState?.intensity ?? 1.2
   const antlerShadow = lightState?.antlerShadow ?? false
   const sunShadow = lightState?.sunShadow ?? false
 
