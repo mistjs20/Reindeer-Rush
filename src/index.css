@@ -144,6 +144,23 @@ body,
   cursor: pointer;
 }
 
+.hud-dist-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.hud-slider-grow {
+  flex: 1;
+}
+
+.hud-slider-grow input[type="range"] {
+  flex: 1;
+  width: auto;
+  min-width: 110px;
+}
+
 .hud-btn {
   padding: 6px 11px;
   border-radius: 8px;
