@@ -3,6 +3,7 @@ import { useThree } from '@react-three/fiber'
 import { ContactShadows, OrbitControls } from '@react-three/drei'
 import { EnvironmentModel } from '../components/canvas/EnvironmentModel'
 import { FallingGiftsSystem } from '../components/canvas/FallingGiftsSystem'
+import { ObstacleSystem } from '../components/canvas/ObstacleSystem'
 import { WinterSnowfall } from '../components/canvas/WinterSnowfall'
 import { SantaModel } from '../components/canvas/SantaModel'
 import { GrinchModel } from '../components/canvas/GrinchModel'
@@ -74,9 +75,15 @@ export function ModelShowcaseScene({
   santaDistance = 5.5,
   cartZ = 0.6,
   fallingGifts = true,
+  obstaclesEnabled = true,
   showBuildings = true,
   showTrafficLights = true,
-  laneState = null,
+  cartLaneState = null,
+  santaLaneState = null,
+  santaHitSeq = 0,
+  onCartAutoLaneChange = null,
+  onSantaHit = null,
+  onSantaDodged = null,
   cameraState = null,
   lightState = null,
   onCameraOrbitSync = null,
@@ -89,6 +96,12 @@ export function ModelShowcaseScene({
     accelX: 0,
     leanG: 0,
     driftSlip: 0,
+    laneIndex: 0,
+  })
+  const santaPhysicsRef = useRef({
+    x: -0.05,
+    z: Number((cartZ - santaDistance).toFixed(3)),
+    velX: 0,
     laneIndex: 0,
   })
   const handleDropAnchorReady = useCallback((anchor) => {
@@ -150,12 +163,12 @@ export function ModelShowcaseScene({
 
         {mode === 'chase' && (
           <group>
-            {/* Reindeer + Sleigh driving forward (+Z) with ArrowUp/ArrowDown lane switching */}
+            {/* Reindeer + Sleigh driving forward (+Z) with automatic obstacle-avoidance lane AI */}
             <ReindeerSleighModel
               playing={playing}
               timeScale={timeScale}
               cartSpeed={cartSpeed}
-              laneState={laneState}
+              laneState={cartLaneState}
               enableLaneControl
               antlerCastShadow={antlerShadow}
               lanePhysicsRef={lanePhysicsRef}
@@ -169,10 +182,15 @@ export function ModelShowcaseScene({
               />
             </ReindeerSleighModel>
 
-            {/* Santa running right behind the stolen sleigh */}
+            {/* Player-controlled Santa running right behind the sleigh (ArrowUp / ArrowDown) */}
             <SantaModel
               playing={playing}
               timeScale={timeScale}
+              cartSpeed={cartSpeed}
+              laneState={santaLaneState}
+              enableLaneControl
+              hitSeq={santaHitSeq}
+              santaPhysicsRef={santaPhysicsRef}
               position={[-0.05, 0, Number((cartZ - santaDistance).toFixed(3))]}
             />
           </group>
@@ -198,7 +216,16 @@ export function ModelShowcaseScene({
         )}
 
         {mode === 'santa' && (
-          <SantaModel playing={playing} timeScale={timeScale} position={[0, 0, 0]} />
+          <SantaModel
+            playing={playing}
+            timeScale={timeScale}
+            cartSpeed={cartSpeed}
+            laneState={santaLaneState}
+            enableLaneControl
+            hitSeq={santaHitSeq}
+            santaPhysicsRef={santaPhysicsRef}
+            position={[0, 0, 0]}
+          />
         )}
 
         {mode === 'grinch' && (
@@ -214,7 +241,7 @@ export function ModelShowcaseScene({
             playing={playing}
             timeScale={timeScale}
             cartSpeed={cartSpeed}
-            laneState={laneState}
+            laneState={cartLaneState}
             enableLaneControl
             antlerCastShadow={antlerShadow}
             lanePhysicsRef={lanePhysicsRef}
@@ -223,10 +250,26 @@ export function ModelShowcaseScene({
           />
         )}
 
-        {/* Unlimited random-color falling gifts + sleigh runner snow-drift spray */}
+        {/* Random lane cube obstacles + collision-free Cart Auto-Dodge AI + Santa hit detection */}
+        <ObstacleSystem
+          enabled={obstaclesEnabled && (mode === 'chase' || mode === 'sleigh')}
+          playing={playing}
+          cartSpeed={cartSpeed}
+          timeScale={timeScale}
+          cartZ={mode === 'chase' ? cartZ : 0}
+          cartLaneIndex={cartLaneState ? cartLaneState.index : 0}
+          cartPhysicsRef={lanePhysicsRef}
+          santaPhysicsRef={mode === 'chase' ? santaPhysicsRef : null}
+          onCartAutoLaneChange={onCartAutoLaneChange}
+          onSantaHit={mode === 'chase' ? onSantaHit : null}
+          onSantaDodged={mode === 'chase' ? onSantaDodged : null}
+        />
+
+        {/* Unlimited random-color falling gifts + sleigh runner & Santa boot snow-cut spray */}
         <FallingGiftsSystem
           anchorRef={dropAnchorRef}
           lanePhysicsRef={mode === 'chase' || mode === 'sleigh' ? lanePhysicsRef : null}
+          santaPhysicsRef={mode === 'chase' || mode === 'santa' ? santaPhysicsRef : null}
           cartSpeed={cartSpeed}
           playing={playing}
           timeScale={timeScale}

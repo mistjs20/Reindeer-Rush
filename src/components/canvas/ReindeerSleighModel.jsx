@@ -192,8 +192,12 @@ export function ReindeerSleighModel({
       const dt = Math.min(rawDelta, 0.05) * timeScale
 
       // 1. Primary 2nd-order lane-change spring across 3.25m lanes
+      //    Scales cleanly with `cartSpeed` so auto-dodge clears obstacles even at 14 m/s!
+      const speedBoost = Math.max(1.0, cartSpeed / 6.5)
+      const effStiff = POS_STIFFNESS * speedBoost * speedBoost * 0.72 + POS_STIFFNESS * 0.28
+      const effDamp = POS_DAMPING * Math.sqrt(effStiff / POS_STIFFNESS)
       const disp = targetX - p.x
-      const accelX = POS_STIFFNESS * disp - POS_DAMPING * p.velX
+      const accelX = effStiff * disp - effDamp * p.velX
       p.velX += accelX * dt
       p.x += p.velX * dt
       p.accelX = accelX

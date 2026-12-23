@@ -61,13 +61,17 @@ export function ShowcaseHUD({
   onSantaDistanceChange,
   fallingGifts,
   onToggleFallingGifts,
+  obstaclesEnabled = true,
+  onToggleObstacles,
   showBuildings,
   onToggleBuildings,
   showTrafficLights,
   onToggleTrafficLights,
-  laneIndex = 0,
-  onMoveLaneUp,
-  onMoveLaneDown,
+  santaLaneIndex = 0,
+  cartLaneIndex = 0,
+  santaStats = null,
+  onMoveSantaLaneUp,
+  onMoveSantaLaneDown,
   cameraState,
   onCameraChange,
   onCameraReset,
@@ -236,6 +240,15 @@ export function ShowcaseHUD({
         >
           Falling Gifts: {fallingGifts ? 'ON' : 'OFF'}
         </button>
+        {onToggleObstacles && (
+          <button
+            type="button"
+            className={`hud-btn ${obstaclesEnabled ? 'hud-btn-active' : ''}`}
+            onClick={onToggleObstacles}
+          >
+            Obstacles: {obstaclesEnabled ? 'ON' : 'OFF'}
+          </button>
+        )}
         <button
           type="button"
           className={`hud-btn ${showBuildings ? 'hud-btn-active' : ''}`}
@@ -268,27 +281,39 @@ export function ShowcaseHUD({
         )}
       </div>
 
-      {(mode === 'chase' || mode === 'sleigh') && onMoveLaneUp && onMoveLaneDown && (
-        <div className="hud-lane-row" role="group" aria-label="Cart Lane">
-          <span className="hud-lane-label">
-            Lane: <strong>{laneIndex === -1 ? 'Top' : laneIndex === 1 ? 'Bottom' : 'Center'}</strong>
-          </span>
+      {(mode === 'chase' || mode === 'santa') && onMoveSantaLaneUp && onMoveSantaLaneDown && (
+        <div className="hud-lane-row" role="group" aria-label="Santa Lane">
+          <div className="hud-lane-info">
+            <span className="hud-lane-label">
+              Santa: <strong>{santaLaneIndex === -1 ? 'Top' : santaLaneIndex === 1 ? 'Bottom' : 'Center'}</strong>
+            </span>
+            {mode === 'chase' && (
+              <span className="hud-lane-sub">
+                Cart (Auto): {cartLaneIndex === -1 ? 'Top' : cartLaneIndex === 1 ? 'Bottom' : 'Center'}
+              </span>
+            )}
+            {mode === 'chase' && santaStats && (
+              <span className={`hud-lane-stats ${santaStats.hitFlash ? 'hud-hit-flash' : ''}`}>
+                {santaStats.hitFlash ? 'HIT!' : `Dodged: ${santaStats.dodged} · Hits: ${santaStats.hits}`}
+              </span>
+            )}
+          </div>
           <div className="hud-header-actions">
             <button
               type="button"
               className="hud-btn hud-btn-xs"
-              disabled={laneIndex <= -1}
-              onClick={onMoveLaneUp}
-              title="Move to Upper Lane (ArrowUp)"
+              disabled={santaLaneIndex <= -1}
+              onClick={onMoveSantaLaneUp}
+              title="Move Santa to Upper Lane (ArrowUp)"
             >
               ↑ Up
             </button>
             <button
               type="button"
               className="hud-btn hud-btn-xs"
-              disabled={laneIndex >= 1}
-              onClick={onMoveLaneDown}
-              title="Move to Lower Lane (ArrowDown)"
+              disabled={santaLaneIndex >= 1}
+              onClick={onMoveSantaLaneDown}
+              title="Move Santa to Lower Lane (ArrowDown)"
             >
               ↓ Down
             </button>

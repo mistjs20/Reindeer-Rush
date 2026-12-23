@@ -87,6 +87,7 @@ const ZERO_MAT = new THREE.Matrix4().makeScale(0, 0, 0)
 export function FallingGiftsSystem({
   anchorRef,
   lanePhysicsRef = null,
+  santaPhysicsRef = null,
   cartSpeed = 6.0,
   playing = true,
   timeScale = 1.0,
@@ -188,6 +189,7 @@ export function FallingGiftsSystem({
   const scratchRef = useRef(null)
   const spawnTimerRef = useRef(0.35)
   const driftSprayTimerRef = useRef(0)
+  const santaSprayTimerRef = useRef(0)
   const lastComboRef = useRef(-1)
   const clearedOnceRef = useRef(false)
 
@@ -581,6 +583,34 @@ export function FallingGiftsSystem({
             outwardSign * (1.2 + Math.abs(phys.velX) * 0.32) + (Math.random() - 0.5) * 0.4,
             0.75 + Math.random() * 0.55,
             -(speed * 0.85 + Math.random() * 0.6),
+          )
+        }
+      }
+    }
+
+    // 4b. Spawn snappy snow cut-puffs behind Santa's boots during agile lane changes!
+    const sPhys = santaPhysicsRef?.current
+    if (sPhys && Math.abs(sPhys.velX) > 3.0) {
+      santaSprayTimerRef.current -= dt
+      if (santaSprayTimerRef.current <= 0) {
+        santaSprayTimerRef.current = 0.055
+        const pushSign = -Math.sign(sPhys.velX)
+        const freePuff = puffs.find((pf) => !pf.active)
+        if (freePuff) {
+          freePuff.active = true
+          freePuff.age = 0
+          freePuff.maxAge = 0.30 + Math.random() * 0.12
+          freePuff.baseScale = 0.72 + Math.random() * 0.35
+          freePuff.backDir.set(0, 0, -1)
+          freePuff.pos.set(
+            sPhys.x + pushSign * 0.22 + (Math.random() - 0.5) * 0.12,
+            0.06,
+            sPhys.z - 0.12 + (Math.random() - 0.5) * 0.16,
+          )
+          freePuff.vel.set(
+            pushSign * (1.4 + Math.abs(sPhys.velX) * 0.22),
+            0.65 + Math.random() * 0.4,
+            -(speed * 0.85 + Math.random() * 0.4),
           )
         }
       }

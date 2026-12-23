@@ -58,6 +58,7 @@ body,
   display: flex;
   align-items: center;
   gap: 6px;
+  flex-shrink: 0;
 }
 
 .hud-bubble {
@@ -169,6 +170,7 @@ body,
   color: #f1f5f9;
   font-size: 0.78rem;
   font-weight: 600;
+  white-space: nowrap;
   cursor: pointer;
   transition:
     background 0.15s ease,
@@ -193,6 +195,13 @@ body,
   border-top: 1px solid rgba(255, 255, 255, 0.1);
 }
 
+.hud-lane-info {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
 .hud-lane-label {
   font-size: 0.76rem;
   color: #cbd5e1;
@@ -200,6 +209,25 @@ body,
 
 .hud-lane-label strong {
   color: #fde047;
+}
+
+.hud-lane-sub {
+  font-size: 0.72rem;
+  color: #93c5fd;
+}
+
+.hud-lane-stats {
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: #86efac;
+  padding: 2px 6px;
+  border-radius: 5px;
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.hud-hit-flash {
+  color: #fff;
+  background: #dc2626;
 }
 
 .hud-btn-active {

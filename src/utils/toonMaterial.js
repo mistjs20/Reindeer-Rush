@@ -667,6 +667,39 @@ rrFinalColor = col;`,
   return mat
 }
 
+let obstacleCubeMatCache = null
+let obstacleCubeOutlineMatCache = null
+
+/**
+ * Shared NG_ToonShader material + dark ink inverted-hull outline for lane cube obstacles.
+ */
+export function getObstacleCubeMaterials() {
+  if (!obstacleCubeMatCache) {
+    obstacleCubeMatCache = createNgToonMaterial('Mat_Obstacle_Cube', {
+      baseColor: [0.92, 0.24, 0.14],
+      shadowColor: [0.42, 0.08, 0.07],
+      highlightColor: [1.0, 0.58, 0.36],
+      rimColor: [1.0, 0.68, 0.45],
+      rimStrength: 0.3,
+      specularStrength: 0.16,
+      specularRoughness: 0.24,
+      shadowThreshold: 0.32,
+    })
+    obstacleCubeMatCache.name = 'Mat_Obstacle_Cube'
+  }
+  if (!obstacleCubeOutlineMatCache) {
+    obstacleCubeOutlineMatCache = new THREE.MeshBasicMaterial({
+      color: linearColor([0.0091, 0.007, 0.008]),
+      side: THREE.BackSide,
+    })
+    obstacleCubeOutlineMatCache.name = 'Mat_Obstacle_Cube_Outline'
+  }
+  return {
+    bodyMat: obstacleCubeMatCache,
+    outlineMat: obstacleCubeOutlineMatCache,
+  }
+}
+
 function isNonShadowMaterial(mat) {
   if (!mat) return false
   const name = mat.name || ''
