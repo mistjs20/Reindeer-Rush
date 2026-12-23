@@ -38,8 +38,8 @@ const DEFAULT_TARGET = [-0.5, 1.0, -0.1]
 const DEFAULT_FOV = 50
 const DEFAULT_CART_Z = 0.6
 const DEFAULT_SANTA_DISTANCE = 5.5
-const DEFAULT_LIGHT_POS = [-14.0, 8.25, 20.0]
-const DEFAULT_LIGHT_INTENSITY = 0.84
+const DEFAULT_LIGHT_POS = [-14.0, 15.25, 17.25]
+const DEFAULT_LIGHT_INTENSITY = 1.2
 
 // Discrete 3-lane indices from camera perspective: -1 = Top (far/Yuki Mart), 0 = Center, +1 = Bottom (near)
 const MIN_LANE = -1
