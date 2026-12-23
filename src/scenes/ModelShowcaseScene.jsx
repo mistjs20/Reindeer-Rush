@@ -78,6 +78,7 @@ export function ModelShowcaseScene({
   showTrafficLights = true,
   laneState = null,
   cameraState = null,
+  lightState = null,
   onCameraOrbitSync = null,
 }) {
   const dropAnchorRef = useRef(null)
@@ -95,6 +96,10 @@ export function ModelShowcaseScene({
   }, [])
   const showSleigh = mode === 'chase' || mode === 'separated' || mode === 'sleigh'
   const scrollStreet = mode === 'chase' || mode === 'sleigh' || mode === 'santa'
+  const lightPos = lightState?.pos || [-14.0, 8.25, 20.0]
+  const lightIntensity = lightState?.intensity ?? 0.84
+  const antlerShadow = lightState?.antlerShadow ?? false
+  const sunShadow = lightState?.sunShadow ?? false
 
   return (
     <>
@@ -102,30 +107,33 @@ export function ModelShowcaseScene({
       <color attach="background" args={['#0d142a']} />
       <fog attach="fog" args={['#0d142a', 24, 68]} />
 
-      {/* Crisp winter-night moonlight + twilight fill tuned for vibrant NG_ToonShader steps */}
+      {/* Nighttime highlight light (moonlight/streetlamp edge highlight without harsh sun cast shadows) */}
       <hemisphereLight args={['#94b8f2', '#263454', 0.88]} />
       <directionalLight
-        castShadow
-        position={[4.5, 9.5, 7.5]}
-        intensity={1.18}
+        castShadow={sunShadow}
+        position={lightPos}
+        intensity={lightIntensity}
         color="#eef5ff"
-        shadow-mapSize={[2048, 2048]}
+        shadow-mapSize={[4096, 4096]}
         shadow-camera-near={1}
-        shadow-camera-far={42}
-        shadow-camera-left={-14}
-        shadow-camera-right={14}
-        shadow-camera-top={14}
-        shadow-camera-bottom={-14}
-        shadow-bias={-0.0004}
+        shadow-camera-far={36}
+        shadow-camera-left={-11.5}
+        shadow-camera-right={11.5}
+        shadow-camera-top={11.5}
+        shadow-camera-bottom={-11.5}
+        shadow-bias={-0.00025}
+        shadow-normalBias={0.042}
+        shadow-radius={1.8}
       />
 
+      {/* Soft grounded night contact shadow directly beneath hooves, runners & Santa (no sun streaks!) */}
       <ContactShadows
-        position={[0, 0.003, 0]}
-        opacity={0.34}
-        scale={18}
-        blur={2.2}
-        far={4}
-        color="#0a1024"
+        position={[0, 0.004, 0]}
+        opacity={0.46}
+        scale={20}
+        blur={1.9}
+        far={3.2}
+        color="#050916"
       />
 
       <WinterSnowfall playing={playing} cartSpeed={scrollStreet ? cartSpeed : 1.2} timeScale={timeScale} />
@@ -149,6 +157,7 @@ export function ModelShowcaseScene({
               cartSpeed={cartSpeed}
               laneState={laneState}
               enableLaneControl
+              antlerCastShadow={antlerShadow}
               lanePhysicsRef={lanePhysicsRef}
               onDropAnchorReady={handleDropAnchorReady}
               position={[0, 0, cartZ]}
@@ -181,6 +190,7 @@ export function ModelShowcaseScene({
             <ReindeerSleighModel
               playing={playing}
               timeScale={timeScale}
+              antlerCastShadow={antlerShadow}
               onDropAnchorReady={handleDropAnchorReady}
               position={[0, 0, 0]}
             />
@@ -206,6 +216,7 @@ export function ModelShowcaseScene({
             cartSpeed={cartSpeed}
             laneState={laneState}
             enableLaneControl
+            antlerCastShadow={antlerShadow}
             lanePhysicsRef={lanePhysicsRef}
             onDropAnchorReady={handleDropAnchorReady}
             position={[0, 0, 0]}

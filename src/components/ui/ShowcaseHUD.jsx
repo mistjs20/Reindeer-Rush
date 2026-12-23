@@ -71,11 +71,16 @@ export function ShowcaseHUD({
   cameraState,
   onCameraChange,
   onCameraReset,
+  lightState,
+  onLightChange,
+  onLightReset,
 }) {
   const [minimized, setMinimized] = useState(false)
   const [cameraOpen, setCameraOpen] = useState(false)
+  const [lightOpen, setLightOpen] = useState(false)
   const [copied, setCopied] = useState(false)
   const [distCopied, setDistCopied] = useState(false)
+  const [lightCopied, setLightCopied] = useState(false)
 
   if (minimized) {
     return (
@@ -99,6 +104,10 @@ export function ShowcaseHUD({
   const santaZ = Number((cartZ - santaDistance).toFixed(2))
   const distSummary = `santaDistance: ${santaDistance.toFixed(2)} | cartZ: ${cartZ.toFixed(2)} | santaZ: ${santaZ.toFixed(2)}`
 
+  const lightSummary = lightState
+    ? `lightPos: [${lightState.pos.map((v) => v.toFixed(2)).join(', ')}] | intensity: ${lightState.intensity.toFixed(2)} | sunShadow: ${lightState.sunShadow} | antlerShadow: ${lightState.antlerShadow}`
+    : ''
+
   const handleCopyCamera = () => {
     if (!camSummary) return
     navigator.clipboard?.writeText(camSummary).catch(() => {})
@@ -112,11 +121,25 @@ export function ShowcaseHUD({
     window.setTimeout(() => setDistCopied(false), 1400)
   }
 
+  const handleCopyLight = () => {
+    if (!lightSummary) return
+    navigator.clipboard?.writeText(lightSummary).catch(() => {})
+    setLightCopied(true)
+    window.setTimeout(() => setLightCopied(false), 1400)
+  }
+
   const updateTargetAxis = (axisIdx, val) => {
     if (!cameraState || !onCameraChange) return
     const nextTarget = [...cameraState.target]
     nextTarget[axisIdx] = val
     onCameraChange({ target: nextTarget })
+  }
+
+  const updateLightAxis = (axisIdx, val) => {
+    if (!lightState || !onLightChange) return
+    const nextPos = [...lightState.pos]
+    nextPos[axisIdx] = val
+    onLightChange({ pos: nextPos })
   }
 
   return (
@@ -234,6 +257,15 @@ export function ShowcaseHUD({
         >
           Camera {cameraOpen ? '▾' : '▸'}
         </button>
+        {lightState && onLightChange && (
+          <button
+            type="button"
+            className={`hud-btn ${lightOpen ? 'hud-btn-primary' : ''}`}
+            onClick={() => setLightOpen((v) => !v)}
+          >
+            Light {lightOpen ? '▾' : '▸'}
+          </button>
+        )}
       </div>
 
       {(mode === 'chase' || mode === 'sleigh') && onMoveLaneUp && onMoveLaneDown && (
@@ -351,6 +383,85 @@ export function ShowcaseHUD({
 
           <code className="cam-readout" title="Share this line to lock the default camera">
             {camSummary}
+          </code>
+        </section>
+      )}
+
+      {lightOpen && lightState && onLightChange && (
+        <section className="cam-panel" aria-label="Light Adjust">
+          <div className="cam-panel-header">
+            <span className="cam-panel-title">Light Adjust</span>
+            <div className="hud-header-actions">
+              <button
+                type="button"
+                className={`hud-btn hud-btn-xs ${lightState.sunShadow ? 'hud-btn-active' : ''}`}
+                onClick={() => onLightChange({ sunShadow: !lightState.sunShadow })}
+                title="Toggle directional cast shadows across the road and scene"
+              >
+                Sun Shadow: {lightState.sunShadow ? 'ON' : 'OFF'}
+              </button>
+              {lightState.sunShadow && (
+                <button
+                  type="button"
+                  className={`hud-btn hud-btn-xs ${lightState.antlerShadow ? 'hud-btn-active' : ''}`}
+                  onClick={() => onLightChange({ antlerShadow: !lightState.antlerShadow })}
+                  title="Toggle whether reindeer antlers cast shadows onto the reindeer body"
+                >
+                  Antlers: {lightState.antlerShadow ? 'ON' : 'OFF'}
+                </button>
+              )}
+              <button type="button" className="hud-btn hud-btn-xs" onClick={handleCopyLight}>
+                {lightCopied ? 'Copied!' : 'Copy'}
+              </button>
+              <button type="button" className="hud-btn hud-btn-xs" onClick={onLightReset}>
+                Reset
+              </button>
+            </div>
+          </div>
+
+          <StepSlider
+            label="Light X"
+            value={lightState.pos[0]}
+            displayValue={lightState.pos[0].toFixed(2)}
+            min={-20.0}
+            max={20.0}
+            step={0.25}
+            buttonStep={0.5}
+            onChange={(v) => updateLightAxis(0, v)}
+          />
+          <StepSlider
+            label="Light Y"
+            value={lightState.pos[1]}
+            displayValue={lightState.pos[1].toFixed(2)}
+            min={1.0}
+            max={25.0}
+            step={0.25}
+            buttonStep={0.5}
+            onChange={(v) => updateLightAxis(1, v)}
+          />
+          <StepSlider
+            label="Light Z"
+            value={lightState.pos[2]}
+            displayValue={lightState.pos[2].toFixed(2)}
+            min={-20.0}
+            max={20.0}
+            step={0.25}
+            buttonStep={0.5}
+            onChange={(v) => updateLightAxis(2, v)}
+          />
+          <StepSlider
+            label="Power"
+            value={lightState.intensity}
+            displayValue={lightState.intensity.toFixed(2)}
+            min={0.4}
+            max={2.2}
+            step={0.02}
+            buttonStep={0.05}
+            onChange={(intensity) => onLightChange({ intensity })}
+          />
+
+          <code className="cam-readout" title="Share this line to lock the default light">
+            {lightSummary}
           </code>
         </section>
       )}

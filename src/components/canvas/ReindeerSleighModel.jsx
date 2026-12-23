@@ -36,6 +36,7 @@ export function ReindeerSleighModel({
   cartSpeed = 6.0,
   laneState = null,
   enableLaneControl = false,
+  antlerCastShadow = true,
   lanePhysicsRef = null,
   onDropAnchorReady = null,
   position = [0, 0, 0],
@@ -55,6 +56,21 @@ export function ReindeerSleighModel({
       dropAnchor: clone.getObjectByName('Gift_Drop_Anchor') || null,
     }
   }, [scene])
+
+  // Live toggle for whether reindeer antlers cast shadows onto the reindeer body/neck
+  useEffect(() => {
+    const root = groupRef.current
+    if (!root) return
+    root.traverse((obj) => {
+      if (!obj.isMesh) return
+      const isAntler =
+        obj.name.startsWith('Reindeer_L_Antlers') || obj.name.startsWith('Reindeer_R_Antlers')
+      const matName = !Array.isArray(obj.material) ? obj.material?.name || '' : ''
+      if (isAntler && !matName.startsWith('Mat_ToonOutline')) {
+        obj.castShadow = antlerCastShadow
+      }
+    })
+  }, [clonedScene, antlerCastShadow])
 
   const { actions, names, mixer } = useAnimations(animations, groupRef)
 
