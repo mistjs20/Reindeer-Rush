@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { Canvas } from '@react-three/fiber'
 import * as THREE from 'three'
 import { ModelShowcaseScene } from './scenes/ModelShowcaseScene'
@@ -74,21 +74,28 @@ function App() {
   const [cartSpeed, setCartSpeed] = useState(6.0)
   const [santaDistance, setSantaDistance] = useState(DEFAULT_SANTA_DISTANCE)
   const [fallingGifts, setFallingGifts] = useState(true)
+  const [obstaclesEnabled, setObstaclesEnabled] = useState(true)
   const [showBuildings, setShowBuildings] = useState(true)
   const [showTrafficLights, setShowTrafficLights] = useState(true)
   const [cameraState, setCameraState] = useState(createDefaultCameraState)
   const [lightState, setLightState] = useState(createDefaultLightState)
 
-  // Discrete cart lane state & monotonic event trigger for Blender lane-change clips
-  const [laneState, setLaneState] = useState({ index: 0, dir: 0, seq: 0 })
-  const canSwitchLane = playing && (mode === 'chase' || mode === 'sleigh')
+  // Automatic Reindeer + Cart lane state (driven by obstacle avoidance AI, NOT manual ArrowUp/ArrowDown!)
+  const [cartLaneState, setCartLaneState] = useState({ index: 0, dir: 0, seq: 0 })
 
-  const moveLane = useCallback(
+  // Player-controlled Santa lane state (ArrowUp -> Top -1, ArrowDown -> Bottom +1)
+  const [santaLaneState, setSantaLaneState] = useState({ index: 0, dir: 0, seq: 0 })
+  const [santaStats, setSantaStats] = useState({ dodged: 0, hits: 0, hitSeq: 0, hitFlash: false })
+  const hitFlashTimerRef = useRef(null)
+
+  const canControlSantaLane = playing && (mode === 'chase' || mode === 'santa')
+
+  const moveSantaLane = useCallback(
     (delta) => {
-      if (!canSwitchLane) return
-      setLaneState((prev) => {
+      if (!canControlSantaLane) return
+      setSantaLaneState((prev) => {
         const nextIdx = prev.index + delta
-        // Strict top/bottom lane boundary: ignore ArrowUp at Top (-1) and ArrowDown at Bottom (+1)
+        // Strict Top (-1) / Bottom (+1) road lane boundaries for Santa
         if (nextIdx < MIN_LANE || nextIdx > MAX_LANE) {
           return prev
         }
@@ -99,8 +106,68 @@ function App() {
         }
       })
     },
-    [canSwitchLane],
+    [canControlSantaLane],
   )
+
+  const handleCartAutoLaneChange = useCallback((nextLaneIndex, dir) => {
+    setCartLaneState((prev) => {
+      const clamped = Math.max(MIN_LANE, Math.min(MAX_LANE, nextLaneIndex))
+      if (clamped === prev.index) return prev
+      return {
+        index: clamped,
+        dir: dir || (clamped > prev.index ? 1 : -1),
+        seq: prev.seq + 1,
+      }
+    })
+  }, [])
+
+  const handleSantaHit = useCallback(() => {
+    setSantaStats((prev) => ({
+      ...prev,
+      hits: prev.hits + 1,
+      hitSeq: prev.hitSeq + 1,
+      hitFlash: true,
+    }))
+    if (hitFlashTimerRef.current) {
+      window.clearTimeout(hitFlashTimerRef.current)
+    }
+    hitFlashTimerRef.current = window.setTimeout(() => {
+      setSantaStats((prev) => ({ ...prev, hitFlash: false }))
+    }, 850)
+  }, [])
+
+  const handleSantaDodged = useCallback(() => {
+    setSantaStats((prev) => ({
+      ...prev,
+      dodged: prev.dodged + 1,
+    }))
+  }, [])
+
+  useEffect(() => {
+    return () => {
+      if (hitFlashTimerRef.current) {
+        window.clearTimeout(hitFlashTimerRef.current)
+      }
+    }
+  }, [])
+
+  // --- Commented out: Manual keyboard ArrowUp/ArrowDown lane shifting for Reindeer + Cart ---
+  // The reindeer cart now shifts lanes AUTOMATICALLY to dodge oncoming lane cube obstacles;
+  // keyboard ArrowUp / ArrowDown now controls the player's Santa character instead!
+  /*
+  const canSwitchCartLane = playing && (mode === 'chase' || mode === 'sleigh')
+  const moveCartLane = useCallback(
+    (delta) => {
+      if (!canSwitchCartLane) return
+      setCartLaneState((prev) => {
+        const nextIdx = prev.index + delta
+        if (nextIdx < MIN_LANE || nextIdx > MAX_LANE) return prev
+        return { index: nextIdx, dir: delta, seq: prev.seq + 1 }
+      })
+    },
+    [canSwitchCartLane],
+  )
+  */
 
   useEffect(() => {
     const handleKeyDown = (e) => {
@@ -111,12 +178,12 @@ function App() {
       }
       e.preventDefault()
       if (e.repeat) return
-      // ArrowUp moves toward Top lane (-X, index - 1); ArrowDown moves toward Bottom lane (+X, index + 1)
-      moveLane(e.key === 'ArrowUp' ? -1 : 1)
+      // ArrowUp moves Santa to Top lane (-X, index - 1); ArrowDown moves Santa to Bottom lane (+X, index + 1)
+      moveSantaLane(e.key === 'ArrowUp' ? -1 : 1)
     }
     window.addEventListener('keydown', handleKeyDown)
     return () => window.removeEventListener('keydown', handleKeyDown)
-  }, [moveLane])
+  }, [moveSantaLane])
 
   const handleCameraUiChange = useCallback((patch) => {
     setCameraState((prev) => {
@@ -185,9 +252,15 @@ function App() {
           santaDistance={santaDistance}
           cartZ={DEFAULT_CART_Z}
           fallingGifts={fallingGifts}
+          obstaclesEnabled={obstaclesEnabled}
           showBuildings={showBuildings}
           showTrafficLights={showTrafficLights}
-          laneState={laneState}
+          cartLaneState={cartLaneState}
+          santaLaneState={santaLaneState}
+          santaHitSeq={santaStats.hitSeq}
+          onCartAutoLaneChange={handleCartAutoLaneChange}
+          onSantaHit={handleSantaHit}
+          onSantaDodged={handleSantaDodged}
           cameraState={cameraState}
           lightState={lightState}
           onCameraOrbitSync={handleCameraOrbitSync}
@@ -208,13 +281,17 @@ function App() {
         onSantaDistanceChange={setSantaDistance}
         fallingGifts={fallingGifts}
         onToggleFallingGifts={() => setFallingGifts((v) => !v)}
+        obstaclesEnabled={obstaclesEnabled}
+        onToggleObstacles={() => setObstaclesEnabled((v) => !v)}
         showBuildings={showBuildings}
         onToggleBuildings={() => setShowBuildings((v) => !v)}
         showTrafficLights={showTrafficLights}
         onToggleTrafficLights={() => setShowTrafficLights((v) => !v)}
-        laneIndex={laneState.index}
-        onMoveLaneUp={() => moveLane(-1)}
-        onMoveLaneDown={() => moveLane(1)}
+        santaLaneIndex={santaLaneState.index}
+        cartLaneIndex={cartLaneState.index}
+        santaStats={santaStats}
+        onMoveSantaLaneUp={() => moveSantaLane(-1)}
+        onMoveSantaLaneDown={() => moveSantaLane(1)}
         cameraState={cameraState}
         onCameraChange={handleCameraUiChange}
         onCameraReset={handleCameraReset}
