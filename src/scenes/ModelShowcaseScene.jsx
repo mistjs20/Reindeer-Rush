@@ -39,14 +39,14 @@ const DEFAULT_YAW = Math.atan2(DEFAULT_DX, DEFAULT_DZ) * RAD2DEG
 const DEFAULT_PITCH =
   Math.asin(Math.max(-0.999, Math.min(0.999, DEFAULT_DY / DEFAULT_DISTANCE))) * RAD2DEG
 
-// Cart-lane camera presets (spherical around default target):
-// - Top lane (-1):    Zoom 8.0m,  Rotate 40°
-// - Middle lane (0):  Default camera settings (9.0m, 50°, pos [6.29, 2.56, 5.60])
-// - Bottom lane (+1): Zoom 10.0m, Rotate 60°
+// Player-lane camera presets (spherical around default target):
+// - Top lane (-1):    Zoom 8.6m,  Rotate 44° (preserves incoming sightline while tracking Santa)
+// - Middle lane (0):  Exact default camera settings (9.0m, 50°, pos [6.29, 2.56, 5.60])
+// - Bottom lane (+1): Zoom 9.8m,  Rotate 56°
 const LANE_CAMERA_PRESETS = {
   [-1]: {
-    distance: 8.0,
-    yaw: 40.0,
+    distance: 8.6,
+    yaw: 44.0,
     pitch: DEFAULT_PITCH,
     tx: DEFAULT_CAMERA_TARGET[0],
     ty: DEFAULT_CAMERA_TARGET[1],
@@ -63,8 +63,8 @@ const LANE_CAMERA_PRESETS = {
     fov: DEFAULT_CAMERA_FOV,
   },
   1: {
-    distance: 10.0,
-    yaw: 60.0,
+    distance: 9.8,
+    yaw: 56.0,
     pitch: DEFAULT_PITCH,
     tx: DEFAULT_CAMERA_TARGET[0],
     ty: DEFAULT_CAMERA_TARGET[1],
@@ -170,6 +170,7 @@ function CameraRig({
   onOrbitSync,
   laneCameraEnabled = true,
   targetLaneIndex = 0,
+  hitSeq = 0,
   roadProfileRef = null,
   santaPhysicsRef = null,
   cartZ = 0.6,
@@ -209,6 +210,17 @@ function CameraRig({
     wasActive: false,
     posed: { ...LANE_CAMERA_PRESETS[0] },
   })
+  const shakeRef = useRef({
+    timer: 0,
+    lastHitSeq: hitSeq,
+    wasActive: false,
+  })
+
+  useEffect(() => {
+    if (hitSeq === shakeRef.current.lastHitSeq) return
+    shakeRef.current.lastHitSeq = hitSeq
+    shakeRef.current.timer = 0.24
+  }, [hitSeq])
 
   const applyPoseToCamera = useCallback(
     (pose) => {
@@ -475,6 +487,19 @@ function CameraRig({
     }
     const cineActive = cine.dist > 0 || cine.pitch > 0 || cine.ty > 0
 
+    // 1b. Brief damped micro-shake on impact (always settles cleanly to exact 0!)
+    const sh = shakeRef.current
+    let shakeX = 0
+    let shakeY = 0
+    if (sh.timer > 0) {
+      sh.timer = Math.max(0, sh.timer - Math.min(rawDelta, 0.05))
+      const uSh = sh.timer / 0.24
+      const amp = uSh * uSh * 0.14
+      shakeX = Math.sin(uSh * 34.0) * amp
+      shakeY = Math.cos(uSh * 46.0) * amp * 0.75
+    }
+    const shakeActive = sh.timer > 0
+
     // 2. Step primary lane-camera tween if active
     let finishedTween = false
     if (tw.active) {
@@ -503,18 +528,19 @@ function CameraRig({
       }
     }
 
-    if (!tw.active && !finishedTween && !cineActive && !cine.wasActive) {
+    if (!tw.active && !finishedTween && !cineActive && !cine.wasActive && !shakeActive && !sh.wasActive) {
       return
     }
 
     cine.wasActive = cineActive
+    sh.wasActive = shakeActive
 
     const posed = cine.posed
     posed.distance = tw.cur.distance + cine.dist
     posed.yaw = tw.cur.yaw
     posed.pitch = Math.min(72, tw.cur.pitch + cine.pitch)
-    posed.tx = tw.cur.tx
-    posed.ty = tw.cur.ty + cine.ty
+    posed.tx = tw.cur.tx + shakeX
+    posed.ty = tw.cur.ty + cine.ty + shakeY
     posed.tz = tw.cur.tz
     posed.fov = tw.cur.fov
 
@@ -823,12 +849,15 @@ export function ModelShowcaseScene({
   cartLaneState = null,
   santaLaneState = null,
   santaJumpSeq = 0,
+  santaFastFallSeq = 0,
   santaHitSeq = 0,
   onCartAutoLaneChange = null,
   onSantaJumpCountChange = null,
   onSantaOnBoatChange = null,
   onTrainWarningChange = null,
   onRiverWarningChange = null,
+  onLaneThreatsChange = null,
+  onGiftCollected = null,
   onSantaHit = null,
   onSantaDodged = null,
   cameraState = null,
@@ -862,6 +891,7 @@ export function ModelShowcaseScene({
     onBoat: false,
     overWater: false,
     supportY: 0,
+    invulnerable: false,
     jumpBurstSeq: 0,
     doubleJumpBurstSeq: 0,
   })
@@ -1038,7 +1068,7 @@ export function ModelShowcaseScene({
               />
             </ReindeerSleighModel>
 
-            {/* Player-controlled Santa running right behind the sleigh (ArrowUp / ArrowDown / Space x2) */}
+            {/* Player-controlled Santa running right behind the sleigh (ArrowUp/Down, W/S, Space x2, Shift Fast-Fall) */}
             <SantaModel
               playing={playing}
               timeScale={timeScale}
@@ -1046,6 +1076,7 @@ export function ModelShowcaseScene({
               laneState={santaLaneState}
               enableLaneControl
               jumpSeq={santaJumpSeq}
+              fastFallSeq={santaFastFallSeq}
               onJumpStateChange={onSantaJumpCountChange}
               onBoatStateChange={onSantaOnBoatChange}
               onSantaHit={onSantaHit}
@@ -1085,6 +1116,7 @@ export function ModelShowcaseScene({
             laneState={santaLaneState}
             enableLaneControl
             jumpSeq={santaJumpSeq}
+            fastFallSeq={santaFastFallSeq}
             onJumpStateChange={onSantaJumpCountChange}
             onBoatStateChange={onSantaOnBoatChange}
             onSantaHit={onSantaHit}
@@ -1130,11 +1162,12 @@ export function ModelShowcaseScene({
           santaPhysicsRef={mode === 'chase' ? santaPhysicsRef : null}
           roadProfileRef={roadProfileRef}
           onCartAutoLaneChange={onCartAutoLaneChange}
+          onLaneThreatsChange={mode === 'chase' ? onLaneThreatsChange : null}
           onSantaHit={mode === 'chase' ? onSantaHit : null}
           onSantaDodged={mode === 'chase' ? onSantaDodged : null}
         />
 
-        {/* Unlimited random-color falling gifts + sleigh runner & Santa boot snow-cut spray */}
+        {/* Unlimited random-color collectible floating gifts + sleigh runner & Santa boot snow-cut spray */}
         <FallingGiftsSystem
           anchorRef={dropAnchorRef}
           lanePhysicsRef={mode === 'chase' || mode === 'sleigh' ? lanePhysicsRef : null}
@@ -1144,6 +1177,7 @@ export function ModelShowcaseScene({
           playing={playing}
           timeScale={timeScale}
           enabled={fallingGifts && showSleigh}
+          onGiftCollected={mode === 'chase' ? onGiftCollected : null}
         />
       </Suspense>
 
@@ -1152,7 +1186,14 @@ export function ModelShowcaseScene({
         syncCameraUi={syncCameraUi}
         onOrbitSync={onCameraOrbitSync}
         laneCameraEnabled={laneCameraEnabled}
-        targetLaneIndex={mode === 'chase' || mode === 'sleigh' ? (cartLaneState ? cartLaneState.index : 0) : 0}
+        targetLaneIndex={
+          mode === 'chase' || mode === 'santa'
+            ? (santaLaneState ? santaLaneState.index : 0)
+            : mode === 'sleigh'
+              ? (cartLaneState ? cartLaneState.index : 0)
+              : 0
+        }
+        hitSeq={mode === 'chase' ? santaHitSeq : 0}
         roadProfileRef={roadProfileRef}
         santaPhysicsRef={mode === 'chase' || mode === 'santa' ? santaPhysicsRef : null}
         cartZ={activeCartZ}

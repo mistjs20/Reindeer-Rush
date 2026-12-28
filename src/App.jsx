@@ -3,6 +3,7 @@ import { Canvas } from '@react-three/fiber'
 import * as THREE from 'three'
 import { ModelShowcaseScene } from './scenes/ModelShowcaseScene'
 import { ShowcaseHUD } from './components/ui/ShowcaseHUD'
+import { ScoreHUD } from './components/ui/ScoreHUD'
 import { FpsCounter } from './components/ui/FpsCounter'
 import { pickRandomNextBiome } from './config/environments/biomes'
 
@@ -107,13 +108,16 @@ function App() {
   // Automatic Reindeer + Cart lane state (driven by obstacle avoidance AI, NOT manual ArrowUp/ArrowDown!)
   const [cartLaneState, setCartLaneState] = useState({ index: 0, dir: 0, seq: 0 })
 
-  // Player-controlled Santa lane & jump state (ArrowUp/ArrowDown + Space Single/Double Jump)
+  // Player-controlled Santa lane, jump & fast-fall state (ArrowUp/Down or W/S, Space Single/Double Jump, Shift Fast-Fall)
   const [santaLaneState, setSantaLaneState] = useState({ index: 0, dir: 0, seq: 0 })
   const [santaJumpSeq, setSantaJumpSeq] = useState(0)
+  const [santaFastFallSeq, setSantaFastFallSeq] = useState(0)
   const [santaJumpCount, setSantaJumpCount] = useState(0)
   const [santaOnBoat, setSantaOnBoat] = useState(false)
   const [trainWarning, setTrainWarning] = useState(false)
   const [riverWarning, setRiverWarning] = useState(false)
+  const [laneThreats, setLaneThreats] = useState(0)
+  const [giftScore, setGiftScore] = useState({ count: 0, seq: 0 })
   const [santaStats, setSantaStats] = useState({ dodged: 0, hits: 0, hitSeq: 0, hitFlash: false })
   const hitFlashTimerRef = useRef(null)
 
@@ -123,6 +127,18 @@ function App() {
     if (!canControlSantaLane) return
     setSantaJumpSeq((s) => s + 1)
   }, [canControlSantaLane])
+
+  const triggerSantaFastFall = useCallback(() => {
+    if (!canControlSantaLane) return
+    setSantaFastFallSeq((s) => s + 1)
+  }, [canControlSantaLane])
+
+  const handleGiftCollected = useCallback((amount = 1) => {
+    setGiftScore((prev) => ({
+      count: prev.count + amount,
+      seq: prev.seq + 1,
+    }))
+  }, [])
 
   const moveSantaLane = useCallback(
     (delta) => {
@@ -205,25 +221,33 @@ function App() {
 
   useEffect(() => {
     const handleKeyDown = (e) => {
-      const isLaneKey = e.key === 'ArrowUp' || e.key === 'ArrowDown'
+      const isUpKey = e.key === 'ArrowUp' || e.code === 'KeyW'
+      const isDownKey = e.key === 'ArrowDown' || e.code === 'KeyS'
       const isJumpKey = e.code === 'Space' || e.key === ' '
-      if (!isLaneKey && !isJumpKey) return
+      const isFastFallKey = e.code === 'ShiftLeft' || e.code === 'ShiftRight' || e.code === 'KeyC'
+      const isPauseKey = e.code === 'KeyP'
+      if (!isUpKey && !isDownKey && !isJumpKey && !isFastFallKey && !isPauseKey) return
       const tag = document.activeElement?.tagName
       if (tag === 'TEXTAREA' || (tag === 'INPUT' && document.activeElement.type === 'text')) {
         return
       }
+      if (e.metaKey || e.ctrlKey || e.altKey) return
       e.preventDefault()
       if (e.repeat) return
-      if (isJumpKey) {
+      if (isPauseKey) {
+        setPlaying((p) => !p)
+      } else if (isJumpKey) {
         triggerSantaJump()
+      } else if (isFastFallKey) {
+        triggerSantaFastFall()
       } else {
-        // ArrowUp moves Santa to Top lane (-X, index - 1); ArrowDown moves Santa to Bottom lane (+X, index + 1)
-        moveSantaLane(e.key === 'ArrowUp' ? -1 : 1)
+        // ArrowUp / W moves Santa to Top lane (-X, index - 1); ArrowDown / S moves Santa to Bottom lane (+X, index + 1)
+        moveSantaLane(isUpKey ? -1 : 1)
       }
     }
     window.addEventListener('keydown', handleKeyDown)
     return () => window.removeEventListener('keydown', handleKeyDown)
-  }, [moveSantaLane, triggerSantaJump])
+  }, [moveSantaLane, triggerSantaJump, triggerSantaFastFall])
 
   const handleCameraUiChange = useCallback((patch) => {
     setCameraState((prev) => {
@@ -363,12 +387,15 @@ function App() {
           cartLaneState={cartLaneState}
           santaLaneState={santaLaneState}
           santaJumpSeq={santaJumpSeq}
+          santaFastFallSeq={santaFastFallSeq}
           santaHitSeq={santaStats.hitSeq}
           onCartAutoLaneChange={handleCartAutoLaneChange}
           onSantaJumpCountChange={setSantaJumpCount}
           onSantaOnBoatChange={setSantaOnBoat}
           onTrainWarningChange={setTrainWarning}
           onRiverWarningChange={setRiverWarning}
+          onLaneThreatsChange={setLaneThreats}
+          onGiftCollected={handleGiftCollected}
           onSantaHit={handleSantaHit}
           onSantaDodged={handleSantaDodged}
           cameraState={cameraState}
@@ -428,6 +455,17 @@ function App() {
         lightState={lightState}
         onLightChange={handleLightChange}
         onLightReset={handleLightReset}
+      />
+      <ScoreHUD
+        score={giftScore.count}
+        scoreSeq={giftScore.seq}
+        mode={mode}
+        obstaclesEnabled={obstaclesEnabled}
+        laneThreats={laneThreats}
+        trainWarning={trainWarning}
+        riverWarning={riverWarning}
+        santaOnBoat={santaOnBoat}
+        hitFlash={santaStats.hitFlash}
       />
       <FpsCounter />
     </main>

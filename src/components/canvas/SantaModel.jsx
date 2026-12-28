@@ -16,25 +16,27 @@ import { applyToonMaterials } from '../../utils/toonMaterial'
 // Exact lane spacing matched to the 3-lane road (9.75m total -> 3.25m per lane)
 const LANE_WIDTH = (SHARED_ROAD_HALF_WIDTH * 2) / 3
 
-// Smooth, natural, weighty arcade lane-change spring (~0.60s graceful crossing across 3.25m!)
-const SANTA_STIFFNESS = 52.0
-const SANTA_DAMPING = 14.2
+// Snappy, responsive arcade lane-change spring (~0.40s agile weave at 6 m/s, scaling cleanly with cartSpeed!)
+const SANTA_STIFFNESS = 84.0
+const SANTA_DAMPING = 17.6
 
-// Playback speed multiplier for the 1.25s (31-frame) Blender lane-change clips (~0.88s full weave
-// aligned tightly with Santa's ~0.60s lateral lane crossing + brief follow-through settle)
-const SANTA_LANE_CLIP_SPEED = 1.42
+// Playback speed multiplier for the 1.25s (31-frame) Blender lane-change clips (~0.77s weave aligned with Santa's cut)
+const SANTA_LANE_CLIP_SPEED = 1.62
 
-// Brief stumble & blink feedback duration after hitting an oncoming vehicle
+// Brief stumble & blink feedback + post-hit invulnerability grace period so overlapping hazards never double-hit
 const HIT_RECOIL_DURATION = 0.62
+const HIT_IFRAMES_DURATION = 1.15
 
 // Arcade Single-Jump + Mid-Air Double-Jump physics calibration:
-// - Single Jump (Space x1): V1 = 9.40 m/s, G = -26.0 m/s² -> peak 1.70m (clears oncoming cars/bikes/carts, too low for 2.04m train!)
-// - Double Jump (Space x2 mid-air): V2 = 10.35 m/s -> boosts +2.06m to 3.05–3.76m (cleanly clears 2.04m train!)
+// - Single Jump (Space x1): V1 = 9.40 m/s, G = -26.0 m/s² -> exact 1.70m peak (clears cars/bikes/carts, below 2.04m train)
+// - Double Jump (Space x2 mid-air): V2 = 10.35 m/s -> boosts to 3.05–3.76m (cleanly clears 2.04m train!)
+// - Speed-normalized scaling (`V*k`, `G*k²`) preserves exact 1.70m peak while keeping horizontal boat-hop distance consistent!
 const JUMP_GRAVITY = -26.0
 const JUMP_V1 = 9.4
 const JUMP_V2 = 10.35
-const COYOTE_TIME = 0.11
-const JUMP_BUFFER_TIME = 0.12
+const FAST_FALL_VY = -18.5
+const COYOTE_TIME = 0.13
+const JUMP_BUFFER_TIME = 0.14
 const CANAL_SPLASH_Y = CANAL_WATER_Y + 0.22 // -0.73m relative to road bank
 const CANAL_WATER_RESCUE_VY = 10.6
 const JUMP_CLIP_SPEED = 1.48
@@ -96,6 +98,7 @@ export function SantaModel({
   laneState = null,
   enableLaneControl = false,
   jumpSeq = 0,
+  fastFallSeq = 0,
   onJumpStateChange = null,
   onBoatStateChange = null,
   onSantaHit = null,
@@ -130,9 +133,12 @@ export function SantaModel({
   const activeJumpClipRef = useRef(null)
   const lastHandledSeqRef = useRef(laneState ? laneState.seq : 0)
   const lastHandledJumpSeqRef = useRef(jumpSeq)
+  const lastHandledFastFallSeqRef = useRef(fastFallSeq)
   const lastHandledHitSeqRef = useRef(hitSeq)
   const hitTimerRef = useRef(0)
+  const invulnTimerRef = useRef(0)
   const jumpBufferRef = useRef(0)
+  const fastFallQueuedRef = useRef(false)
 
   // Keep continuous leg stride + base upper-body run active cleanly on mount
   useEffect(() => {
@@ -181,6 +187,14 @@ export function SantaModel({
     lastHandledJumpSeqRef.current = jumpSeq
     jumpBufferRef.current = JUMP_BUFFER_TIME
   }, [jumpSeq, enableLaneControl])
+
+  // Queue mid-air Fast-Fall / Dive-Drop (`Shift` / `C`) for crisp boat landings & rapid recoveries
+  useEffect(() => {
+    if (!enableLaneControl) return
+    if (fastFallSeq === lastHandledFastFallSeqRef.current) return
+    lastHandledFastFallSeqRef.current = fastFallSeq
+    fastFallQueuedRef.current = true
+  }, [fastFallSeq, enableLaneControl])
 
   // Trigger smooth Blender `Santa_Lane_Up_Upper` / `Santa_Lane_Down_Upper` clips on ArrowUp/ArrowDown
   // while `Santa_Run_Legs` continues running seamlessly underneath with ZERO leg phase snapping!
@@ -237,11 +251,12 @@ export function SantaModel({
     }
   }, [mixer, actions, upperRunKey, playing, timeScale])
 
-  // Trigger comic stumble & blink recoil whenever Santa hits an obstacle
+  // Trigger comic stumble, blink recoil & post-hit invulnerability frames whenever Santa hits an obstacle
   useEffect(() => {
     if (hitSeq === lastHandledHitSeqRef.current) return
     lastHandledHitSeqRef.current = hitSeq
     hitTimerRef.current = HIT_RECOIL_DURATION
+    invulnTimerRef.current = HIT_IFRAMES_DURATION
   }, [hitSeq])
 
   const physRef = useRef({
@@ -283,11 +298,21 @@ export function SantaModel({
     if (playing) {
       const dt = Math.min(rawDelta, 0.05) * timeScale
 
-      // 1. Smooth, unhurried 2nd-order lane-change spring (~0.60s glide across 3.25m)
+      // 1. Snappy, speed-scaled 2nd-order lane-change spring (~0.40s weave at 6 m/s, crisp even at 14 m/s!)
+      const speedBoost = Math.max(1.0, cartSpeed / 6.0)
+      const effStiff = SANTA_STIFFNESS * (0.65 * speedBoost * speedBoost + 0.35)
+      const effDamp = SANTA_DAMPING * Math.sqrt(effStiff / SANTA_STIFFNESS)
       const disp = targetX - p.x
-      const accelX = SANTA_STIFFNESS * disp - SANTA_DAMPING * p.velX
+      const accelX = effStiff * disp - effDamp * p.velX
       p.velX += accelX * dt
       p.x += p.velX * dt
+
+      // Speed-normalized jump time scale (`V*k`, `G*k²`) keeps peak height exact (1.70m / ~3.5m)
+      // while preventing high-speed overshooting or low-speed undershooting on canal boats!
+      const jumpK = THREE.MathUtils.clamp(0.62 * (cartSpeed / 6.0) + 0.38, 0.78, 1.55)
+      const effV1 = JUMP_V1 * jumpK
+      const effV2 = JUMP_V2 * jumpK
+      const effGravity = JUMP_GRAVITY * jumpK * jumpK
 
       if (Math.abs(targetX - p.x) < 0.0015 && Math.abs(p.velX) < 0.003) {
         p.x = targetX
@@ -469,31 +494,41 @@ export function SantaModel({
         if (p.grounded || (p.jumpCount === 0 && p.coyoteTimer > 0)) {
           // Single Jump #1 (from bank OR fresh Hop #2 right off a glowing river boat!)
           jumpBufferRef.current = 0
+          fastFallQueuedRef.current = false
           p.coyoteTimer = 0
           p.grounded = false
           p.onBoat = false
           p.activeBoatKey = null
           p.jumpCount = 1
-          p.velY = JUMP_V1
+          p.velY = effV1
           p.jumpBurstSeq += 1
           enterJumpAnim(false)
         } else if (p.jumpCount <= 1) {
           // Mid-air Double Jump boost (clears the 2.04m commuter train or rescues a tight river jump!)
           jumpBufferRef.current = 0
+          fastFallQueuedRef.current = false
           p.grounded = false
           p.onBoat = false
           p.activeBoatKey = null
           p.jumpCount = 2
-          p.velY = JUMP_V2
+          p.velY = effV2
           p.doubleJumpBurstSeq += 1
           enterJumpAnim(true)
+        }
+      }
+
+      // Handle Mid-Air Fast-Fall (`Shift` / `C`) for razor-sharp boat landings & quick recovery after train vaults!
+      if (fastFallQueuedRef.current) {
+        fastFallQueuedRef.current = false
+        if (!p.grounded) {
+          p.velY = Math.min(p.velY, FAST_FALL_VY * jumpK)
         }
       }
 
       // Step vertical jump / gravity & detect landing onto Bank, Drifting Boat, or Open River Water!
       if (!p.grounded) {
         const prevJumpY = p.jumpY
-        p.velY += JUMP_GRAVITY * dt
+        p.velY += effGravity * dt
         p.jumpY += p.velY * dt
 
         // Hold final airborne landing-prep pose gently if hang time exceeds clip duration
@@ -527,7 +562,7 @@ export function SantaModel({
           // Missed the boat / didn't jump: splash into the icy canal water & spring-recover cleanly!
           if (p.jumpY <= CANAL_SPLASH_Y) {
             p.jumpY = CANAL_SPLASH_Y + 0.04
-            p.velY = CANAL_WATER_RESCUE_VY
+            p.velY = CANAL_WATER_RESCUE_VY * jumpK
             p.jumpCount = 1
             p.grounded = false
             p.onBoat = false
@@ -536,7 +571,7 @@ export function SantaModel({
             if (activeCanalRuntime?.triggerSplash) {
               activeCanalRuntime.triggerSplash(p.x, baseZ)
             }
-            if (p.waterSplashCooldown <= 0) {
+            if (p.waterSplashCooldown <= 0 && invulnTimerRef.current <= 0) {
               p.waterSplashCooldown = 0.85
               if (onSantaHit) onSantaHit()
             }
@@ -565,9 +600,12 @@ export function SantaModel({
         onBoatStateChange(p.onBoat)
       }
 
-      // 5. Hit stumble timer
+      // 5. Hit stumble & post-hit invulnerability timers
       if (hitTimerRef.current > 0) {
         hitTimerRef.current = Math.max(0, hitTimerRef.current - dt)
+      }
+      if (invulnTimerRef.current > 0) {
+        invulnTimerRef.current = Math.max(0, invulnTimerRef.current - dt)
       }
     }
 
@@ -606,6 +644,7 @@ export function SantaModel({
       out.onBoat = p.onBoat
       out.overWater = p.overWater
       out.supportY = p.supportY
+      out.invulnerable = invulnTimerRef.current > 0
       out.jumpBurstSeq = p.jumpBurstSeq
       out.doubleJumpBurstSeq = p.doubleJumpBurstSeq
     }

@@ -579,17 +579,29 @@ export function EnvironmentModel({
           st.tilesRemaining -= 1
           if (st.tilesRemaining <= 0) {
             const loaded = loadedBiomesRef.current
-            if (st.spawningBiome === 'crossing') {
+            if (st.spawningBiome === 'crossing' || st.spawningBiome === 'canal') {
+              // Never sandwich a Railway Crossing right next to a River Canal — always resume a scenic road biome!
               let nextMain = st.pendingNextBiome || pickRandomNextBiome(st.prevRecycledBiome)
-              if (!loaded.has(nextMain)) nextMain = 'city'
+              if (nextMain === 'canal' || !loaded.has(nextMain)) {
+                nextMain = pickRandomNextBiome('canal')
+                if (!loaded.has(nextMain)) nextMain = 'city'
+              }
               st.spawningBiome = nextMain
               st.pendingNextBiome = null
               st.tilesRemaining = randomRunLength(nextMain)
             } else if (loaded.has('crossing')) {
               const candidate = pickRandomNextBiome(st.spawningBiome)
-              st.pendingNextBiome = loaded.has(candidate) ? candidate : 'city'
-              st.spawningBiome = 'crossing'
-              st.tilesRemaining = 1
+              const resolvedCandidate = loaded.has(candidate) ? candidate : 'city'
+              if (resolvedCandidate === 'canal') {
+                // Canal is already a major river set-piece — transition straight into it without a crossing right before!
+                st.spawningBiome = 'canal'
+                st.pendingNextBiome = pickRandomNextBiome('canal')
+                st.tilesRemaining = 1
+              } else {
+                st.pendingNextBiome = resolvedCandidate
+                st.spawningBiome = 'crossing'
+                st.tilesRemaining = 1
+              }
             } else {
               st.spawningBiome = 'city'
               st.tilesRemaining = 1

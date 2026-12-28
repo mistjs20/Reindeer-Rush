@@ -3,7 +3,11 @@ import { useFrame } from '@react-three/fiber'
 import { useGLTF } from '@react-three/drei'
 import * as THREE from 'three'
 import { ASSETS, DRACO_DECODER_PATH } from '../../config/assets'
-import { setLocalLightSlot } from '../../config/environments/biomes'
+import {
+  pruneCrossingTrainPassed,
+  setCrossingTrainPassed,
+  setLocalLightSlot,
+} from '../../config/environments/biomes'
 import { applyToonMaterials } from '../../utils/toonMaterial'
 
 const CROSSING_POOL_SIZE = 2
@@ -240,6 +244,7 @@ export function RailwayCrossingSystem({
       for (const key of stateMap.keys()) {
         if (!liveIds.has(key)) stateMap.delete(key)
       }
+      pruneCrossingTrainPassed(liveIds)
     }
 
     let warningActive = false
@@ -265,6 +270,7 @@ export function RailwayCrossingSystem({
         st = {
           gateAngle: GATE_OPEN_ANGLE,
           trainStarted: false,
+          trainPassed: false,
           trainHeadX: 0,
           santaHit: false,
           santaCleared: false,
@@ -275,8 +281,8 @@ export function RailwayCrossingSystem({
       slotGrp.visible = true
       slotGrp.position.set(0, c.y, c.z)
 
-      // 1. Animate crossing gate boom arms (lower smoothly to 0° when CLOSED, raised 82° when OPEN)
-      const isClosingNow = c.closed && c.z < 48 && c.z > -40
+      // 1. Animate crossing gate boom arms (lower when CLOSED, raise smoothly back to 82° once the train clears!)
+      const isClosingNow = c.closed && !st.trainPassed && c.z < 48 && c.z > -40
       const targetGateAngle = isClosingNow ? GATE_CLOSED_ANGLE : GATE_OPEN_ANGLE
       st.gateAngle += (targetGateAngle - st.gateAngle) * Math.min(1, Math.min(rawDelta, 0.05) * 6.5)
 
@@ -309,7 +315,7 @@ export function RailwayCrossingSystem({
       }
 
       const santaZ = santaPhys ? santaPhys.z : cartZ - 5.5
-      if (c.z > santaZ - 1.2 && c.z < cartZ + 22.0) {
+      if (!st.trainPassed && c.z > santaZ - 1.2 && c.z < cartZ + 22.0) {
         warningActive = true
       }
 
@@ -337,6 +343,10 @@ export function RailwayCrossingSystem({
 
       if (trainGrp) {
         const tailX = st.trainHeadX - c.trainDir * (TRAIN_CAR_COUNT - 1) * TRAIN_CAR_SPACING
+        if (!st.trainPassed && ((c.trainDir > 0 && tailX > 7.5) || (c.trainDir < 0 && tailX < -7.5))) {
+          st.trainPassed = true
+          setCrossingTrainPassed(c.id, true)
+        }
         // Keep the entire 6-car consist active all the way until its tail dissolves past ±82m fog!
         const trainOnScreen =
           (c.trainDir > 0 && tailX < TRAIN_TRACK_MAX_X) ||
@@ -393,7 +403,7 @@ export function RailwayCrossingSystem({
                 }
               }
               const santaJumpY = santaPhys.jumpY || 0
-              if (overlapsCar && santaJumpY < TRAIN_CLEAR_HEIGHT) {
+              if (overlapsCar && !santaPhys.invulnerable && santaJumpY < TRAIN_CLEAR_HEIGHT) {
                 st.santaHit = true
                 if (onSantaHit) onSantaHit()
               }

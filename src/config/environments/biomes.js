@@ -195,6 +195,28 @@ export function pruneCanalRuntimes(liveIds) {
   }
 }
 
+// Live railway crossing train-cleared registry keyed by crossing tile id
+// (written by RailwayCrossingSystem, read at 60fps by TrafficSystem without mutating React props)
+const CROSSING_PASSED_SET = new Set()
+
+export function setCrossingTrainPassed(crossingId, passed) {
+  if (passed) {
+    CROSSING_PASSED_SET.add(crossingId)
+  } else {
+    CROSSING_PASSED_SET.delete(crossingId)
+  }
+}
+
+export function isCrossingTrainPassed(crossingId) {
+  return CROSSING_PASSED_SET.has(crossingId)
+}
+
+export function pruneCrossingTrainPassed(liveIds) {
+  for (const key of CROSSING_PASSED_SET) {
+    if (!liveIds.has(key)) CROSSING_PASSED_SET.delete(key)
+  }
+}
+
 // Single-PointLight shared bus (consolidates crossing train, flashing signal & canal glow
 // from 3 separate GPU point lights down to 1 -> cuts fragment shader point-light loops by 67%!)
 const LOCAL_LIGHT_SLOTS = {

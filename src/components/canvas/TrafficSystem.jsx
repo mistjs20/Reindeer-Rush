@@ -5,6 +5,7 @@ import * as THREE from 'three'
 import { ASSETS, DRACO_DECODER_PATH } from '../../config/assets'
 import {
   CANAL_HALF_WIDTH,
+  isCrossingTrainPassed,
   sampleRoadProfile,
   SHARED_ROAD_HALF_WIDTH,
 } from '../../config/environments/biomes'
@@ -27,9 +28,9 @@ const CART_FRONT_EXTENT = 3.55
 const CART_REAR_EXTENT = 1.6
 const CART_HALF_WIDTH = 0.78
 
-// Santa player collision extents (centered at `santaZ`)
-const SANTA_HALF_LENGTH = 0.44
-const SANTA_HALF_WIDTH = 0.44
+// Forgiving arcade Santa player collision core (slightly tighter than visual coat for thrilling close dodges!)
+const SANTA_HALF_LENGTH = 0.38
+const SANTA_HALF_WIDTH = 0.36
 
 // Uniform 80% scale factor matching `scripts/build-vehicles-blend.py` (+11% larger than 0.72!)
 const VEH_S = 0.8
@@ -332,6 +333,7 @@ export function TrafficSystem({
   santaPhysicsRef = null,
   roadProfileRef = null,
   onCartAutoLaneChange = null,
+  onLaneThreatsChange = null,
   onSantaHit = null,
   onSantaDodged = null,
   onCartCollisionDetected = null,
@@ -433,6 +435,7 @@ export function TrafficSystem({
 
   const committedCartLaneRef = useRef(cartLaneIndex)
   const cartSwitchCooldownRef = useRef(0)
+  const lastThreatMaskRef = useRef(0)
 
   useEffect(() => {
     committedCartLaneRef.current = cartLaneIndex
@@ -462,6 +465,10 @@ export function TrafficSystem({
         if (grp) grp.visible = false
       }
       spawnDistCountdownRef.current = 5.0
+      if (onLaneThreatsChange && lastThreatMaskRef.current !== 0) {
+        lastThreatMaskRef.current = 0
+        onLaneThreatsChange(0)
+      }
       return
     }
 
@@ -599,6 +606,8 @@ export function TrafficSystem({
     const santaPhys = santaPhysicsRef?.current
     const cartPhys = cartPhysicsRef?.current
     const liveCartX = cartPhys ? cartPhys.x : committedCartLaneRef.current * LANE_WIDTH
+    const threatWarnMaxZ = Math.max(18.0, (speed + 6.4) * 1.65)
+    let laneThreatMask = 0
 
     for (let i = 0; i < pool.length; i += 1) {
       const o = pool[i]
@@ -618,7 +627,7 @@ export function TrafficSystem({
       if (crossings && crossings.length > 0) {
         for (let ci = 0; ci < crossings.length; ci += 1) {
           const c = crossings[ci]
-          if (!c.closed) continue
+          if (!c.closed || isCrossingTrainPassed(c.id)) continue
           const stopZ = c.z + 3.6 + sp.halfLen
           if (o.z >= c.z + 1.4) {
             const distToStop = o.z - stopZ
@@ -727,12 +736,18 @@ export function TrafficSystem({
         }
       }
 
-      // Santa-vs-Vehicle collision (Santa can dodge lanes OR Single-Jump over any vehicle!)
+      // Track oncoming off-screen vehicles approaching the left edge of viewport for instant player anticipation
+      if (o.z > 4.6 && o.z <= threatWarnMaxZ) {
+        const laneBit = o.lane === -1 ? 1 : o.lane === 0 ? 2 : 4
+        laneThreatMask |= laneBit
+      }
+
+      // Santa-vs-Vehicle collision (Santa can dodge lanes OR Single-Jump over any vehicle; i-frames prevent double hits!)
       if (santaPhys && !o.hitBySanta) {
         const dz = Math.abs(o.z - santaPhys.z)
         const dx = Math.abs(o.x - santaPhys.x)
         const santaClear = (santaPhys.jumpY || 0) >= sp.jumpClearY
-        if (!santaClear && dz < sp.halfLen + SANTA_HALF_LENGTH && dx < sp.halfWidth + SANTA_HALF_WIDTH) {
+        if (!santaClear && !santaPhys.invulnerable && dz < sp.halfLen + SANTA_HALF_LENGTH && dx < sp.halfWidth + SANTA_HALF_WIDTH) {
           o.hitBySanta = true
           o.hitJoltTimer = 0.45
           o.hitPushSign = o.x >= santaPhys.x ? 1 : -1
@@ -807,6 +822,11 @@ export function TrafficSystem({
         if (lLeg) lLeg.rotation.x = strideSwing
         if (rLeg) rLeg.rotation.x = -strideSwing
       }
+    }
+
+    if (onLaneThreatsChange && laneThreatMask !== lastThreatMaskRef.current) {
+      lastThreatMaskRef.current = laneThreatMask
+      onLaneThreatsChange(laneThreatMask)
     }
 
     // 3. 100% Collision-Free Reindeer + Cart Automatic Oncoming-Traffic Avoidance AI

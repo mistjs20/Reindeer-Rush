@@ -512,7 +512,7 @@ export function ShowcaseHUD({
                 className={`hud-btn hud-btn-xs ${santaJumpCount > 0 || santaOnBoat ? 'hud-btn-primary' : ''}`}
                 disabled={santaJumpCount >= 2}
                 onClick={onSantaJump}
-                title="Jump (Space) — Single Jump onto drifting river boats or Double Jump in mid-air over the train!"
+                title="Jump (Space) — Single Jump onto boats, Double Jump over the train, Shift to Fast-Fall!"
               >
                 {santaOnBoat
                   ? 'Boat Hop!'
@@ -528,7 +528,7 @@ export function ShowcaseHUD({
               className="hud-btn hud-btn-xs"
               disabled={santaLaneIndex <= -1}
               onClick={onMoveSantaLaneUp}
-              title="Move Santa to Upper Lane (ArrowUp)"
+              title="Move Santa to Upper Lane (ArrowUp / W)"
             >
               ↑ Up
             </button>
@@ -537,7 +537,7 @@ export function ShowcaseHUD({
               className="hud-btn hud-btn-xs"
               disabled={santaLaneIndex >= 1}
               onClick={onMoveSantaLaneDown}
-              title="Move Santa to Lower Lane (ArrowDown)"
+              title="Move Santa to Lower Lane (ArrowDown / S)"
             >
               ↓ Down
             </button>
