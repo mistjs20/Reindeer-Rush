@@ -3,6 +3,7 @@ import cityLayout from './cityLayout.json'
 import bambooLayout from './bambooLayout.json'
 import riverLayout from './riverLayout.json'
 import shrineLayout from './shrineLayout.json'
+import metroLayout from './metroLayout.json'
 
 /**
  * Central registry of all modular environment biomes.
@@ -18,6 +19,18 @@ export const BIOMES = [
     slope: cityLayout.slope || 0.0,
     tileLength: cityLayout.tileLength || 28.0,
     roadHalfWidth: cityLayout.roadHalfWidth || 4.875,
+    hasAurora: false,
+    minRunTiles: 2,
+    maxRunTiles: 3,
+  },
+  {
+    id: 'metro',
+    label: 'Metro',
+    modelUrl: ASSETS.environments.metro,
+    layout: metroLayout,
+    slope: metroLayout.slope || 0.0,
+    tileLength: metroLayout.tileLength || 28.0,
+    roadHalfWidth: metroLayout.roadHalfWidth || 4.875,
     hasAurora: false,
     minRunTiles: 2,
     maxRunTiles: 3,
@@ -67,19 +80,47 @@ export const SHARED_TILE_LENGTH = 28.0
 export const SHARED_ROAD_HALF_WIDTH = 4.875
 export const TILE_SLOT_COUNT = 6
 
+// Exact elevated Metro viaduct constants (mirrored identically in `scripts/build-metro-blend.py`!)
+export const METRO_TRACK_BASE_X = -8.4
+export const METRO_TRACK_RAIL_Y = 4.8
+export const METRO_CURVE_SWEEP_X = -16.5
+export const METRO_CURVE_TAIL_T = 1.42
+
 /**
- * Create a mutable zero-allocation road surface elevation profile shared across
- * `EnvironmentModel`, `ReindeerSleighModel`, `SantaModel`, `ObstacleSystem`,
- * and `FallingGiftsSystem` so every entity smoothly rides flat roads AND the
- * downhill Shrine staircase with exact continuity.
+ * Exact C1-continuous track sweep profile mirrored identically from Blender:
+ * - t <= 0:     0 (exact straight seam, tangent = 0)
+ * - 0 < t <= 1: t^2 * (1.5 - 0.5 * t) (smooth outward curve across 28m tile)
+ * - t > 1:      1.0 + 1.5 * (t - 1.0) (clean tangent tail into winter night fog)
+ */
+export function metroCurveSweepF(t) {
+  if (t <= 0) return 0
+  if (t <= 1) return t * t * (1.5 - 0.5 * t)
+  return 1.0 + 1.5 * (t - 1.0)
+}
+
+export function metroCurveSweepDf(t) {
+  if (t <= 0) return 0
+  if (t <= 1) return 3.0 * t - 1.5 * t * t
+  return 1.5
+}
+
+/**
+ * Create a mutable zero-allocation road surface elevation + elevated metro-track
+ * profile shared across `EnvironmentModel`, `MetroTrainSystem`, `ReindeerSleighModel`,
+ * `SantaModel`, `ObstacleSystem`, and `FallingGiftsSystem`.
  */
 export function createRoadProfile() {
   return {
     activeBiome: 'city',
     shrinePresence: 0,
     cartSlope: 0,
+    hasMetro: false,
+    metroRunMinZ: 0,
+    metroRunMaxZ: 0,
+    metroDeckY: METRO_TRACK_RAIL_Y,
     segments: Array.from({ length: TILE_SLOT_COUNT }, (_, idx) => ({
       biomeId: 'city',
+      metroMode: 'none', // 'none' | 'straight' | 'curveEnter' | 'curveExit'
       zBack: (idx - 2.5) * SHARED_TILE_LENGTH,
       zFront: (idx - 1.5) * SHARED_TILE_LENGTH,
       yBack: 0,
@@ -124,6 +165,66 @@ export function sampleRoadProfile(profile, z, out) {
   out.y = last.yFront + (z - last.zFront) * last.slope
   out.slope = last.slope
   out.biomeId = last.biomeId
+  return out
+}
+
+/**
+ * Evaluate exact 3D position `(x, y, z)` and lateral derivative `dxdz` along the
+ * elevated Metro viaduct rail centerline (handling `straight`, `curveEnter`, and
+ * `curveExit` tiles + their far-horizon curved tails with exact C1 continuity!).
+ */
+export function sampleMetroTrackAtZ(profile, z, out) {
+  out.x = METRO_TRACK_BASE_X
+  out.y = profile ? profile.metroDeckY : METRO_TRACK_RAIL_Y
+  out.z = z
+  out.dxdz = 0
+  out.onTrack = false
+  out.tailT = 0
+
+  if (!profile || !profile.hasMetro || !profile.segments) return out
+
+  const segs = profile.segments
+  let firstMetroIdx = -1
+  let lastMetroIdx = -1
+  for (let i = 0; i < segs.length; i += 1) {
+    if (segs[i].biomeId === 'metro') {
+      if (firstMetroIdx === -1) firstMetroIdx = i
+      lastMetroIdx = i
+    }
+  }
+  if (firstMetroIdx === -1) return out
+
+  const firstSeg = segs[firstMetroIdx]
+  const lastSeg = segs[lastMetroIdx]
+
+  // Check if `z` is inside or past the entry curve (`firstSeg.metroMode === 'curveEnter'`)
+  if (firstSeg.metroMode === 'curveEnter' && z <= firstSeg.zFront) {
+    const t = (firstSeg.zFront - z) / SHARED_TILE_LENGTH
+    out.x = METRO_TRACK_BASE_X + METRO_CURVE_SWEEP_X * metroCurveSweepF(t)
+    out.y = firstSeg.yBack + METRO_TRACK_RAIL_Y
+    out.dxdz = -(METRO_CURVE_SWEEP_X * metroCurveSweepDf(t)) / SHARED_TILE_LENGTH
+    out.tailT = Math.max(0, t)
+    out.onTrack = t <= METRO_CURVE_TAIL_T
+    return out
+  }
+
+  // Check if `z` is inside or past the exit curve (`lastSeg.metroMode === 'curveExit'`)
+  if (lastSeg.metroMode === 'curveExit' && z >= lastSeg.zBack) {
+    const t = (z - lastSeg.zBack) / SHARED_TILE_LENGTH
+    out.x = METRO_TRACK_BASE_X + METRO_CURVE_SWEEP_X * metroCurveSweepF(t)
+    out.y = lastSeg.yBack + METRO_TRACK_RAIL_Y
+    out.dxdz = (METRO_CURVE_SWEEP_X * metroCurveSweepDf(t)) / SHARED_TILE_LENGTH
+    out.tailT = Math.max(0, t)
+    out.onTrack = t <= METRO_CURVE_TAIL_T
+    return out
+  }
+
+  // Straight section inside `[firstSeg.zBack, lastSeg.zFront]`
+  out.x = METRO_TRACK_BASE_X
+  out.y = firstSeg.yBack + METRO_TRACK_RAIL_Y
+  out.dxdz = 0
+  out.tailT = 0
+  out.onTrack = z >= firstSeg.zBack - 12 && z <= lastSeg.zFront + 12
   return out
 }
 

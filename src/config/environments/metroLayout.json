@@ -1,0 +1,770 @@
+{
+  "biome": "metro",
+  "tileLength": 28.0,
+  "roadHalfWidth": 4.875,
+  "slope": 0.0,
+  "prefabCount": 13,
+  "instanceCount": 40,
+  "instances": [
+    {
+      "name": "Metro_ChristmasTree_01",
+      "prefab": "Prefab_MetroChristmasTree",
+      "locB": [
+        -13.6,
+        -1.2,
+        0.14
+      ],
+      "rotB": [
+        0.0,
+        -0.0,
+        0.2618
+      ],
+      "scaleB": [
+        1.1,
+        1.1,
+        1.15
+      ]
+    },
+    {
+      "name": "Metro_ChristmasTree_02",
+      "prefab": "Prefab_MetroChristmasTree",
+      "locB": [
+        -14.2,
+        11.8,
+        0.14
+      ],
+      "rotB": [
+        0.0,
+        -0.0,
+        1.48353
+      ],
+      "scaleB": [
+        1.04,
+        1.04,
+        1.08
+      ]
+    },
+    {
+      "name": "Metro_Drift_01",
+      "prefab": "Prefab_SnowDrift",
+      "locB": [
+        -6.2,
+        -8.4,
+        0.12
+      ],
+      "rotB": [
+        0.0,
+        -0.0,
+        0.31416
+      ],
+      "scaleB": [
+        0.95,
+        0.9,
+        0.85
+      ]
+    },
+    {
+      "name": "Metro_Drift_02",
+      "prefab": "Prefab_SnowDrift",
+      "locB": [
+        -6.4,
+        6.2,
+        0.12
+      ],
+      "rotB": [
+        0.0,
+        0.0,
+        -0.41888
+      ],
+      "scaleB": [
+        1.02,
+        0.92,
+        0.85
+      ]
+    },
+    {
+      "name": "Metro_Drift_03",
+      "prefab": "Prefab_SnowDrift",
+      "locB": [
+        6.2,
+        -8.6,
+        0.12
+      ],
+      "rotB": [
+        0.0,
+        -0.0,
+        0.48869
+      ],
+      "scaleB": [
+        0.96,
+        0.88,
+        0.8
+      ]
+    },
+    {
+      "name": "Metro_Drift_04",
+      "prefab": "Prefab_SnowDrift",
+      "locB": [
+        6.0,
+        4.2,
+        0.12
+      ],
+      "rotB": [
+        0.0,
+        0.0,
+        -0.27925
+      ],
+      "scaleB": [
+        0.98,
+        0.9,
+        0.82
+      ]
+    },
+    {
+      "name": "Metro_PedRail_Far_01",
+      "prefab": "Prefab_MetroPedRail",
+      "locB": [
+        -5.12,
+        -11.6,
+        0.14
+      ],
+      "rotB": [
+        0.0,
+        -0.0,
+        0.0
+      ],
+      "scaleB": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "name": "Metro_PedRail_Far_02",
+      "prefab": "Prefab_MetroPedRail",
+      "locB": [
+        -5.12,
+        -7.2,
+        0.14
+      ],
+      "rotB": [
+        0.0,
+        -0.0,
+        0.0
+      ],
+      "scaleB": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "name": "Metro_PedRail_Far_03",
+      "prefab": "Prefab_MetroPedRail",
+      "locB": [
+        -5.12,
+        -2.8,
+        0.14
+      ],
+      "rotB": [
+        0.0,
+        -0.0,
+        0.0
+      ],
+      "scaleB": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "name": "Metro_PedRail_Far_04",
+      "prefab": "Prefab_MetroPedRail",
+      "locB": [
+        -5.12,
+        3.2,
+        0.14
+      ],
+      "rotB": [
+        0.0,
+        -0.0,
+        0.0
+      ],
+      "scaleB": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "name": "Metro_PedRail_Far_05",
+      "prefab": "Prefab_MetroPedRail",
+      "locB": [
+        -5.12,
+        7.6,
+        0.14
+      ],
+      "rotB": [
+        0.0,
+        -0.0,
+        0.0
+      ],
+      "scaleB": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "name": "Metro_PedRail_Far_06",
+      "prefab": "Prefab_MetroPedRail",
+      "locB": [
+        -5.12,
+        11.8,
+        0.14
+      ],
+      "rotB": [
+        0.0,
+        -0.0,
+        0.0
+      ],
+      "scaleB": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "name": "Metro_PedRail_Near_01",
+      "prefab": "Prefab_MetroPedRail",
+      "locB": [
+        5.12,
+        -11.2,
+        0.14
+      ],
+      "rotB": [
+        0.0,
+        -0.0,
+        -3.14159
+      ],
+      "scaleB": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "name": "Metro_PedRail_Near_02",
+      "prefab": "Prefab_MetroPedRail",
+      "locB": [
+        5.12,
+        -5.8,
+        0.14
+      ],
+      "rotB": [
+        0.0,
+        -0.0,
+        -3.14159
+      ],
+      "scaleB": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "name": "Metro_PedRail_Near_03",
+      "prefab": "Prefab_MetroPedRail",
+      "locB": [
+        5.12,
+        5.4,
+        0.14
+      ],
+      "rotB": [
+        0.0,
+        -0.0,
+        -3.14159
+      ],
+      "scaleB": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "name": "Metro_PedRail_Near_04",
+      "prefab": "Prefab_MetroPedRail",
+      "locB": [
+        5.12,
+        11.2,
+        0.14
+      ],
+      "rotB": [
+        0.0,
+        -0.0,
+        -3.14159
+      ],
+      "scaleB": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "name": "Metro_Pine_01",
+      "prefab": "Prefab_SnowPine",
+      "locB": [
+        -13.8,
+        -11.6,
+        0.14
+      ],
+      "rotB": [
+        0.0,
+        -0.0,
+        0.43633
+      ],
+      "scaleB": [
+        1.18,
+        1.18,
+        1.18
+      ]
+    },
+    {
+      "name": "Metro_Pine_02",
+      "prefab": "Prefab_SnowPine",
+      "locB": [
+        -14.6,
+        -6.2,
+        0.14
+      ],
+      "rotB": [
+        0.0,
+        -0.0,
+        1.65806
+      ],
+      "scaleB": [
+        1.25,
+        1.25,
+        1.25
+      ]
+    },
+    {
+      "name": "Metro_Pine_03",
+      "prefab": "Prefab_SnowPine",
+      "locB": [
+        -14.2,
+        4.4,
+        0.14
+      ],
+      "rotB": [
+        0.0,
+        -0.0,
+        2.79253
+      ],
+      "scaleB": [
+        1.22,
+        1.22,
+        1.22
+      ]
+    },
+    {
+      "name": "Metro_Pine_04",
+      "prefab": "Prefab_SnowPine",
+      "locB": [
+        -17.8,
+        -8.5,
+        0.14
+      ],
+      "rotB": [
+        0.0,
+        -0.0,
+        0.7854
+      ],
+      "scaleB": [
+        1.32,
+        1.32,
+        1.32
+      ]
+    },
+    {
+      "name": "Metro_Pine_05",
+      "prefab": "Prefab_SnowPine",
+      "locB": [
+        -18.2,
+        2.2,
+        0.14
+      ],
+      "rotB": [
+        0.0,
+        -0.0,
+        2.26893
+      ],
+      "scaleB": [
+        1.36,
+        1.36,
+        1.36
+      ]
+    },
+    {
+      "name": "Metro_Pine_06",
+      "prefab": "Prefab_SnowPine",
+      "locB": [
+        -17.6,
+        10.6,
+        0.14
+      ],
+      "rotB": [
+        0.0,
+        -0.0,
+        -2.61799
+      ],
+      "scaleB": [
+        1.28,
+        1.28,
+        1.28
+      ]
+    },
+    {
+      "name": "Metro_Pine_07",
+      "prefab": "Prefab_SnowPine",
+      "locB": [
+        13.2,
+        -10.4,
+        0.14
+      ],
+      "rotB": [
+        0.0,
+        -0.0,
+        0.5236
+      ],
+      "scaleB": [
+        1.12,
+        1.12,
+        1.12
+      ]
+    },
+    {
+      "name": "Metro_Pine_08",
+      "prefab": "Prefab_SnowPine",
+      "locB": [
+        13.6,
+        -2.0,
+        0.14
+      ],
+      "rotB": [
+        0.0,
+        -0.0,
+        2.00713
+      ],
+      "scaleB": [
+        1.16,
+        1.16,
+        1.16
+      ]
+    },
+    {
+      "name": "Metro_Pine_09",
+      "prefab": "Prefab_SnowPine",
+      "locB": [
+        13.0,
+        7.8,
+        0.14
+      ],
+      "rotB": [
+        0.0,
+        -0.0,
+        -2.96706
+      ],
+      "scaleB": [
+        1.1,
+        1.1,
+        1.1
+      ]
+    },
+    {
+      "name": "Metro_Pole_Far_01",
+      "prefab": "Prefab_MetroPoleLights",
+      "locB": [
+        -5.85,
+        -7.0,
+        0.14
+      ],
+      "rotB": [
+        0.0,
+        -0.0,
+        0.0
+      ],
+      "scaleB": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "name": "Metro_Pole_Far_02",
+      "prefab": "Prefab_MetroPoleLights",
+      "locB": [
+        -5.85,
+        7.0,
+        0.14
+      ],
+      "rotB": [
+        0.0,
+        -0.0,
+        0.0
+      ],
+      "scaleB": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "name": "Metro_RamenShop_01",
+      "prefab": "Prefab_MetroRamenShop",
+      "locB": [
+        -8.35,
+        -3.1,
+        0.14
+      ],
+      "rotB": [
+        0.0,
+        -0.0,
+        0.0
+      ],
+      "scaleB": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "name": "Metro_RamenShop_02",
+      "prefab": "Prefab_MetroRamenShop",
+      "locB": [
+        -8.35,
+        3.1,
+        0.14
+      ],
+      "rotB": [
+        0.0,
+        -0.0,
+        0.0
+      ],
+      "scaleB": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "name": "Metro_RamenShop_03",
+      "prefab": "Prefab_MetroRamenShop",
+      "locB": [
+        -8.35,
+        10.8,
+        0.14
+      ],
+      "rotB": [
+        0.0,
+        -0.0,
+        0.0
+      ],
+      "scaleB": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "name": "Metro_RoadTile_01",
+      "prefab": "Prefab_MetroRoadTile",
+      "locB": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "rotB": [
+        0.0,
+        -0.0,
+        0.0
+      ],
+      "scaleB": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "name": "Metro_TrashBin_01",
+      "prefab": "Prefab_MetroTrashBin",
+      "locB": [
+        -6.75,
+        -5.55,
+        0.14
+      ],
+      "rotB": [
+        0.0,
+        -0.0,
+        0.13963
+      ],
+      "scaleB": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "name": "Metro_TrashBin_02",
+      "prefab": "Prefab_MetroTrashBin",
+      "locB": [
+        -6.75,
+        -6.15,
+        0.14
+      ],
+      "rotB": [
+        0.0,
+        -0.0,
+        0.13963
+      ],
+      "scaleB": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "name": "Metro_TrashBin_03",
+      "prefab": "Prefab_MetroTrashBin",
+      "locB": [
+        -6.75,
+        8.2,
+        0.14
+      ],
+      "rotB": [
+        0.0,
+        0.0,
+        -0.10472
+      ],
+      "scaleB": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "name": "Metro_Vending_Cyan_01",
+      "prefab": "Prefab_MetroVending_Cyan",
+      "locB": [
+        -8.2,
+        -10.1,
+        0.14
+      ],
+      "rotB": [
+        0.0,
+        -0.0,
+        0.0
+      ],
+      "scaleB": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "name": "Metro_Vending_Cyan_02",
+      "prefab": "Prefab_MetroVending_Cyan",
+      "locB": [
+        -8.2,
+        -12.5,
+        0.14
+      ],
+      "rotB": [
+        0.0,
+        -0.0,
+        0.0
+      ],
+      "scaleB": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "name": "Metro_Vending_Mint_01",
+      "prefab": "Prefab_MetroVending_Mint",
+      "locB": [
+        -8.2,
+        -11.3,
+        0.14
+      ],
+      "rotB": [
+        0.0,
+        -0.0,
+        0.0
+      ],
+      "scaleB": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "name": "Metro_Viaduct_CurveEnter_01",
+      "prefab": "Prefab_MetroViaduct_CurveEnter",
+      "locB": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "rotB": [
+        0.0,
+        -0.0,
+        0.0
+      ],
+      "scaleB": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "name": "Metro_Viaduct_CurveExit_01",
+      "prefab": "Prefab_MetroViaduct_CurveExit",
+      "locB": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "rotB": [
+        0.0,
+        -0.0,
+        0.0
+      ],
+      "scaleB": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "name": "Metro_Viaduct_Straight_01",
+      "prefab": "Prefab_MetroViaduct_Straight",
+      "locB": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "rotB": [
+        0.0,
+        -0.0,
+        0.0
+      ],
+      "scaleB": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    }
+  ]
+}

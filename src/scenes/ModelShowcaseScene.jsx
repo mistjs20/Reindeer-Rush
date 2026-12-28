@@ -4,6 +4,7 @@ import { ContactShadows, OrbitControls } from '@react-three/drei'
 import { createRoadProfile } from '../config/environments/biomes'
 import { AuroraSky } from '../components/canvas/AuroraSky'
 import { EnvironmentModel } from '../components/canvas/EnvironmentModel'
+import { MetroTrainSystem } from '../components/canvas/MetroTrainSystem'
 import { FallingGiftsSystem } from '../components/canvas/FallingGiftsSystem'
 import { ObstacleSystem } from '../components/canvas/ObstacleSystem'
 import { WinterSnowfall } from '../components/canvas/WinterSnowfall'
@@ -568,6 +569,16 @@ export function ModelShowcaseScene({
           biomeCommand={biomeCommand}
           roadProfileRef={roadProfileRef}
           onActiveBiomeChange={onActiveBiomeChange}
+        />
+
+        {/* Articulated 4-car Christmas Metro Train gliding overhead along straight & curved viaduct tracks */}
+        <MetroTrainSystem
+          roadProfileRef={roadProfileRef}
+          playing={playing}
+          scrolling={scrollStreet}
+          cartSpeed={cartSpeed}
+          timeScale={timeScale}
+          visible={showBuildings}
         />
 
         {mode === 'chase' && (

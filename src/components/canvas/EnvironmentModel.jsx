@@ -6,6 +6,8 @@ import { DRACO_DECODER_PATH } from '../../config/assets'
 import {
   BIOME_MAP,
   BIOMES,
+  METRO_CURVE_TAIL_T,
+  METRO_TRACK_RAIL_Y,
   pickRandomNextBiome,
   SHARED_TILE_LENGTH,
   TILE_SLOT_COUNT,
@@ -28,6 +30,8 @@ const ROAD_BASE_PREFABS = new Set([
   'Prefab_BridgeRailing',
   'Prefab_ShrineRoadTile',
   'Prefab_TamagakiFence',
+  'Prefab_MetroRoadTile',
+  'Prefab_MetroPedRail',
 ])
 
 const TRAFFIC_AND_POLE_PREFABS = new Set([
@@ -36,7 +40,15 @@ const TRAFFIC_AND_POLE_PREFABS = new Set([
   'Prefab_StreetLamp',
   'Prefab_RiverLanternArch',
   'Prefab_BambooFairySpan',
+  'Prefab_MetroPoleLights',
 ])
+
+function getMetroViaductVariant(prefabName) {
+  if (prefabName === 'Prefab_MetroViaduct_Straight') return 'straight'
+  if (prefabName === 'Prefab_MetroViaduct_CurveEnter') return 'curveEnter'
+  if (prefabName === 'Prefab_MetroViaduct_CurveExit') return 'curveExit'
+  return null
+}
 
 function buildBiomePrefabs(scene, layout) {
   scene.updateMatrixWorld(true)
@@ -63,6 +75,7 @@ function buildBiomePrefabs(scene, layout) {
     if (!prefabNode || tileInstances.length === 0) continue
 
     const isRoadTile = prefabName.includes('RoadTile') || prefabName.includes('BridgeTile')
+    const viaductVariant = getMetroViaductVariant(prefabName)
     const category = ROAD_BASE_PREFABS.has(prefabName)
       ? 'road'
       : TRAFFIC_AND_POLE_PREFABS.has(prefabName)
@@ -80,6 +93,7 @@ function buildBiomePrefabs(scene, layout) {
       const isOutline = matName.startsWith('Mat_ToonOutline') || matName === 'Mat_Toon_Outline'
       const isEmissiveOrFlat =
         matName.includes('Glow') ||
+        matName.includes('Glint') ||
         matName === 'Mat_Env_PowerCable' ||
         matName === 'Mat_Santa_InkBlack' ||
         matName === 'Mat_Toon_Ink'
@@ -119,6 +133,7 @@ function buildBiomePrefabs(scene, layout) {
       batches.push({
         key: prim.key,
         biomeId: layout.biome || 'city',
+        viaductVariant,
         category,
         geometry: prim.geometry,
         material: prim.material,
@@ -142,15 +157,32 @@ function randomRunLength(biomeId) {
 }
 
 /**
+ * Determine each slot's elevated metro viaduct shape so that:
+ * - Entering Metro from another biome uses `curveEnter` (viaduct curves smoothly IN from -X)
+ * - Middle Metro tiles use `straight`
+ * - Exiting Metro into any other biome uses `curveExit` (viaduct curves smoothly AWAY to -X)
+ */
+function computeSlotMetroModes(slots) {
+  const modes = Array.from({ length: TILE_SLOT_COUNT }, () => 'none')
+  for (let k = 0; k < TILE_SLOT_COUNT; k += 1) {
+    if (slots[k] !== 'metro') continue
+    const prevIsMetro = k === 0 ? true : slots[k - 1] === 'metro'
+    const nextIsMetro = k === TILE_SLOT_COUNT - 1 ? true : slots[k + 1] === 'metro'
+    if (!nextIsMetro) {
+      modes[k] = 'curveExit'
+    } else if (!prevIsMetro) {
+      modes[k] = 'curveEnter'
+    } else {
+      modes[k] = 'straight'
+    }
+  }
+  return modes
+}
+
+/**
  * GPU-instanced, multi-biome endless streaming environment supporting seamless
- * random biome transitions (`City` ↔ `Bamboo` ↔ `River Bridge` ↔ `Downhill Shrine`).
- *
- * - Every biome renders via shared GPU `THREE.InstancedMesh` buffers with dynamic
- *   `mesh.count` (biomes with 0 active slots incur zero GPU draw cost).
- * - Per-frame scrolling & downhill Shrine elevation anchoring run in `O(1)` by moving
- *   a single parent group `(0, -anchorY, -scrollOffset)` with zero per-frame matrix uploads!
- * - Writes the exact piecewise-continuous elevation curve into `roadProfileRef` so
- *   the cart, Santa, obstacles, and falling gifts ride seamlessly down the Shrine steps.
+ * random biome transitions (`City` ↔ `Metro` ↔ `Bamboo` ↔ `River` ↔ `Shrine`)
+ * with dynamic curved Metro viaduct entry/exit tiles and downhill Shrine elevation.
  */
 export function EnvironmentModel({
   playing = true,
@@ -167,6 +199,7 @@ export function EnvironmentModel({
   ...props
 }) {
   const cityGltf = useGLTF(BIOME_MAP.city.modelUrl, DRACO_DECODER_PATH)
+  const metroGltf = useGLTF(BIOME_MAP.metro.modelUrl, DRACO_DECODER_PATH)
   const bambooGltf = useGLTF(BIOME_MAP.bamboo.modelUrl, DRACO_DECODER_PATH)
   const riverGltf = useGLTF(BIOME_MAP.river.modelUrl, DRACO_DECODER_PATH)
   const shrineGltf = useGLTF(BIOME_MAP.shrine.modelUrl, DRACO_DECODER_PATH)
@@ -176,11 +209,12 @@ export function EnvironmentModel({
   const allBatches = useMemo(() => {
     return [
       ...buildBiomePrefabs(cityGltf.scene, BIOME_MAP.city.layout),
+      ...buildBiomePrefabs(metroGltf.scene, BIOME_MAP.metro.layout),
       ...buildBiomePrefabs(bambooGltf.scene, BIOME_MAP.bamboo.layout),
       ...buildBiomePrefabs(riverGltf.scene, BIOME_MAP.river.layout),
       ...buildBiomePrefabs(shrineGltf.scene, BIOME_MAP.shrine.layout),
     ]
-  }, [cityGltf.scene, bambooGltf.scene, riverGltf.scene, shrineGltf.scene])
+  }, [cityGltf.scene, metroGltf.scene, bambooGltf.scene, riverGltf.scene, shrineGltf.scene])
 
   const scrollGroupRef = useRef(null)
   const meshRefs = useRef([])
@@ -188,6 +222,7 @@ export function EnvironmentModel({
 
   const streamRef = useRef({
     slots: Array.from({ length: TILE_SLOT_COUNT }, () => 'city'),
+    slotMetroModes: Array.from({ length: TILE_SLOT_COUNT }, () => 'none'),
     relYBack: new Float32Array(TILE_SLOT_COUNT),
     relYFront: new Float32Array(TILE_SLOT_COUNT),
     relYCenter: new Float32Array(TILE_SLOT_COUNT),
@@ -198,12 +233,15 @@ export function EnvironmentModel({
     lastReportedBiome: 'city',
   })
 
-  // Rebuild relative vertical elevation chain & upload instanced matrices ONLY when slots change
+  // Rebuild relative vertical elevation chain, Metro curve modes & upload instanced matrices on slot change
   const syncBiomeInstances = useCallback(() => {
     const st = streamRef.current
     const slots = st.slots
 
-    // 1. Chain exact continuous elevation from rear tile (slot 0) to horizon tile (slot 5)
+    // 1. Compute dynamic Metro viaduct curve-enter / straight / curve-exit mode per slot
+    st.slotMetroModes = computeSlotMetroModes(slots)
+
+    // 2. Chain exact continuous elevation from rear tile (slot 0) to horizon tile (slot 5)
     let yCursor = 0
     for (let k = 0; k < TILE_SLOT_COUNT; k += 1) {
       const slope = BIOME_MAP[slots[k]]?.slope ?? 0
@@ -216,27 +254,41 @@ export function EnvironmentModel({
       yCursor = yFront
     }
 
-    // 2. Group active slot indices per biome
+    // 3. Group active slot indices per biome + per Metro viaduct variant
     const slotsByBiome = {
       city: [],
+      metro: [],
       bamboo: [],
       river: [],
       shrine: [],
+    }
+    const metroSlotsByVariant = {
+      straight: [],
+      curveEnter: [],
+      curveExit: [],
     }
     for (let k = 0; k < TILE_SLOT_COUNT; k += 1) {
       const bid = slots[k]
       if (slotsByBiome[bid]) {
         slotsByBiome[bid].push(k)
       }
+      if (bid === 'metro') {
+        const vm = st.slotMetroModes[k]
+        if (metroSlotsByVariant[vm]) {
+          metroSlotsByVariant[vm].push(k)
+        }
+      }
     }
 
-    // 3. Populate each biome's InstancedMesh directly from pre-baked local tile matrices
+    // 4. Populate each biome's InstancedMesh directly from pre-baked local tile matrices
     for (let bIdx = 0; bIdx < allBatches.length; bIdx += 1) {
       const batch = allBatches[bIdx]
       const mesh = meshRefs.current[bIdx]
       if (!mesh) continue
 
-      const activeSlots = slotsByBiome[batch.biomeId] || []
+      const activeSlots = batch.viaductVariant
+        ? metroSlotsByVariant[batch.viaductVariant] || []
+        : slotsByBiome[batch.biomeId] || []
       const tileCount = activeSlots.length
       const totalInstances = tileCount * batch.perTileCount
 
@@ -270,7 +322,6 @@ export function EnvironmentModel({
     }
   }, [allBatches, showBuildings, showTrafficLights, tileLength])
 
-  // Sync visibility & initial matrices on mount or visibility toggle
   useEffect(() => {
     syncBiomeInstances()
   }, [syncBiomeInstances])
@@ -291,11 +342,18 @@ export function EnvironmentModel({
       st.tilesRemaining = randomRunLength(targetId)
       syncBiomeInstances()
     } else if (biomeCommand.type === 'stream') {
-      // Queue the requested biome right ahead of the cart (slots 3, 4, 5) so the player
-      // drives seamlessly across the boundary within ~2-3 seconds!
-      st.slots[3] = targetId
-      st.slots[4] = targetId
-      st.slots[5] = targetId
+      // If currently in Metro and streaming into another biome, keep slot 3 as the curving exit
+      // viaduct tile (`CurveExit`) and place the new biome right behind it on slots 4 & 5 so the
+      // player watches the elevated train track gracefully curve away right ahead of them!
+      if (st.slots[2] === 'metro' && targetId !== 'metro') {
+        st.slots[3] = 'metro'
+        st.slots[4] = targetId
+        st.slots[5] = targetId
+      } else {
+        st.slots[3] = targetId
+        st.slots[4] = targetId
+        st.slots[5] = targetId
+      }
       st.spawningBiome = targetId
       st.tilesRemaining = Math.max(1, randomRunLength(targetId) - 1)
       syncBiomeInstances()
@@ -320,12 +378,10 @@ export function EnvironmentModel({
       let recycled = false
       while (st.scrollOffset >= tileLength) {
         st.scrollOffset -= tileLength
-        // Shift rolling conveyor belt slots back by 1 tile
         for (let k = 0; k < TILE_SLOT_COUNT - 1; k += 1) {
           st.slots[k] = st.slots[k + 1]
         }
 
-        // Choose biome for the newly entering horizon slot 5
         if (autoCycleBiomes) {
           st.tilesRemaining -= 1
           if (st.tilesRemaining <= 0) {
@@ -343,7 +399,6 @@ export function EnvironmentModel({
     }
 
     // Evaluate continuous height at `cartZ` so the cart stays anchored at world Y = 0
-    // while flat and downhill Shrine tiles connect with exact 0.000mm edge continuity!
     let anchorY = 0
     let activeBiome = st.slots[2]
     let cartSlope = 0
@@ -363,25 +418,50 @@ export function EnvironmentModel({
       }
     }
 
-    // O(1) parent transform — shifts all 4 biomes & 6 tiles smoothly in Y and Z with zero buffer uploads!
     grp.position.set(0, -anchorY, -st.scrollOffset)
 
-    // Update shared road elevation profile for Sleigh, Santa, Obstacles, Falling Gifts, and AuroraSky
+    // Update shared road elevation + elevated Metro track profile for all scene entities
     if (roadProfileRef?.current) {
       const prof = roadProfileRef.current
       prof.activeBiome = activeBiome
       prof.cartSlope = cartSlope
       prof.shrinePresence = activeBiome === 'shrine' ? 1.0 : hasShrineNear ? 0.55 : 0.0
+
+      let hasMetro = false
+      let metroMinZ = Infinity
+      let metroMaxZ = -Infinity
+      let metroDeckY = METRO_TRACK_RAIL_Y
+
       for (let k = 0; k < TILE_SLOT_COUNT; k += 1) {
         const seg = prof.segments[k]
         const zBack = (SLOT_OFFSET_INDEX[k] - 0.5) * tileLength - st.scrollOffset
+        const zFront = zBack + tileLength
+        const yBack = st.relYBack[k] - anchorY
+        const yFront = st.relYFront[k] - anchorY
+        const mMode = st.slotMetroModes[k]
+
         seg.biomeId = st.slots[k]
+        seg.metroMode = mMode
         seg.zBack = zBack
-        seg.zFront = zBack + tileLength
-        seg.yBack = st.relYBack[k] - anchorY
-        seg.yFront = st.relYFront[k] - anchorY
+        seg.zFront = zFront
+        seg.yBack = yBack
+        seg.yFront = yFront
         seg.slope = st.slotSlopes[k]
+
+        if (seg.biomeId === 'metro') {
+          hasMetro = true
+          metroDeckY = yBack + METRO_TRACK_RAIL_Y
+          const extBack = mMode === 'curveEnter' ? zFront - METRO_CURVE_TAIL_T * tileLength : zBack
+          const extFront = mMode === 'curveExit' ? zBack + METRO_CURVE_TAIL_T * tileLength : zFront
+          if (extBack < metroMinZ) metroMinZ = extBack
+          if (extFront > metroMaxZ) metroMaxZ = extFront
+        }
       }
+
+      prof.hasMetro = hasMetro
+      prof.metroRunMinZ = hasMetro ? metroMinZ : 0
+      prof.metroRunMaxZ = hasMetro ? metroMaxZ : 0
+      prof.metroDeckY = metroDeckY
     }
 
     if (onActiveBiomeChange && activeBiome !== st.lastReportedBiome) {

@@ -654,6 +654,39 @@
     "specularStrength": 0.0,
     "type": "ng_toon"
   },
+  "Mat_Env_GarlandGreen": {
+    "backfaceCull": false,
+    "baseColor": [
+      0.09,
+      0.34,
+      0.19
+    ],
+    "fallbackColor": [
+      0.09,
+      0.34,
+      0.19
+    ],
+    "highlightColor": [
+      0.22,
+      0.54,
+      0.3
+    ],
+    "rimColor": [
+      0.2325,
+      0.545,
+      0.3575
+    ],
+    "rimStrength": 0.22,
+    "shadowColor": [
+      0.032,
+      0.14,
+      0.09
+    ],
+    "shadowThreshold": 0.35,
+    "specularRoughness": 0.22,
+    "specularStrength": 0.0,
+    "type": "ng_toon"
+  },
   "Mat_Env_GlowFairy": {
     "backfaceCull": false,
     "color": [
@@ -1041,6 +1074,39 @@
     "strength": 1.0,
     "type": "flat"
   },
+  "Mat_Env_RailSteel": {
+    "backfaceCull": false,
+    "baseColor": [
+      0.56,
+      0.64,
+      0.76
+    ],
+    "fallbackColor": [
+      0.56,
+      0.64,
+      0.76
+    ],
+    "highlightColor": [
+      0.88,
+      0.94,
+      1.0
+    ],
+    "rimColor": [
+      0.82,
+      0.92,
+      1.0
+    ],
+    "rimStrength": 0.24,
+    "shadowColor": [
+      0.22,
+      0.28,
+      0.4
+    ],
+    "shadowThreshold": 0.34,
+    "specularRoughness": 0.16,
+    "specularStrength": 0.3,
+    "type": "ng_toon"
+  },
   "Mat_Env_RedAccent": {
     "backfaceCull": false,
     "baseColor": [
@@ -1301,6 +1367,39 @@
       0.38
     ],
     "shadowThreshold": 0.35,
+    "specularRoughness": 0.22,
+    "specularStrength": 0.0,
+    "type": "ng_toon"
+  },
+  "Mat_Env_SteamPuff": {
+    "backfaceCull": false,
+    "baseColor": [
+      0.86,
+      0.91,
+      0.98
+    ],
+    "fallbackColor": [
+      0.86,
+      0.91,
+      0.98
+    ],
+    "highlightColor": [
+      0.98,
+      0.99,
+      1.0
+    ],
+    "rimColor": [
+      1.0,
+      1.0,
+      1.0
+    ],
+    "rimStrength": 0.3,
+    "shadowColor": [
+      0.54,
+      0.64,
+      0.8
+    ],
+    "shadowThreshold": 0.4,
     "specularRoughness": 0.22,
     "specularStrength": 0.0,
     "type": "ng_toon"
@@ -1732,6 +1831,72 @@
     "shadowThreshold": 0.35,
     "specularRoughness": 0.22,
     "specularStrength": 0.14,
+    "type": "ng_toon"
+  },
+  "Mat_Env_ViaductConcrete": {
+    "backfaceCull": false,
+    "baseColor": [
+      0.44,
+      0.49,
+      0.59
+    ],
+    "fallbackColor": [
+      0.44,
+      0.49,
+      0.59
+    ],
+    "highlightColor": [
+      0.68,
+      0.74,
+      0.85
+    ],
+    "rimColor": [
+      0.67,
+      0.7325,
+      0.8575
+    ],
+    "rimStrength": 0.22,
+    "shadowColor": [
+      0.17,
+      0.21,
+      0.32
+    ],
+    "shadowThreshold": 0.35,
+    "specularRoughness": 0.22,
+    "specularStrength": 0.0,
+    "type": "ng_toon"
+  },
+  "Mat_Env_ViaductDark": {
+    "backfaceCull": false,
+    "baseColor": [
+      0.24,
+      0.29,
+      0.39
+    ],
+    "fallbackColor": [
+      0.24,
+      0.29,
+      0.39
+    ],
+    "highlightColor": [
+      0.404,
+      0.4715,
+      0.6065
+    ],
+    "rimColor": [
+      0.42,
+      0.4825,
+      0.6075
+    ],
+    "rimStrength": 0.16,
+    "shadowColor": [
+      0.095,
+      0.125,
+      0.205
+    ],
+    "shadowThreshold": 0.35,
+    "specularRoughness": 0.22,
+    "specularStrength": 0.0,
     "type": "ng_toon"
   },
   "Mat_Env_WallCream": {
@@ -3804,5 +3969,167 @@
     ],
     "strength": 1.0,
     "type": "outline"
+  },
+  "Mat_Train_GlowHeadlight": {
+    "backfaceCull": false,
+    "color": [
+      0.8,
+      0.97,
+      1.0
+    ],
+    "fallbackColor": [
+      0.8,
+      0.97,
+      1.0
+    ],
+    "strength": 2.6,
+    "type": "emissive"
+  },
+  "Mat_Train_GlowWindow": {
+    "backfaceCull": false,
+    "color": [
+      1.0,
+      0.78,
+      0.32
+    ],
+    "fallbackColor": [
+      1.0,
+      0.78,
+      0.32
+    ],
+    "strength": 1.95,
+    "type": "emissive"
+  },
+  "Mat_Train_RoofSlate": {
+    "backfaceCull": false,
+    "baseColor": [
+      0.34,
+      0.4,
+      0.52
+    ],
+    "fallbackColor": [
+      0.34,
+      0.4,
+      0.52
+    ],
+    "highlightColor": [
+      0.56,
+      0.64,
+      0.78
+    ],
+    "rimColor": [
+      0.545,
+      0.62,
+      0.77
+    ],
+    "rimStrength": 0.2,
+    "shadowColor": [
+      0.14,
+      0.18,
+      0.28
+    ],
+    "shadowThreshold": 0.35,
+    "specularRoughness": 0.22,
+    "specularStrength": 0.0,
+    "type": "ng_toon"
+  },
+  "Mat_Train_SilverWhite": {
+    "backfaceCull": false,
+    "baseColor": [
+      0.76,
+      0.82,
+      0.9
+    ],
+    "fallbackColor": [
+      0.76,
+      0.82,
+      0.9
+    ],
+    "highlightColor": [
+      0.96,
+      0.98,
+      1.0
+    ],
+    "rimColor": [
+      0.85,
+      0.92,
+      1.0
+    ],
+    "rimStrength": 0.28,
+    "shadowColor": [
+      0.3,
+      0.38,
+      0.54
+    ],
+    "shadowThreshold": 0.34,
+    "specularRoughness": 0.18,
+    "specularStrength": 0.26,
+    "type": "ng_toon"
+  },
+  "Mat_Train_StripeBlue": {
+    "backfaceCull": false,
+    "baseColor": [
+      0.12,
+      0.46,
+      0.8
+    ],
+    "fallbackColor": [
+      0.12,
+      0.46,
+      0.8
+    ],
+    "highlightColor": [
+      0.242,
+      0.701,
+      1.0
+    ],
+    "rimColor": [
+      0.27,
+      0.695,
+      1.0
+    ],
+    "rimStrength": 0.22,
+    "shadowColor": [
+      0.045,
+      0.2,
+      0.42
+    ],
+    "shadowThreshold": 0.34,
+    "specularRoughness": 0.22,
+    "specularStrength": 0.0,
+    "type": "ng_toon"
+  },
+  "Mat_Train_StripeRed": {
+    "backfaceCull": false,
+    "baseColor": [
+      0.76,
+      0.12,
+      0.12
+    ],
+    "fallbackColor": [
+      0.76,
+      0.12,
+      0.12
+    ],
+    "highlightColor": [
+      0.96,
+      0.28,
+      0.24
+    ],
+    "rimColor": [
+      1.0,
+      0.27,
+      0.27
+    ],
+    "rimStrength": 0.24,
+    "shadowColor": [
+      0.34,
+      0.04,
+      0.06
+    ],
+    "shadowThreshold": 0.34,
+    "specularRoughness": 0.22,
+    "specularStrength": 0.0,
+    "type": "ng_toon"
   }
 }
