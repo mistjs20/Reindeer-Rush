@@ -1,3 +1,5 @@
+@import "./styles/toon-ui.css";
+
 * {
   box-sizing: border-box;
   margin: 0;

@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
 import * as THREE from 'three'
 
-const SNOW_COUNT = 520
+const MAX_SNOW_COUNT = 820
 const STAR_COUNT = 220
 
 const BOX_X = 28
@@ -66,15 +66,15 @@ void main() {
  * 0 per-frame vertex buffer uploads!). Flakes drift gently diagonally downward & backward along `-Z`
  * synced smoothly with `cartSpeed`.
  */
-export function WinterSnowfall({ playing = true, cartSpeed = 6.0, timeScale = 1.0 }) {
+export function WinterSnowfall({ playing = true, cartSpeed = 6.0, timeScale = 1.0, snowCount = 520 }) {
   const snowMatRef = useRef(null)
   const starMatRef = useRef(null)
   const gl = useThree((s) => s.gl)
 
   const { snowGeo, starGeo, snowUniforms, starUniforms } = useMemo(() => {
-    const positions = new Float32Array(SNOW_COUNT * 3)
-    const speeds = new Float32Array(SNOW_COUNT)
-    const phases = new Float32Array(SNOW_COUNT)
+    const positions = new Float32Array(MAX_SNOW_COUNT * 3)
+    const speeds = new Float32Array(MAX_SNOW_COUNT)
+    const phases = new Float32Array(MAX_SNOW_COUNT)
 
     // Deterministic seeded PRNG so snowfall starts cleanly balanced on every load
     let s = 1337
@@ -83,7 +83,7 @@ export function WinterSnowfall({ playing = true, cartSpeed = 6.0, timeScale = 1.
       return (s - 1) / 2147483646
     }
 
-    for (let i = 0; i < SNOW_COUNT; i += 1) {
+    for (let i = 0; i < MAX_SNOW_COUNT; i += 1) {
       positions[i * 3] = (rand() - 0.5) * BOX_X
       positions[i * 3 + 1] = rand() * BOX_Y + 0.3
       positions[i * 3 + 2] = (rand() - 0.5) * BOX_Z
@@ -128,6 +128,11 @@ export function WinterSnowfall({ playing = true, cartSpeed = 6.0, timeScale = 1.
       },
     }
   }, [])
+
+  useEffect(() => {
+    const clamped = Math.max(0, Math.min(MAX_SNOW_COUNT, Math.round(snowCount)))
+    snowGeo.setDrawRange(0, clamped)
+  }, [snowGeo, snowCount])
 
   useEffect(() => {
     return () => {

@@ -1,11 +1,23 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Canvas } from '@react-three/fiber'
 import * as THREE from 'three'
 import { ModelShowcaseScene } from './scenes/ModelShowcaseScene'
 import { ShowcaseHUD } from './components/ui/ShowcaseHUD'
 import { ScoreHUD } from './components/ui/ScoreHUD'
 import { FpsCounter } from './components/ui/FpsCounter'
+import { MainMenu } from './components/ui/MainMenu'
+import { HowToPlayModal } from './components/ui/HowToPlayModal'
+import { OptionsModal } from './components/ui/OptionsModal'
+import { PauseModal } from './components/ui/PauseModal'
+import { GameOverModal } from './components/ui/GameOverModal'
 import { pickRandomNextBiome } from './config/environments/biomes'
+import {
+  ATMOSPHERE_PRESETS,
+  DIFFICULTY_PRESETS,
+  SNOW_DENSITY_COUNTS,
+  useGameStore,
+} from './store/gameStore'
+import { soundEngine } from './utils/soundEngine'
 
 const DEG2RAD = Math.PI / 180
 const RAD2DEG = 180 / Math.PI
@@ -47,6 +59,17 @@ const DEFAULT_LIGHT_INTENSITY = 1.2
 const MIN_LANE = -1
 const MAX_LANE = 1
 
+const BIOME_LABELS = {
+  city: 'Yuki City',
+  metro: 'Metro Line',
+  bamboo: 'Bamboo Grove',
+  river: 'Winter Bridge',
+  canal: 'Winter Canal',
+  park: 'Snowy Park',
+  shrine: 'Torii Shrine',
+  crossing: 'Rail Crossing',
+}
+
 function createDefaultLightState() {
   return {
     pos: [...DEFAULT_LIGHT_POS],
@@ -85,30 +108,60 @@ function createDefaultCameraState() {
   }
 }
 
+function getImpactWord(reason) {
+  if (reason?.type === 'water') return 'SPLASH!'
+  if (reason?.type === 'train') return 'CLANG!'
+  return 'BONK!'
+}
+
 function App() {
+  // Persistent game settings & high-score records (Zustand + localStorage)
+  const settings = useGameStore((s) => s.settings)
+  const records = useGameStore((s) => s.records)
+  const updateSettings = useGameStore((s) => s.updateSettings)
+  const applyGraphicsPreset = useGameStore((s) => s.applyGraphicsPreset)
+  const resetSettings = useGameStore((s) => s.resetSettings)
+  const recordRunResult = useGameStore((s) => s.recordRunResult)
+
+  // Core game phase state machine: 'menu' | 'playing' | 'paused' | 'crashing' | 'gameover'
+  const [gamePhase, setGamePhase] = useState('menu')
+  const [activeModal, setActiveModal] = useState(null) // null | 'howtoplay' | 'options'
+  const [devStudioOpen, setDevStudioOpen] = useState(false)
+  const [runId, setRunId] = useState(0)
+
+  // Active run telemetry
+  const [runDistance, setRunDistance] = useState(0)
+  const [giftScore, setGiftScore] = useState({ count: 0, seq: 0, combo: 0, maxCombo: 0 })
+  const [crashReason, setCrashReason] = useState(null)
+  const [runResultFlags, setRunResultFlags] = useState({
+    isNewBestScore: false,
+    isNewBestDistance: false,
+  })
+  const [canQuickRestart, setCanQuickRestart] = useState(false)
+
+  // Dev Studio sandbox overrides (only used when devStudioOpen === true)
   const [mode, setMode] = useState('chase')
-  const [playing, setPlaying] = useState(true)
-  const [timeScale, setTimeScale] = useState(1)
-  const [cartSpeed, setCartSpeed] = useState(6.0)
+  const [studioPlaying, setStudioPlaying] = useState(true)
+  const [studioTimeScale, setStudioTimeScale] = useState(1)
+  const [studioCartSpeed, setStudioCartSpeed] = useState(6.0)
   const [santaDistance, setSantaDistance] = useState(DEFAULT_SANTA_DISTANCE)
   const [fallingGifts, setFallingGifts] = useState(true)
-  const [obstaclesEnabled, setObstaclesEnabled] = useState(true)
-  const [showBuildings, setShowBuildings] = useState(true)
-  const [showTrafficLights, setShowTrafficLights] = useState(true)
-  const [bloomEnabled, setBloomEnabled] = useState(true)
-  const [activeBiome, setActiveBiome] = useState('city')
-  const lastMainBiomeRef = useRef('city')
-  const [autoCycleBiomes, setAutoCycleBiomes] = useState(true)
-  const [biomeCommand, setBiomeCommand] = useState({ type: 'immediate', biome: 'city', seq: 0 })
+  const [studioObstacles, setStudioObstacles] = useState(true)
+  const [activeBiome, setActiveBiome] = useState(settings.startingBiome || 'city')
+  const lastMainBiomeRef = useRef(settings.startingBiome || 'city')
+  const [biomeCommand, setBiomeCommand] = useState({
+    type: 'immediate',
+    biome: settings.startingBiome || 'city',
+    seq: 0,
+  })
   const [cameraState, setCameraState] = useState(createDefaultCameraState)
   const [cameraPanelOpen, setCameraPanelOpen] = useState(false)
-  const [laneCameraEnabled, setLaneCameraEnabled] = useState(true)
-  const [lightState, setLightState] = useState(createDefaultLightState)
+  const [devLightState, setDevLightState] = useState(createDefaultLightState)
 
-  // Automatic Reindeer + Cart lane state (driven by obstacle avoidance AI, NOT manual ArrowUp/ArrowDown!)
+  // Automatic Reindeer + Cart lane state (driven by obstacle avoidance AI)
   const [cartLaneState, setCartLaneState] = useState({ index: 0, dir: 0, seq: 0 })
 
-  // Player-controlled Santa lane, jump & fast-fall state (ArrowUp/Down or W/S, Space Single/Double Jump, Shift Fast-Fall)
+  // Player-controlled Santa lane, jump & fast-fall state
   const [santaLaneState, setSantaLaneState] = useState({ index: 0, dir: 0, seq: 0 })
   const [santaJumpSeq, setSantaJumpSeq] = useState(0)
   const [santaFastFallSeq, setSantaFastFallSeq] = useState(0)
@@ -117,11 +170,215 @@ function App() {
   const [trainWarning, setTrainWarning] = useState(false)
   const [riverWarning, setRiverWarning] = useState(false)
   const [laneThreats, setLaneThreats] = useState(0)
-  const [giftScore, setGiftScore] = useState({ count: 0, seq: 0 })
   const [santaStats, setSantaStats] = useState({ dodged: 0, hits: 0, hitSeq: 0, hitFlash: false })
-  const hitFlashTimerRef = useRef(null)
 
-  const canControlSantaLane = playing && (mode === 'chase' || mode === 'santa')
+  const hitFlashTimerRef = useRef(null)
+  const crashTimeoutRef = useRef(null)
+  const quickRestartTimerRef = useRef(null)
+  const prevJumpCountRef = useRef(0)
+  const prevOnBoatRef = useRef(false)
+  const prevTrainWarnRef = useRef(false)
+  const touchStartRef = useRef(null)
+
+  // Keep refs synchronized for async crash callback without stale closures
+  const liveRunRef = useRef({
+    score: 0,
+    distance: 0,
+    maxCombo: 0,
+    gamePhase: 'menu',
+    devStudioOpen: false,
+  })
+  useEffect(() => {
+    liveRunRef.current.score = giftScore.count
+    liveRunRef.current.distance = runDistance
+    liveRunRef.current.maxCombo = giftScore.maxCombo
+    liveRunRef.current.gamePhase = gamePhase
+    liveRunRef.current.devStudioOpen = devStudioOpen
+  }, [giftScore.count, runDistance, giftScore.maxCombo, gamePhase, devStudioOpen])
+
+  // Keep sound engine synced to persistent Audio settings
+  useEffect(() => {
+    soundEngine.configure({
+      masterVolume: settings.masterVolume,
+      sfxEnabled: settings.sfxEnabled,
+      alertsEnabled: settings.alertsEnabled,
+    })
+  }, [settings.masterVolume, settings.sfxEnabled, settings.alertsEnabled])
+
+  // Play jump, double-jump, boat-touchdown & crossing-bell chimes cleanly on state edges
+  useEffect(() => {
+    if (gamePhase === 'playing' && !devStudioOpen && santaJumpCount > prevJumpCountRef.current) {
+      soundEngine.playJump(santaJumpCount >= 2)
+    }
+    prevJumpCountRef.current = santaJumpCount
+  }, [santaJumpCount, gamePhase, devStudioOpen])
+
+  useEffect(() => {
+    if (gamePhase === 'playing' && !devStudioOpen && santaOnBoat && !prevOnBoatRef.current) {
+      soundEngine.playBoatLand()
+    }
+    prevOnBoatRef.current = santaOnBoat
+  }, [santaOnBoat, gamePhase, devStudioOpen])
+
+  useEffect(() => {
+    if (gamePhase === 'playing' && !devStudioOpen && trainWarning && !prevTrainWarnRef.current) {
+      soundEngine.playCrossingDing()
+    }
+    prevTrainWarnRef.current = trainWarning
+  }, [trainWarning, gamePhase, devStudioOpen])
+
+  // Cleanup all timers on unmount
+  useEffect(() => {
+    return () => {
+      if (hitFlashTimerRef.current) window.clearTimeout(hitFlashTimerRef.current)
+      if (crashTimeoutRef.current) window.clearTimeout(crashTimeoutRef.current)
+      if (quickRestartTimerRef.current) window.clearTimeout(quickRestartTimerRef.current)
+    }
+  }, [])
+
+  // Effective live scene parameters derived from Game Mode vs Dev Studio
+  const isGamePlaying = !devStudioOpen && gamePhase === 'playing'
+  const isMenuAttract = !devStudioOpen && gamePhase === 'menu'
+  const isCrashing = !devStudioOpen && gamePhase === 'crashing'
+
+  const effectivePlaying = devStudioOpen
+    ? studioPlaying
+    : gamePhase === 'playing' || gamePhase === 'menu' || gamePhase === 'crashing'
+
+  const effectiveTimeScale = devStudioOpen
+    ? studioTimeScale
+    : isCrashing
+      ? 0.24
+      : 1.0
+
+  const effectiveCartSpeed = useMemo(() => {
+    if (devStudioOpen) return studioCartSpeed
+    if (gamePhase === 'menu') return 5.4
+    const diff = DIFFICULTY_PRESETS[settings.difficulty] || DIFFICULTY_PRESETS.classic
+    const ramp = Math.min(1, runDistance / diff.rampMeters)
+    return Number((diff.baseSpeed + (diff.maxSpeed - diff.baseSpeed) * ramp).toFixed(2))
+  }, [devStudioOpen, studioCartSpeed, gamePhase, settings.difficulty, runDistance])
+
+  const effectiveMode = devStudioOpen ? mode : 'chase'
+  const effectiveObstacles = devStudioOpen ? studioObstacles : gamePhase === 'playing' || isCrashing
+  const effectiveAutoCycle = devStudioOpen
+    ? settings.autoCycleBiomes
+    : gamePhase === 'playing' && settings.autoCycleBiomes
+
+  // Live graphics lighting profile driven by Options (or manual Dev Studio sliders)
+  const effectiveLightState = useMemo(() => {
+    if (devStudioOpen) return devLightState
+    const atm = ATMOSPHERE_PRESETS[settings.atmosphere] || ATMOSPHERE_PRESETS.default
+    return {
+      ...createDefaultLightState(),
+      ...atm.patch,
+      worldLight: settings.worldBrightness,
+      bloomIntensity: settings.bloomIntensity,
+      sunShadow: settings.sunShadow,
+    }
+  }, [
+    devStudioOpen,
+    devLightState,
+    settings.atmosphere,
+    settings.worldBrightness,
+    settings.bloomIntensity,
+    settings.sunShadow,
+  ])
+
+  const snowCount = SNOW_DENSITY_COUNTS[settings.snowDensity] ?? 520
+  const canvasDpr = useMemo(
+    () => [Math.min(1, settings.dpr), settings.dpr],
+    [settings.dpr],
+  )
+
+  const canControlSantaLane = devStudioOpen
+    ? studioPlaying && (mode === 'chase' || mode === 'santa')
+    : isGamePlaying && !activeModal
+
+  // Start or restart a clean gameplay run!
+  const startNewRun = useCallback(() => {
+    if (crashTimeoutRef.current) {
+      window.clearTimeout(crashTimeoutRef.current)
+      crashTimeoutRef.current = null
+    }
+    if (quickRestartTimerRef.current) {
+      window.clearTimeout(quickRestartTimerRef.current)
+      quickRestartTimerRef.current = null
+    }
+
+    const startBiome = settings.startingBiome || 'city'
+    setDevStudioOpen(false)
+    setMode('chase')
+    setActiveModal(null)
+    setCrashReason(null)
+    setCanQuickRestart(false)
+    setRunResultFlags({ isNewBestScore: false, isNewBestDistance: false })
+    setRunDistance(0)
+    setGiftScore({ count: 0, seq: 0, combo: 0, maxCombo: 0 })
+    setSantaStats({ dodged: 0, hits: 0, hitSeq: 0, hitFlash: false })
+    setSantaLaneState((prev) => ({ index: 0, dir: 0, seq: prev.seq + 1 }))
+    setCartLaneState((prev) => ({ index: 0, dir: 0, seq: prev.seq + 1 }))
+    setSantaJumpCount(0)
+    setSantaOnBoat(false)
+    setTrainWarning(false)
+    setRiverWarning(false)
+    setLaneThreats(0)
+    setActiveBiome(startBiome)
+    lastMainBiomeRef.current = startBiome
+    setBiomeCommand((prev) => ({
+      type: 'immediate',
+      biome: startBiome,
+      seq: prev.seq + 1,
+    }))
+    setCameraState((prev) => ({
+      ...prev,
+      resetRevision: (prev.resetRevision || 0) + 1,
+    }))
+    setRunId((id) => id + 1)
+    setGamePhase('playing')
+  }, [settings.startingBiome])
+
+  const returnToMainMenu = useCallback(() => {
+    if (crashTimeoutRef.current) {
+      window.clearTimeout(crashTimeoutRef.current)
+      crashTimeoutRef.current = null
+    }
+    if (quickRestartTimerRef.current) {
+      window.clearTimeout(quickRestartTimerRef.current)
+      quickRestartTimerRef.current = null
+    }
+
+    const startBiome = settings.startingBiome || 'city'
+    setDevStudioOpen(false)
+    setMode('chase')
+    setActiveModal(null)
+    setCrashReason(null)
+    setCanQuickRestart(false)
+    setTrainWarning(false)
+    setRiverWarning(false)
+    setLaneThreats(0)
+    setSantaLaneState((prev) => ({ index: 0, dir: 0, seq: prev.seq + 1 }))
+    setCartLaneState((prev) => ({ index: 0, dir: 0, seq: prev.seq + 1 }))
+    setActiveBiome(startBiome)
+    lastMainBiomeRef.current = startBiome
+    setBiomeCommand((prev) => ({
+      type: 'immediate',
+      biome: startBiome,
+      seq: prev.seq + 1,
+    }))
+    setCameraState((prev) => ({
+      ...prev,
+      resetRevision: (prev.resetRevision || 0) + 1,
+    }))
+    setRunId((id) => id + 1)
+    setGamePhase('menu')
+  }, [settings.startingBiome])
+
+  const openDevStudio = useCallback(() => {
+    setActiveModal(null)
+    setStudioPlaying(true)
+    setDevStudioOpen(true)
+  }, [])
 
   const triggerSantaJump = useCallback(() => {
     if (!canControlSantaLane) return
@@ -130,14 +387,29 @@ function App() {
 
   const triggerSantaFastFall = useCallback(() => {
     if (!canControlSantaLane) return
+    if (santaJumpCount > 0 && !devStudioOpen) {
+      soundEngine.playFastFall()
+    }
     setSantaFastFallSeq((s) => s + 1)
-  }, [canControlSantaLane])
+  }, [canControlSantaLane, santaJumpCount, devStudioOpen])
 
   const handleGiftCollected = useCallback((amount = 1) => {
-    setGiftScore((prev) => ({
-      count: prev.count + amount,
-      seq: prev.seq + 1,
-    }))
+    setGiftScore((prev) => {
+      const nextCombo = prev.combo + 1
+      if (!liveRunRef.current.devStudioOpen && liveRunRef.current.gamePhase === 'playing') {
+        soundEngine.playGiftCollect(nextCombo)
+      }
+      return {
+        count: prev.count + amount,
+        seq: prev.seq + 1,
+        combo: nextCombo,
+        maxCombo: Math.max(prev.maxCombo, nextCombo),
+      }
+    })
+  }, [])
+
+  const handleGiftMissed = useCallback(() => {
+    setGiftScore((prev) => (prev.combo === 0 ? prev : { ...prev, combo: 0 }))
   }, [])
 
   const moveSantaLane = useCallback(
@@ -145,9 +417,11 @@ function App() {
       if (!canControlSantaLane) return
       setSantaLaneState((prev) => {
         const nextIdx = prev.index + delta
-        // Strict Top (-1) / Bottom (+1) road lane boundaries for Santa
         if (nextIdx < MIN_LANE || nextIdx > MAX_LANE) {
           return prev
+        }
+        if (!liveRunRef.current.devStudioOpen) {
+          soundEngine.playLaneSwitch()
         }
         return {
           index: nextIdx,
@@ -171,20 +445,60 @@ function App() {
     })
   }, [])
 
-  const handleSantaHit = useCallback(() => {
-    setSantaStats((prev) => ({
-      ...prev,
-      hits: prev.hits + 1,
-      hitSeq: prev.hitSeq + 1,
-      hitFlash: true,
-    }))
-    if (hitFlashTimerRef.current) {
-      window.clearTimeout(hitFlashTimerRef.current)
-    }
-    hitFlashTimerRef.current = window.setTimeout(() => {
-      setSantaStats((prev) => ({ ...prev, hitFlash: false }))
-    }, 850)
-  }, [])
+  // Santa collision handler: non-fatal counter in Dev Studio, full dramatic Game Over in Game Mode!
+  const handleSantaHit = useCallback(
+    (reason = null) => {
+      const state = liveRunRef.current
+
+      if (state.devStudioOpen) {
+        setSantaStats((prev) => ({
+          ...prev,
+          hits: prev.hits + 1,
+          hitSeq: prev.hitSeq + 1,
+          hitFlash: true,
+        }))
+        if (hitFlashTimerRef.current) window.clearTimeout(hitFlashTimerRef.current)
+        hitFlashTimerRef.current = window.setTimeout(() => {
+          setSantaStats((prev) => ({ ...prev, hitFlash: false }))
+        }, 850)
+        return
+      }
+
+      if (state.gamePhase !== 'playing') return
+
+      const normalizedReason = reason || { type: 'vehicle', label: 'Oncoming Obstacle' }
+      setCrashReason(normalizedReason)
+      setSantaStats((prev) => ({
+        ...prev,
+        hits: prev.hits + 1,
+        hitSeq: prev.hitSeq + 1,
+        hitFlash: true,
+      }))
+      setGamePhase('crashing')
+      soundEngine.playCrash(normalizedReason.type)
+
+      const saved = recordRunResult({
+        score: state.score,
+        distance: state.distance,
+        maxCombo: state.maxCombo,
+      })
+      setRunResultFlags({
+        isNewBestScore: saved.isNewBestScore,
+        isNewBestDistance: saved.isNewBestDistance,
+      })
+
+      if (crashTimeoutRef.current) window.clearTimeout(crashTimeoutRef.current)
+      crashTimeoutRef.current = window.setTimeout(() => {
+        setSantaStats((prev) => ({ ...prev, hitFlash: false }))
+        setGamePhase('gameover')
+        setCanQuickRestart(false)
+        quickRestartTimerRef.current = window.setTimeout(() => {
+          setCanQuickRestart(true)
+        }, 420)
+      }, 620)
+    },
+    [recordRunResult],
+  )
 
   const handleSantaDodged = useCallback(() => {
     setSantaStats((prev) => ({
@@ -193,61 +507,153 @@ function App() {
     }))
   }, [])
 
-  useEffect(() => {
-    return () => {
-      if (hitFlashTimerRef.current) {
-        window.clearTimeout(hitFlashTimerRef.current)
-      }
-    }
-  }, [])
-
-  // --- Commented out: Manual keyboard ArrowUp/ArrowDown lane shifting for Reindeer + Cart ---
-  // The reindeer cart now shifts lanes AUTOMATICALLY to dodge oncoming road traffic;
-  // keyboard ArrowUp / ArrowDown now controls the player's Santa character instead!
-  /*
-  const canSwitchCartLane = playing && (mode === 'chase' || mode === 'sleigh')
-  const moveCartLane = useCallback(
-    (delta) => {
-      if (!canSwitchCartLane) return
-      setCartLaneState((prev) => {
-        const nextIdx = prev.index + delta
-        if (nextIdx < MIN_LANE || nextIdx > MAX_LANE) return prev
-        return { index: nextIdx, dir: delta, seq: prev.seq + 1 }
+  const handleToggleMute = useCallback(() => {
+    const currentlyMuted = !settings.sfxEnabled || settings.masterVolume <= 0.005
+    if (currentlyMuted) {
+      updateSettings({
+        sfxEnabled: true,
+        masterVolume: settings.masterVolume <= 0.005 ? 0.7 : settings.masterVolume,
       })
-    },
-    [canSwitchCartLane],
-  )
-  */
+      soundEngine.configure({ sfxEnabled: true, masterVolume: Math.max(0.7, settings.masterVolume) })
+      soundEngine.playClick()
+    } else {
+      updateSettings({ sfxEnabled: false })
+    }
+  }, [settings.sfxEnabled, settings.masterVolume, updateSettings])
 
+  // Global keyboard handler across Menu, Playing, Paused, Game Over & Dev Studio
   useEffect(() => {
     const handleKeyDown = (e) => {
-      const isUpKey = e.key === 'ArrowUp' || e.code === 'KeyW'
-      const isDownKey = e.key === 'ArrowDown' || e.code === 'KeyS'
-      const isJumpKey = e.code === 'Space' || e.key === ' '
-      const isFastFallKey = e.code === 'ShiftLeft' || e.code === 'ShiftRight' || e.code === 'KeyC'
-      const isPauseKey = e.code === 'KeyP'
-      if (!isUpKey && !isDownKey && !isJumpKey && !isFastFallKey && !isPauseKey) return
       const tag = document.activeElement?.tagName
       if (tag === 'TEXTAREA' || (tag === 'INPUT' && document.activeElement.type === 'text')) {
         return
       }
       if (e.metaKey || e.ctrlKey || e.altKey) return
+
+      const isUpKey = e.key === 'ArrowUp' || e.code === 'KeyW'
+      const isDownKey = e.key === 'ArrowDown' || e.code === 'KeyS'
+      const isJumpKey = e.code === 'Space' || e.key === ' '
+      const isFastFallKey = e.code === 'ShiftLeft' || e.code === 'ShiftRight' || e.code === 'KeyC'
+      const isPauseKey = e.code === 'KeyP' || e.key === 'Escape'
+      const isEnterKey = e.key === 'Enter'
+
+      // Dev Studio sandbox controls
+      if (devStudioOpen) {
+        if (!isUpKey && !isDownKey && !isJumpKey && !isFastFallKey && !isPauseKey) return
+        e.preventDefault()
+        if (e.repeat) return
+        if (e.code === 'KeyP') {
+          setStudioPlaying((p) => !p)
+        } else if (isJumpKey) {
+          triggerSantaJump()
+        } else if (isFastFallKey) {
+          triggerSantaFastFall()
+        } else if (isUpKey || isDownKey) {
+          moveSantaLane(isUpKey ? -1 : 1)
+        }
+        return
+      }
+
+      // Close open modal on Escape
+      if (activeModal && e.key === 'Escape') {
+        e.preventDefault()
+        soundEngine.playClick()
+        setActiveModal(null)
+        return
+      }
+      if (activeModal) return
+
+      if (gamePhase === 'menu') {
+        if (isEnterKey && !e.repeat) {
+          e.preventDefault()
+          soundEngine.playStartFanfare()
+          startNewRun()
+        }
+        return
+      }
+
+      if (gamePhase === 'paused') {
+        if (isPauseKey && !e.repeat) {
+          e.preventDefault()
+          soundEngine.playClick()
+          setGamePhase('playing')
+        }
+        return
+      }
+
+      if (gamePhase === 'gameover') {
+        if (canQuickRestart && (isEnterKey || isJumpKey) && !e.repeat) {
+          e.preventDefault()
+          soundEngine.playStartFanfare()
+          startNewRun()
+        } else if (e.key === 'Escape' && !e.repeat) {
+          e.preventDefault()
+          soundEngine.playClick()
+          returnToMainMenu()
+        }
+        return
+      }
+
+      if (gamePhase !== 'playing') return
+
+      if (!isUpKey && !isDownKey && !isJumpKey && !isFastFallKey && !isPauseKey) return
       e.preventDefault()
       if (e.repeat) return
+
       if (isPauseKey) {
-        setPlaying((p) => !p)
+        soundEngine.playClick()
+        setGamePhase('paused')
       } else if (isJumpKey) {
         triggerSantaJump()
       } else if (isFastFallKey) {
         triggerSantaFastFall()
       } else {
-        // ArrowUp / W moves Santa to Top lane (-X, index - 1); ArrowDown / S moves Santa to Bottom lane (+X, index + 1)
         moveSantaLane(isUpKey ? -1 : 1)
       }
     }
+
     window.addEventListener('keydown', handleKeyDown)
     return () => window.removeEventListener('keydown', handleKeyDown)
-  }, [moveSantaLane, triggerSantaJump, triggerSantaFastFall])
+  }, [
+    devStudioOpen,
+    activeModal,
+    gamePhase,
+    canQuickRestart,
+    moveSantaLane,
+    triggerSantaJump,
+    triggerSantaFastFall,
+    startNewRun,
+    returnToMainMenu,
+  ])
+
+  // Lightweight touch-swipe support during active play (swipe up/down = lane, tap = jump!)
+  const handleTouchStart = useCallback(
+    (e) => {
+      if (!isGamePlaying || activeModal || e.touches.length === 0) return
+      const t = e.touches[0]
+      touchStartRef.current = { x: t.clientX, y: t.clientY, time: performance.now() }
+    },
+    [isGamePlaying, activeModal],
+  )
+
+  const handleTouchEnd = useCallback(
+    (e) => {
+      if (!isGamePlaying || activeModal || !touchStartRef.current || e.changedTouches.length === 0) {
+        return
+      }
+      const start = touchStartRef.current
+      touchStartRef.current = null
+      const end = e.changedTouches[0]
+      const dy = end.clientY - start.y
+      const absY = Math.abs(dy)
+      if (absY >= 32) {
+        moveSantaLane(dy < 0 ? -1 : 1)
+      } else if (performance.now() - start.time < 260) {
+        triggerSantaJump()
+      }
+    },
+    [isGamePlaying, activeModal, moveSantaLane, triggerSantaJump],
+  )
 
   const handleCameraUiChange = useCallback((patch) => {
     setCameraState((prev) => {
@@ -337,15 +743,15 @@ function App() {
   }, [])
 
   const handleCameraReset = useCallback(() => {
-    setLaneCameraEnabled(true)
+    updateSettings({ laneCameraEnabled: true })
     setCameraState((prev) => ({
       ...prev,
       resetRevision: (prev.resetRevision || 0) + 1,
     }))
-  }, [])
+  }, [updateSettings])
 
   const handleLightChange = useCallback((patch) => {
-    setLightState((prev) => ({
+    setDevLightState((prev) => ({
       ...prev,
       ...patch,
       pos: patch.pos ? [...patch.pos] : prev.pos,
@@ -353,14 +759,31 @@ function App() {
   }, [])
 
   const handleLightReset = useCallback(() => {
-    setLightState(createDefaultLightState())
+    setDevLightState(createDefaultLightState())
   }, [])
 
+  // When user picks a new Starting Biome in Options while on Main Menu, live-preview it behind the menu!
+  const handleOptionsUpdate = useCallback(
+    (patch) => {
+      updateSettings(patch)
+      if (patch.startingBiome && gamePhase === 'menu' && !devStudioOpen) {
+        handleSelectBiome(patch.startingBiome)
+      }
+    },
+    [updateSettings, gamePhase, devStudioOpen, handleSelectBiome],
+  )
+
+  const isMuted = !settings.sfxEnabled || settings.masterVolume <= 0.005
+
   return (
-    <main className="app">
+    <main
+      className="app"
+      onTouchStart={handleTouchStart}
+      onTouchEnd={handleTouchEnd}
+    >
       <Canvas
         shadows={false}
-        dpr={[1, 1.5]}
+        dpr={canvasDpr}
         camera={{ position: DEFAULT_POS, fov: DEFAULT_FOV, near: 0.1, far: 180 }}
         gl={{
           antialias: true,
@@ -370,18 +793,26 @@ function App() {
         }}
       >
         <ModelShowcaseScene
-          mode={mode}
-          playing={playing}
-          timeScale={timeScale}
-          cartSpeed={cartSpeed}
+          mode={effectiveMode}
+          playing={effectivePlaying}
+          resetSeq={runId}
+          santaInvincible={isMenuAttract}
+          allowGiftPickup={devStudioOpen || gamePhase === 'playing'}
+          trackDistance={!devStudioOpen && gamePhase === 'playing'}
+          onDistanceUpdate={setRunDistance}
+          snowCount={snowCount}
+          bloomMsaa={settings.bloomMsaa}
+          orbitEnabled={devStudioOpen}
+          timeScale={effectiveTimeScale}
+          cartSpeed={effectiveCartSpeed}
           santaDistance={santaDistance}
           cartZ={DEFAULT_CART_Z}
-          fallingGifts={fallingGifts}
-          obstaclesEnabled={obstaclesEnabled}
-          showBuildings={showBuildings}
-          showTrafficLights={showTrafficLights}
-          bloomEnabled={bloomEnabled}
-          autoCycleBiomes={autoCycleBiomes}
+          fallingGifts={devStudioOpen ? fallingGifts : true}
+          obstaclesEnabled={effectiveObstacles}
+          showBuildings={settings.showBuildings}
+          showTrafficLights={settings.showTrafficLights}
+          bloomEnabled={settings.bloomEnabled}
+          autoCycleBiomes={effectiveAutoCycle}
           biomeCommand={biomeCommand}
           onActiveBiomeChange={handleActiveBiomeChange}
           cartLaneState={cartLaneState}
@@ -396,78 +827,188 @@ function App() {
           onRiverWarningChange={setRiverWarning}
           onLaneThreatsChange={setLaneThreats}
           onGiftCollected={handleGiftCollected}
+          onGiftMissed={handleGiftMissed}
           onSantaHit={handleSantaHit}
           onSantaDodged={handleSantaDodged}
           cameraState={cameraState}
-          syncCameraUi={cameraPanelOpen}
-          laneCameraEnabled={laneCameraEnabled}
-          lightState={lightState}
+          syncCameraUi={devStudioOpen && cameraPanelOpen}
+          laneCameraEnabled={settings.laneCameraEnabled}
+          lightState={effectiveLightState}
           onCameraOrbitSync={handleCameraOrbitSync}
         />
       </Canvas>
 
-      <ShowcaseHUD
-        mode={mode}
-        onModeChange={setMode}
-        playing={playing}
-        onTogglePlaying={() => setPlaying((p) => !p)}
-        timeScale={timeScale}
-        onTimeScaleChange={setTimeScale}
-        cartSpeed={cartSpeed}
-        onCartSpeedChange={setCartSpeed}
-        santaDistance={santaDistance}
-        cartZ={DEFAULT_CART_Z}
-        onSantaDistanceChange={setSantaDistance}
-        fallingGifts={fallingGifts}
-        onToggleFallingGifts={() => setFallingGifts((v) => !v)}
-        obstaclesEnabled={obstaclesEnabled}
-        onToggleObstacles={() => setObstaclesEnabled((v) => !v)}
-        showBuildings={showBuildings}
-        onToggleBuildings={() => setShowBuildings((v) => !v)}
-        showTrafficLights={showTrafficLights}
-        onToggleTrafficLights={() => setShowTrafficLights((v) => !v)}
-        bloomEnabled={bloomEnabled}
-        onToggleBloom={() => setBloomEnabled((v) => !v)}
-        activeBiome={activeBiome}
-        autoCycleBiomes={autoCycleBiomes}
-        onToggleAutoCycleBiomes={() => setAutoCycleBiomes((v) => !v)}
-        onSelectBiome={handleSelectBiome}
-        onStreamNextBiome={handleStreamNextBiome}
-        onStreamClosedTrain={handleStreamClosedTrain}
-        onStreamCanal={handleStreamCanal}
-        santaLaneIndex={santaLaneState.index}
-        cartLaneIndex={cartLaneState.index}
-        santaJumpCount={santaJumpCount}
-        santaOnBoat={santaOnBoat}
-        trainWarning={trainWarning}
-        riverWarning={riverWarning}
-        santaStats={santaStats}
-        onMoveSantaLaneUp={() => moveSantaLane(-1)}
-        onMoveSantaLaneDown={() => moveSantaLane(1)}
-        onSantaJump={triggerSantaJump}
-        cameraState={cameraState}
-        cameraOpen={cameraPanelOpen}
-        onToggleCameraOpen={() => setCameraPanelOpen((v) => !v)}
-        laneCameraEnabled={laneCameraEnabled}
-        onToggleLaneCamera={() => setLaneCameraEnabled((v) => !v)}
-        onCameraChange={handleCameraUiChange}
-        onCameraReset={handleCameraReset}
-        lightState={lightState}
-        onLightChange={handleLightChange}
-        onLightReset={handleLightReset}
-      />
-      <ScoreHUD
-        score={giftScore.count}
-        scoreSeq={giftScore.seq}
-        mode={mode}
-        obstaclesEnabled={obstaclesEnabled}
-        laneThreats={laneThreats}
-        trainWarning={trainWarning}
-        riverWarning={riverWarning}
-        santaOnBoat={santaOnBoat}
-        hitFlash={santaStats.hitFlash}
-      />
-      <FpsCounter />
+      {/* Optional 3D Developer / Model Inspection Studio (preserves all previous preview tools!) */}
+      {devStudioOpen && (
+        <>
+          <ShowcaseHUD
+            mode={mode}
+            onModeChange={setMode}
+            playing={studioPlaying}
+            onTogglePlaying={() => setStudioPlaying((p) => !p)}
+            timeScale={studioTimeScale}
+            onTimeScaleChange={setStudioTimeScale}
+            cartSpeed={studioCartSpeed}
+            onCartSpeedChange={setStudioCartSpeed}
+            santaDistance={santaDistance}
+            cartZ={DEFAULT_CART_Z}
+            onSantaDistanceChange={setSantaDistance}
+            fallingGifts={fallingGifts}
+            onToggleFallingGifts={() => setFallingGifts((v) => !v)}
+            obstaclesEnabled={studioObstacles}
+            onToggleObstacles={() => setStudioObstacles((v) => !v)}
+            showBuildings={settings.showBuildings}
+            onToggleBuildings={() => updateSettings({ showBuildings: !settings.showBuildings })}
+            showTrafficLights={settings.showTrafficLights}
+            onToggleTrafficLights={() =>
+              updateSettings({ showTrafficLights: !settings.showTrafficLights })
+            }
+            bloomEnabled={settings.bloomEnabled}
+            onToggleBloom={() => updateSettings({ bloomEnabled: !settings.bloomEnabled })}
+            activeBiome={activeBiome}
+            autoCycleBiomes={settings.autoCycleBiomes}
+            onToggleAutoCycleBiomes={() =>
+              updateSettings({ autoCycleBiomes: !settings.autoCycleBiomes })
+            }
+            onSelectBiome={handleSelectBiome}
+            onStreamNextBiome={handleStreamNextBiome}
+            onStreamClosedTrain={handleStreamClosedTrain}
+            onStreamCanal={handleStreamCanal}
+            santaLaneIndex={santaLaneState.index}
+            cartLaneIndex={cartLaneState.index}
+            santaJumpCount={santaJumpCount}
+            santaOnBoat={santaOnBoat}
+            trainWarning={trainWarning}
+            riverWarning={riverWarning}
+            santaStats={santaStats}
+            onMoveSantaLaneUp={() => moveSantaLane(-1)}
+            onMoveSantaLaneDown={() => moveSantaLane(1)}
+            onSantaJump={triggerSantaJump}
+            cameraState={cameraState}
+            cameraOpen={cameraPanelOpen}
+            onToggleCameraOpen={() => setCameraPanelOpen((v) => !v)}
+            laneCameraEnabled={settings.laneCameraEnabled}
+            onToggleLaneCamera={() =>
+              updateSettings({ laneCameraEnabled: !settings.laneCameraEnabled })
+            }
+            onCameraChange={handleCameraUiChange}
+            onCameraReset={handleCameraReset}
+            lightState={devLightState}
+            onLightChange={handleLightChange}
+            onLightReset={handleLightReset}
+          />
+          <button
+            type="button"
+            className="toon-btn toon-btn-red toon-btn-sm dev-studio-exit-btn"
+            onClick={() => {
+              soundEngine.playClick()
+              returnToMainMenu()
+            }}
+          >
+            ← Back to Game Menu
+          </button>
+        </>
+      )}
+
+      {/* Live Cel-Shaded Gameplay HUD (during active play, crash beat, or Dev Studio chase preview) */}
+      {(devStudioOpen || gamePhase === 'playing' || gamePhase === 'crashing') && (
+        <ScoreHUD
+          score={giftScore.count}
+          scoreSeq={giftScore.seq}
+          distance={runDistance}
+          combo={giftScore.combo}
+          bestScore={records.bestScore}
+          activeBiome={activeBiome}
+          mode={effectiveMode}
+          isGameMode={!devStudioOpen}
+          obstaclesEnabled={effectiveObstacles}
+          showLaneAlerts={settings.showLaneAlerts}
+          showControlHints={settings.showControlHints}
+          showFps={settings.showFps}
+          isMuted={isMuted}
+          laneThreats={laneThreats}
+          trainWarning={trainWarning}
+          riverWarning={riverWarning}
+          santaOnBoat={santaOnBoat}
+          hitFlash={santaStats.hitFlash}
+          onPause={() => setGamePhase('paused')}
+          onToggleMute={handleToggleMute}
+        />
+      )}
+
+      {/* Comic Cel-Shaded Impact Burst right when Santa collides before Game Over modal pops in */}
+      {isCrashing && (
+        <div className="impact-burst-overlay" role="status" aria-live="assertive">
+          <div className="impact-comic-word">{getImpactWord(crashReason)}</div>
+        </div>
+      )}
+
+      {/* Main Title Menu on Site Start */}
+      {!devStudioOpen && gamePhase === 'menu' && !activeModal && (
+        <MainMenu
+          settings={settings}
+          records={records}
+          onPlay={startNewRun}
+          onOpenHowToPlay={() => setActiveModal('howtoplay')}
+          onOpenOptions={() => setActiveModal('options')}
+          onOpenDevStudio={openDevStudio}
+          onToggleMute={handleToggleMute}
+        />
+      )}
+
+      {/* Pause Menu */}
+      {!devStudioOpen && gamePhase === 'paused' && !activeModal && (
+        <PauseModal
+          score={giftScore.count}
+          distance={runDistance}
+          dodged={santaStats.dodged}
+          biomeLabel={BIOME_LABELS[activeBiome] || 'Winter Road'}
+          onResume={() => setGamePhase('playing')}
+          onRestart={startNewRun}
+          onOpenHowToPlay={() => setActiveModal('howtoplay')}
+          onOpenOptions={() => setActiveModal('options')}
+          onQuitToMenu={returnToMainMenu}
+        />
+      )}
+
+      {/* Game Over Summary Screen */}
+      {!devStudioOpen && gamePhase === 'gameover' && !activeModal && (
+        <GameOverModal
+          crashReason={crashReason}
+          score={giftScore.count}
+          distance={runDistance}
+          dodged={santaStats.dodged}
+          maxCombo={giftScore.maxCombo}
+          records={records}
+          isNewBestScore={runResultFlags.isNewBestScore}
+          isNewBestDistance={runResultFlags.isNewBestDistance}
+          canQuickRestart={canQuickRestart}
+          onPlayAgain={startNewRun}
+          onOpenOptions={() => setActiveModal('options')}
+          onMainMenu={returnToMainMenu}
+        />
+      )}
+
+      {/* Shared Modals: How to Play & Options (accessible from Main Menu, Pause & Game Over!) */}
+      {!devStudioOpen && activeModal === 'howtoplay' && (
+        <HowToPlayModal
+          onClose={() => setActiveModal(null)}
+          onPlayNow={gamePhase === 'menu' ? startNewRun : null}
+        />
+      )}
+
+      {!devStudioOpen && activeModal === 'options' && (
+        <OptionsModal
+          settings={settings}
+          onUpdateSettings={handleOptionsUpdate}
+          onApplyGraphicsPreset={applyGraphicsPreset}
+          onResetSettings={resetSettings}
+          onOpenDevStudio={gamePhase === 'menu' ? openDevStudio : null}
+          onClose={() => setActiveModal(null)}
+        />
+      )}
+
+      <FpsCounter visible={settings.showFps} />
     </main>
   )
 }

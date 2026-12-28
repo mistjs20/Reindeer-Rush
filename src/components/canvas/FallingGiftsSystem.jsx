@@ -154,9 +154,12 @@ export function FallingGiftsSystem({
   roadProfileRef = null,
   cartSpeed = 6.0,
   playing = true,
+  resetSeq = 0,
+  allowPickup = true,
   timeScale = 1.0,
   enabled = true,
   onGiftCollected = null,
+  onGiftMissed = null,
 }) {
   const { scene } = useGLTF(ASSETS.models.gift, DRACO_DECODER_PATH)
 
@@ -294,6 +297,14 @@ export function FallingGiftsSystem({
   const lastSleighLandSeqRef = useRef(0)
   const lastComboRef = useRef(-1)
   const clearedOnceRef = useRef(false)
+  const lastResetSeqRef = useRef(resetSeq)
+  const pendingResetRef = useRef(false)
+
+  useEffect(() => {
+    if (resetSeq === lastResetSeqRef.current) return
+    lastResetSeqRef.current = resetSeq
+    pendingResetRef.current = true
+  }, [resetSeq])
 
   useFrame((_, rawDelta) => {
     if (!parts) return
@@ -375,6 +386,27 @@ export function FallingGiftsSystem({
       if (puffOutInst) puffOutInst.instanceMatrix.needsUpdate = true
       if (sparkleInst) sparkleInst.instanceMatrix.needsUpdate = true
       clearedOnceRef.current = true
+    }
+
+    if (pendingResetRef.current) {
+      pendingResetRef.current = false
+      for (let i = 0; i < GIFT_POOL_SIZE; i += 1) {
+        gifts[i].active = false
+        gifts[i].phase = 'idle'
+        hideGiftSlot(i)
+      }
+      for (let i = 0; i < SPARKLE_POOL_SIZE; i += 1) {
+        sparkles[i].active = false
+        if (sparkleInst) sparkleInst.setMatrixAt(i, ZERO_MAT)
+      }
+      boxInst.instanceMatrix.needsUpdate = true
+      ribInst.instanceMatrix.needsUpdate = true
+      if (boxOutInst) boxOutInst.instanceMatrix.needsUpdate = true
+      if (bowInst) bowInst.instanceMatrix.needsUpdate = true
+      if (bowOutInst) bowOutInst.instanceMatrix.needsUpdate = true
+      if (haloInst) haloInst.instanceMatrix.needsUpdate = true
+      if (sparkleInst) sparkleInst.instanceMatrix.needsUpdate = true
+      spawnTimerRef.current = 0.75
     }
 
     if (!enabled) {
@@ -810,8 +842,8 @@ export function FallingGiftsSystem({
         }
       }
 
-      // 3b. Santa touch / magnet pickup check (works in both falling & floating phases!)
-      if (hasSanta && (slot.phase === 'floating' || (slot.phase === 'falling' && slot.age > SLIP_DURATION + 0.1))) {
+      // 3b. Santa touch / magnet pickup check (disabled while on Title Menu so attract mode never scores!)
+      if (allowPickup && hasSanta && (slot.phase === 'floating' || (slot.phase === 'falling' && slot.age > SLIP_DURATION + 0.1))) {
         const dx = santaX - slot.pos.x
         const dz = santaZ - slot.pos.z
         const distXZ = Math.hypot(dx, dz)
@@ -847,6 +879,9 @@ export function FallingGiftsSystem({
         finalScale = slot.baseScale * Math.min(fadeByAge, fadeByDist)
 
         if (finalScale <= 0.01 || slot.age >= slot.maxAge || distBehind >= MAX_DISTANCE_BEHIND) {
+          if (allowPickup && slot.phase === 'floating' && onGiftMissed) {
+            onGiftMissed()
+          }
           slot.active = false
           slot.phase = 'idle'
           hideGiftSlot(i)

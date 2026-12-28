@@ -1,12 +1,14 @@
 import { useEffect, useRef } from 'react'
 
 /**
- * Lightweight zero-re-render FPS overlay in crisp yellow text at the top-right corner.
+ * Lightweight zero-re-render FPS overlay in crisp yellow text at the top-right corner,
+ * styled with a bold toon ink outline matching the game's cel-shaded UI.
  */
-export function FpsCounter() {
+export function FpsCounter({ visible = true }) {
   const labelRef = useRef(null)
 
   useEffect(() => {
+    if (!visible) return undefined
     let rafId = 0
     let frames = 0
     let lastSampleTime = performance.now()
@@ -27,10 +29,12 @@ export function FpsCounter() {
 
     rafId = requestAnimationFrame(tick)
     return () => cancelAnimationFrame(rafId)
-  }, [])
+  }, [visible])
+
+  if (!visible) return null
 
   return (
-    <div ref={labelRef} className="fps-counter" aria-live="off">
+    <div ref={labelRef} className="fps-counter-toon" aria-live="off">
       -- FPS
     </div>
   )

@@ -97,6 +97,7 @@ export function RailwayCrossingSystem({
   santaPhysicsRef = null,
   cartZ = 0.6,
   playing = true,
+  resetSeq = 0,
   cartSpeed = 6.0,
   timeScale = 1.0,
   enabled = true,
@@ -224,6 +225,17 @@ export function RailwayCrossingSystem({
   const blinkClockRef = useRef(0)
   const lastWarningRef = useRef(false)
   const runtimeStateRef = useRef(new Map())
+  const lastResetSeqRef = useRef(resetSeq)
+
+  useEffect(() => {
+    if (resetSeq === lastResetSeqRef.current) return
+    lastResetSeqRef.current = resetSeq
+    runtimeStateRef.current.clear()
+    if (lastWarningRef.current) {
+      lastWarningRef.current = false
+      if (onTrainWarningChange) onTrainWarningChange(false)
+    }
+  }, [resetSeq, onTrainWarningChange])
 
   useFrame((_, rawDelta) => {
     if (!poolModels) return
@@ -405,7 +417,12 @@ export function RailwayCrossingSystem({
               const santaJumpY = santaPhys.jumpY || 0
               if (overlapsCar && !santaPhys.invulnerable && santaJumpY < TRAIN_CLEAR_HEIGHT) {
                 st.santaHit = true
-                if (onSantaHit) onSantaHit()
+                if (onSantaHit) {
+                  onSantaHit({
+                    type: 'train',
+                    label: 'Commuter Express Train',
+                  })
+                }
               }
             } else if (!st.santaCleared && c.z < santaPhys.z - 1.35) {
               st.santaCleared = true

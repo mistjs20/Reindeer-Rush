@@ -168,6 +168,7 @@ function CameraRig({
   cameraState,
   syncCameraUi = false,
   onOrbitSync,
+  orbitEnabled = true,
   laneCameraEnabled = true,
   targetLaneIndex = 0,
   hitSeq = 0,
@@ -596,6 +597,7 @@ function CameraRig({
     <OrbitControls
       ref={controlsRef}
       makeDefault
+      enabled={orbitEnabled}
       target={DEFAULT_CAMERA_TARGET}
       minDistance={2.2}
       maxDistance={35}
@@ -825,6 +827,33 @@ function ShadowMapToggleSync({ enabled }) {
   return null
 }
 
+function RunDistanceTracker({ active, playing, cartSpeed, timeScale, resetSeq, onDistanceUpdate }) {
+  const accumRef = useRef(0)
+  const lastIntRef = useRef(0)
+  const lastResetRef = useRef(resetSeq)
+
+  useEffect(() => {
+    if (resetSeq === lastResetRef.current) return
+    lastResetRef.current = resetSeq
+    accumRef.current = 0
+    lastIntRef.current = 0
+    if (onDistanceUpdate) onDistanceUpdate(0)
+  }, [resetSeq, onDistanceUpdate])
+
+  useFrame((_, rawDelta) => {
+    if (!active || !playing) return
+    const dt = Math.min(rawDelta, 0.05) * timeScale
+    accumRef.current += Math.max(0, cartSpeed) * dt
+    const meters = Math.floor(accumRef.current)
+    if (meters !== lastIntRef.current) {
+      lastIntRef.current = meters
+      if (onDistanceUpdate) onDistanceUpdate(meters)
+    }
+  })
+
+  return null
+}
+
 /**
  * Preview scene showcasing all individual Draco GLB models (`santa.glb`,
  * `grinch.glb`, `reindeer-sleigh.glb`, `gift.glb`) plus modular multi-biome
@@ -834,6 +863,14 @@ function ShadowMapToggleSync({ enabled }) {
 export function ModelShowcaseScene({
   mode = 'chase',
   playing = true,
+  resetSeq = 0,
+  santaInvincible = false,
+  allowGiftPickup = true,
+  trackDistance = false,
+  onDistanceUpdate = null,
+  snowCount = 520,
+  bloomMsaa = 2,
+  orbitEnabled = true,
   timeScale = 1,
   cartSpeed = 6.0,
   santaDistance = 5.5,
@@ -858,6 +895,7 @@ export function ModelShowcaseScene({
   onRiverWarningChange = null,
   onLaneThreatsChange = null,
   onGiftCollected = null,
+  onGiftMissed = null,
   onSantaHit = null,
   onSantaDodged = null,
   cameraState = null,
@@ -983,7 +1021,21 @@ export function ModelShowcaseScene({
         cartZ={activeCartZ}
       />
 
-      <WinterSnowfall playing={playing} cartSpeed={scrollStreet ? cartSpeed : 1.2} timeScale={timeScale} />
+      <WinterSnowfall
+        playing={playing}
+        cartSpeed={scrollStreet ? cartSpeed : 1.2}
+        timeScale={timeScale}
+        snowCount={snowCount}
+      />
+
+      <RunDistanceTracker
+        active={trackDistance}
+        playing={playing}
+        cartSpeed={cartSpeed}
+        timeScale={timeScale}
+        resetSeq={resetSeq}
+        onDistanceUpdate={onDistanceUpdate}
+      />
 
       <Suspense fallback={null}>
         <EnvironmentModel
@@ -1026,6 +1078,7 @@ export function ModelShowcaseScene({
           santaPhysicsRef={mode === 'chase' ? santaPhysicsRef : null}
           cartZ={activeCartZ}
           playing={playing}
+          resetSeq={resetSeq}
           cartSpeed={cartSpeed}
           timeScale={timeScale}
           enabled={mode === 'chase' || mode === 'sleigh'}
@@ -1071,6 +1124,8 @@ export function ModelShowcaseScene({
             {/* Player-controlled Santa running right behind the sleigh (ArrowUp/Down, W/S, Space x2, Shift Fast-Fall) */}
             <SantaModel
               playing={playing}
+              resetSeq={resetSeq}
+              invincible={santaInvincible}
               timeScale={timeScale}
               cartSpeed={cartSpeed}
               laneState={santaLaneState}
@@ -1154,6 +1209,7 @@ export function ModelShowcaseScene({
         <TrafficSystem
           enabled={obstaclesEnabled && (mode === 'chase' || mode === 'sleigh')}
           playing={playing}
+          resetSeq={resetSeq}
           cartSpeed={cartSpeed}
           timeScale={timeScale}
           cartZ={activeCartZ}
@@ -1175,15 +1231,19 @@ export function ModelShowcaseScene({
           roadProfileRef={roadProfileRef}
           cartSpeed={cartSpeed}
           playing={playing}
+          resetSeq={resetSeq}
+          allowPickup={allowGiftPickup}
           timeScale={timeScale}
           enabled={fallingGifts && showSleigh}
           onGiftCollected={mode === 'chase' ? onGiftCollected : null}
+          onGiftMissed={mode === 'chase' ? onGiftMissed : null}
         />
       </Suspense>
 
       <CameraRig
         cameraState={cameraState}
         syncCameraUi={syncCameraUi}
+        orbitEnabled={orbitEnabled}
         onOrbitSync={onCameraOrbitSync}
         laneCameraEnabled={laneCameraEnabled}
         targetLaneIndex={
@@ -1204,7 +1264,7 @@ export function ModelShowcaseScene({
 
       {/* Selective Kawase Mipmap HDR Bloom targeting ONLY genuine light sources (> threshold luminance) */}
       {bloomEnabled && (
-        <EffectComposer multisampling={2} frameBufferType={THREE.HalfFloatType}>
+        <EffectComposer key={`msaa-${bloomMsaa}`} multisampling={bloomMsaa} frameBufferType={THREE.HalfFloatType}>
           <Bloom
             mipmapBlur
             levels={5}

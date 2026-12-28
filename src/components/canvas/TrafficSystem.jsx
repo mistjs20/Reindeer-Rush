@@ -35,6 +35,14 @@ const SANTA_HALF_WIDTH = 0.36
 // Uniform 80% scale factor matching `scripts/build-vehicles-blend.py` (+11% larger than 0.72!)
 const VEH_S = 0.8
 
+const VEHICLE_LABELS = {
+  taxi: 'Yuki Winter Taxi',
+  keiTruck: 'Snow Kei Truck',
+  keiVan: 'Winter Delivery Van',
+  bike: 'Delivery Motorbike',
+  cart: 'Ramen Street Cart',
+}
+
 /**
  * Biome-specific oncoming traffic rules:
  *  - City:   Cars (`taxi`, `keiTruck`) & Vans (`keiVan`) ONLY
@@ -326,6 +334,7 @@ function pickAvailableSlotForBiome(pool, allowedKeys) {
 export function TrafficSystem({
   enabled = true,
   playing = true,
+  resetSeq = 0,
   cartSpeed = 6.0,
   timeScale = 1.0,
   cartZ = 0.6,
@@ -437,10 +446,34 @@ export function TrafficSystem({
   const committedCartLaneRef = useRef(cartLaneIndex)
   const cartSwitchCooldownRef = useRef(0)
   const lastThreatMaskRef = useRef(0)
+  const lastResetSeqRef = useRef(resetSeq)
 
   useEffect(() => {
     committedCartLaneRef.current = cartLaneIndex
   }, [cartLaneIndex])
+
+  useEffect(() => {
+    if (resetSeq === lastResetSeqRef.current) return
+    lastResetSeqRef.current = resetSeq
+    const pool = poolRef.current
+    if (pool) {
+      for (let i = 0; i < pool.length; i += 1) {
+        pool[i].active = false
+        pool[i].hitBySanta = false
+        pool[i].countedDodged = false
+        pool[i].hitJoltTimer = 0
+        const grp = rootRefs.current[i]
+        if (grp) grp.visible = false
+      }
+    }
+    spawnDistCountdownRef.current = 18.0
+    prevSafeLanesRef.current = [-1, 0, 1]
+    cartSwitchCooldownRef.current = 0
+    if (onLaneThreatsChange && lastThreatMaskRef.current !== 0) {
+      lastThreatMaskRef.current = 0
+      onLaneThreatsChange(0)
+    }
+  }, [resetSeq, onLaneThreatsChange])
 
   useFrame((_, rawDelta) => {
     if (!poolVisuals.items.length) return
@@ -752,7 +785,13 @@ export function TrafficSystem({
           o.hitBySanta = true
           o.hitJoltTimer = 0.45
           o.hitPushSign = o.x >= santaPhys.x ? 1 : -1
-          if (onSantaHit) onSantaHit()
+          if (onSantaHit) {
+            onSantaHit({
+              type: 'vehicle',
+              vehicleKey: sp.key,
+              label: VEHICLE_LABELS[sp.key] || 'Oncoming Vehicle',
+            })
+          }
         } else if (!o.countedDodged && o.z < santaPhys.z - (sp.halfLen + SANTA_HALF_LENGTH + 0.4)) {
           o.countedDodged = true
           if (onSantaDodged) onSantaDodged()

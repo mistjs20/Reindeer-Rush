@@ -93,6 +93,8 @@ function buildSplitSantaClips(sourceClips, baseRunName) {
 export function SantaModel({
   actionName = 'Santa_Run',
   playing = true,
+  resetSeq = 0,
+  invincible = false,
   timeScale = 1,
   cartSpeed = 6.0,
   laneState = null,
@@ -135,6 +137,8 @@ export function SantaModel({
   const lastHandledJumpSeqRef = useRef(jumpSeq)
   const lastHandledFastFallSeqRef = useRef(fastFallSeq)
   const lastHandledHitSeqRef = useRef(hitSeq)
+  const lastHandledResetSeqRef = useRef(resetSeq)
+  const pendingResetRef = useRef(false)
   const hitTimerRef = useRef(0)
   const invulnTimerRef = useRef(0)
   const jumpBufferRef = useRef(0)
@@ -251,6 +255,38 @@ export function SantaModel({
     }
   }, [mixer, actions, upperRunKey, playing, timeScale])
 
+  // Flag a clean full physics & animation reset whenever a fresh run starts (`resetSeq`)
+  useEffect(() => {
+    if (resetSeq === lastHandledResetSeqRef.current) return
+    lastHandledResetSeqRef.current = resetSeq
+    pendingResetRef.current = true
+    hitTimerRef.current = 0
+    invulnTimerRef.current = 0
+    jumpBufferRef.current = 0
+    fastFallQueuedRef.current = false
+
+    if (activeJumpClipRef.current) {
+      activeJumpClipRef.current.fadeOut(0.08)
+      activeJumpClipRef.current = null
+    }
+    if (activeLaneClipRef.current) {
+      activeLaneClipRef.current.fadeOut(0.08)
+      activeLaneClipRef.current = null
+    }
+    const legsAct = actions.Santa_Run_Legs || null
+    const runAct = upperRunKey ? actions[upperRunKey] : null
+    if (legsAct) {
+      legsAct.reset().setLoop(THREE.LoopRepeat, Infinity).setEffectiveWeight(1)
+      legsAct.setEffectiveTimeScale(playing ? timeScale : 0)
+      legsAct.play()
+    }
+    if (runAct) {
+      runAct.reset().setLoop(THREE.LoopRepeat, Infinity).setEffectiveWeight(1)
+      runAct.setEffectiveTimeScale(playing ? timeScale : 0)
+      runAct.play()
+    }
+  }, [resetSeq, actions, upperRunKey, playing, timeScale])
+
   // Trigger comic stumble, blink recoil & post-hit invulnerability frames whenever Santa hits an obstacle
   useEffect(() => {
     if (hitSeq === lastHandledHitSeqRef.current) return
@@ -294,6 +330,34 @@ export function SantaModel({
     const targetX = baseX + targetLane * LANE_WIDTH
 
     const p = physRef.current
+
+    if (pendingResetRef.current) {
+      pendingResetRef.current = false
+      p.x = baseX
+      p.velX = 0
+      p.accelSmooth = 0
+      p.yawSmooth = 0
+      p.bankSmooth = 0
+      p.slopePitchSmooth = 0
+      p.jumpY = 0
+      p.velY = 0
+      p.jumpCount = 0
+      p.grounded = true
+      p.onBoat = false
+      p.overWater = false
+      p.supportY = 0
+      p.activeBoatKey = null
+      p.waterSplashCooldown = 0
+      p.coyoteTimer = 0
+      if (onJumpStateChange && p.lastReportedJumpCount !== 0) {
+        p.lastReportedJumpCount = 0
+        onJumpStateChange(0)
+      }
+      if (onBoatStateChange && p.lastReportedOnBoat) {
+        p.lastReportedOnBoat = false
+        onBoatStateChange(false)
+      }
+    }
 
     if (playing) {
       const dt = Math.min(rawDelta, 0.05) * timeScale
@@ -571,9 +635,14 @@ export function SantaModel({
             if (activeCanalRuntime?.triggerSplash) {
               activeCanalRuntime.triggerSplash(p.x, baseZ)
             }
-            if (p.waterSplashCooldown <= 0 && invulnTimerRef.current <= 0) {
+            if (!invincible && p.waterSplashCooldown <= 0 && invulnTimerRef.current <= 0) {
               p.waterSplashCooldown = 0.85
-              if (onSantaHit) onSantaHit()
+              if (onSantaHit) {
+                onSantaHit({
+                  type: 'water',
+                  label: 'Icy Winter Canal',
+                })
+              }
             }
             enterJumpAnim(false)
           }
@@ -644,7 +713,7 @@ export function SantaModel({
       out.onBoat = p.onBoat
       out.overWater = p.overWater
       out.supportY = p.supportY
-      out.invulnerable = invulnTimerRef.current > 0
+      out.invulnerable = invincible || invulnTimerRef.current > 0
       out.jumpBurstSeq = p.jumpBurstSeq
       out.doubleJumpBurstSeq = p.doubleJumpBurstSeq
     }
