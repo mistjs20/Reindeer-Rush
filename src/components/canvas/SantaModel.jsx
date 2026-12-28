@@ -14,8 +14,9 @@ const LANE_WIDTH = (SHARED_ROAD_HALF_WIDTH * 2) / 3
 const SANTA_STIFFNESS = 52.0
 const SANTA_DAMPING = 14.2
 
-// Playback speed multiplier for the 1.25s (31-frame) Blender lane-change clips (~0.98s full weave)
-const SANTA_LANE_CLIP_SPEED = 1.28
+// Playback speed multiplier for the 1.25s (31-frame) Blender lane-change clips (~0.88s full weave
+// aligned tightly with Santa's ~0.60s lateral lane crossing + brief follow-through settle)
+const SANTA_LANE_CLIP_SPEED = 1.42
 
 // Brief stumble & blink feedback duration after hitting an obstacle cube
 const HIT_RECOIL_DURATION = 0.62
@@ -198,6 +199,7 @@ export function SantaModel({
   const physRef = useRef({
     x: position[0] || 0,
     velX: 0,
+    accelSmooth: 0,
     yawSmooth: 0,
     bankSmooth: 0,
     slopePitchSmooth: 0,
@@ -230,11 +232,16 @@ export function SantaModel({
         p.velX = 0
       }
 
-      // 2. Gentle diagonal heading & banking roll complementing Blender's upper-body lean
-      const speedRef = Math.max(5.5, cartSpeed)
-      const targetYaw = THREE.MathUtils.clamp(Math.atan2(p.velX, speedRef) * 0.22, -0.24, 0.24)
-      const targetBank = THREE.MathUtils.clamp(-p.velX * 0.014, -0.11, 0.11)
-      const lerpAmt = Math.min(1, dt * 12.0)
+      // 2. Real physics-driven diagonal steering + VERY subtle acceleration-driven micro-bank!
+      //    - Heading follows Santa's actual diagonal velocity vector (~10 deg max, crisp & athletic).
+      //    - Lateral body lean follows filtered lateral ACCELERATION (F = m*a), NOT constant velocity:
+      //      brief ~2.2 deg push-off lean into the turn -> nearly upright mid-glide -> micro braking catch!
+      const speedRef = Math.max(6.5, cartSpeed * 1.15)
+      const targetYaw = THREE.MathUtils.clamp(Math.atan2(p.velX, speedRef) * 0.28, -0.18, 0.18)
+      const accelClamped = THREE.MathUtils.clamp(accelX, -42.0, 42.0)
+      p.accelSmooth += (accelClamped - p.accelSmooth) * Math.min(1, dt * 8.5)
+      const targetBank = THREE.MathUtils.clamp(-p.accelSmooth * 0.0011, -0.042, 0.042)
+      const lerpAmt = Math.min(1, dt * 11.0)
       p.yawSmooth += (targetYaw - p.yawSmooth) * lerpAmt
       p.bankSmooth += (targetBank - p.bankSmooth) * lerpAmt
 
