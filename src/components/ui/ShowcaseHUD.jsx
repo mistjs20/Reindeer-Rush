@@ -258,7 +258,7 @@ export function ShowcaseHUD({
             className={`hud-btn ${obstaclesEnabled ? 'hud-btn-active' : ''}`}
             onClick={onToggleObstacles}
           >
-            Obstacles: {obstaclesEnabled ? 'ON' : 'OFF'}
+            Traffic: {obstaclesEnabled ? 'ON' : 'OFF'}
           </button>
         )}
         <button

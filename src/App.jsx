@@ -167,7 +167,7 @@ function App() {
   }, [])
 
   // --- Commented out: Manual keyboard ArrowUp/ArrowDown lane shifting for Reindeer + Cart ---
-  // The reindeer cart now shifts lanes AUTOMATICALLY to dodge oncoming lane cube obstacles;
+  // The reindeer cart now shifts lanes AUTOMATICALLY to dodge oncoming road traffic;
   // keyboard ArrowUp / ArrowDown now controls the player's Santa character instead!
   /*
   const canSwitchCartLane = playing && (mode === 'chase' || mode === 'sleigh')

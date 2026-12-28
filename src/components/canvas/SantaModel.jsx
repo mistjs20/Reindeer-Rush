@@ -18,11 +18,11 @@ const SANTA_DAMPING = 14.2
 // aligned tightly with Santa's ~0.60s lateral lane crossing + brief follow-through settle)
 const SANTA_LANE_CLIP_SPEED = 1.42
 
-// Brief stumble & blink feedback duration after hitting an obstacle cube
+// Brief stumble & blink feedback duration after hitting an oncoming vehicle
 const HIT_RECOIL_DURATION = 0.62
 
 // Arcade Single-Jump + Mid-Air Double-Jump physics calibration:
-// - Single Jump (Space x1): V1 = 9.40 m/s, G = -26.0 m/s² -> peak 1.70m (clears 1.15m cubes, too low for 2.04m train!)
+// - Single Jump (Space x1): V1 = 9.40 m/s, G = -26.0 m/s² -> peak 1.70m (clears oncoming cars/bikes/carts, too low for 2.04m train!)
 // - Double Jump (Space x2 mid-air): V2 = 10.35 m/s -> boosts +2.06m to 3.05–3.76m (cleanly clears 2.04m train!)
 const JUMP_GRAVITY = -26.0
 const JUMP_V1 = 9.4

@@ -233,8 +233,15 @@ function createNgToonMaterial(name, entry) {
   })
 
   // Crisp anime cel shading with subtle organic fur contour on reindeer legs/ears
-  // (matches Mat_Reindeer_Coat seamlessly so body & legs share identical crisp toon shading)
+  // and glossy dual-lobe automotive clearcoat / diagonal anime windshield reflections on vehicles!
   const isReindeerFur = name === 'Mat_Reindeer_Fur' || name === 'Mat_Reindeer_Cream'
+  const isVehicleGlass = name === 'Mat_Veh_Glass'
+  const isVehiclePaint =
+    name.startsWith('Mat_Veh_') &&
+    !isVehicleGlass &&
+    name !== 'Mat_Veh_Rubber' &&
+    name !== 'Mat_Veh_Snow' &&
+    name !== 'Mat_Veh_CartWood'
 
   mat.onBeforeCompile = (shader) => {
     shader.uniforms.uBaseColor = { value: linearColor(entry.baseColor) }
@@ -246,9 +253,62 @@ function createNgToonMaterial(name, entry) {
     shader.uniforms.uSpecRoughness = { value: entry.specularRoughness }
     shader.uniforms.uShadowThreshold = { value: entry.shadowThreshold }
 
+    let evalGlsl = /* glsl */ `
+float rrFwForm = max( fwidth( rrDiffuseLum ) * 0.85, 0.012 );
+float rrFormLit = smoothstep( uShadowThreshold - rrFwForm, uShadowThreshold + rrFwForm, rrDiffuseLum );
+float lit = min( rrFormLit, rrCastLit );
+vec3 col = mix( uShadowColor, uBaseColor, lit );
+float specMask = smoothstep( 0.56, 0.62, rrSpecPeak ) * uSpecStrength;
+col = mix( col, uHighlightColor, specMask );
+float rimMask = smoothstep( 0.66, 0.72, rrRimFacing ) * lit * uRimStrength;
+col = mix( col, uRimColor, rimMask );
+rrFinalColor = col;`
+
+    if (isReindeerFur) {
+      evalGlsl = /* glsl */ `
+float rrFwForm = max( fwidth( rrDiffuseLum ) * 0.9, 0.024 );
+float rrFormLit = smoothstep( uShadowThreshold + 0.05 - rrFwForm, uShadowThreshold + 0.05 + rrFwForm, rrDiffuseLum );
+float lit = min( rrFormLit, rrCastLit );
+vec3 col = mix( uShadowColor, uBaseColor, lit );
+float specMask = smoothstep( 0.56, 0.62, rrSpecPeak ) * uSpecStrength;
+col = mix( col, uHighlightColor, specMask );
+float rimMask = smoothstep( 0.64, 0.74, rrRimFacing ) * lit * uRimStrength;
+col = mix( col, uRimColor, rimMask );
+rrFinalColor = col;`
+    } else if (isVehicleGlass) {
+      evalGlsl = /* glsl */ `
+float rrFwForm = max( fwidth( rrDiffuseLum ) * 0.85, 0.015 );
+float rrFormLit = smoothstep( uShadowThreshold - rrFwForm, uShadowThreshold + rrFwForm, rrDiffuseLum );
+float lit = min( rrFormLit, rrCastLit );
+// Deep midnight anime glass with crisp diagonal sky-reflection sheen bands!
+vec3 col = mix( uShadowColor, uBaseColor, lit );
+float diagCoord = vRestBlenderPos.x * 0.95 + vRestBlenderPos.z * 1.45 - vRestBlenderPos.y * 0.35 + dot( geometryViewDir, vec3( 0.25, 0.18, 0.12 ) );
+float bandWide = smoothstep( 0.56, 0.61, fract( diagCoord * 0.72 ) ) * ( 1.0 - smoothstep( 0.74, 0.79, fract( diagCoord * 0.72 ) ) );
+float bandThin = smoothstep( 0.83, 0.86, fract( diagCoord * 0.72 ) ) * ( 1.0 - smoothstep( 0.89, 0.92, fract( diagCoord * 0.72 ) ) );
+col = mix( col, uHighlightColor, bandWide * 0.24 + bandThin * 0.44 );
+float specMask = smoothstep( 0.42, 0.48, rrSpecPeak ) * uSpecStrength;
+col = mix( col, uHighlightColor, specMask );
+float rimMask = smoothstep( 0.56, 0.68, rrRimFacing ) * uRimStrength;
+col = mix( col, uRimColor, rimMask * 0.75 );
+rrFinalColor = col;`
+    } else if (isVehiclePaint) {
+      evalGlsl = /* glsl */ `
+float rrFwForm = max( fwidth( rrDiffuseLum ) * 0.85, 0.012 );
+float rrFormLit = smoothstep( uShadowThreshold - rrFwForm, uShadowThreshold + rrFwForm, rrDiffuseLum );
+float lit = min( rrFormLit, rrCastLit );
+vec3 col = mix( uShadowColor, uBaseColor, lit );
+// Dual-lobe glossy anime automotive clearcoat: soft roof/hood sheen + sharp pinpoint highlight!
+float coatSheen = smoothstep( 0.28, 0.36, rrSpecPeak ) * uSpecStrength * 0.34;
+float coatGlint = smoothstep( 0.58, 0.64, rrSpecPeak ) * uSpecStrength;
+col = mix( col, uHighlightColor, clamp( coatSheen + coatGlint, 0.0, 0.92 ) );
+float rimMask = smoothstep( 0.58, 0.68, rrRimFacing ) * ( 0.35 + 0.65 * lit ) * uRimStrength;
+col = mix( col, uRimColor, rimMask );
+rrFinalColor = col;`
+    }
+
     patchToonLightPipeline(shader, {
-      needsRestPos: false,
-      diffuseWrap: isReindeerFur ? 0.16 : 0.0,
+      needsRestPos: isVehicleGlass,
+      diffuseWrap: isReindeerFur ? 0.16 : isVehiclePaint ? 0.06 : 0.0,
       ambientWeight: isReindeerFur ? 0.15 : 0.12,
       extraUniformDecls: /* glsl */ `
 uniform vec3 uBaseColor;
@@ -260,31 +320,15 @@ uniform float uSpecStrength;
 uniform float uSpecRoughness;
 uniform float uShadowThreshold;`,
       specRoughnessExpr: 'uSpecRoughness',
-      evalColorGlsl: isReindeerFur
-        ? /* glsl */ `
-float rrFwForm = max( fwidth( rrDiffuseLum ) * 0.9, 0.024 );
-float rrFormLit = smoothstep( uShadowThreshold + 0.05 - rrFwForm, uShadowThreshold + 0.05 + rrFwForm, rrDiffuseLum );
-float lit = min( rrFormLit, rrCastLit );
-vec3 col = mix( uShadowColor, uBaseColor, lit );
-float specMask = smoothstep( 0.56, 0.62, rrSpecPeak ) * uSpecStrength;
-col = mix( col, uHighlightColor, specMask );
-float rimMask = smoothstep( 0.64, 0.74, rrRimFacing ) * lit * uRimStrength;
-col = mix( col, uRimColor, rimMask );
-rrFinalColor = col;`
-        : /* glsl */ `
-float rrFwForm = max( fwidth( rrDiffuseLum ) * 0.85, 0.012 );
-float rrFormLit = smoothstep( uShadowThreshold - rrFwForm, uShadowThreshold + rrFwForm, rrDiffuseLum );
-float lit = min( rrFormLit, rrCastLit );
-vec3 col = mix( uShadowColor, uBaseColor, lit );
-float specMask = smoothstep( 0.56, 0.62, rrSpecPeak ) * uSpecStrength;
-col = mix( col, uHighlightColor, specMask );
-float rimMask = smoothstep( 0.66, 0.72, rrRimFacing ) * lit * uRimStrength;
-col = mix( col, uRimColor, rimMask );
-rrFinalColor = col;`,
+      evalColorGlsl: evalGlsl,
     })
   }
-  mat.customProgramCacheKey = () =>
-    isReindeerFur ? 'rr_reindeer_fur_toon_v2' : 'rr_ng_toon_v2'
+  mat.customProgramCacheKey = () => {
+    if (isReindeerFur) return 'rr_reindeer_fur_toon_v2'
+    if (isVehicleGlass) return 'rr_veh_glass_toon_v1'
+    if (isVehiclePaint) return 'rr_veh_paint_toon_v1'
+    return 'rr_ng_toon_v2'
+  }
   return mat
 }
 
@@ -667,37 +711,167 @@ rrFinalColor = col;`,
   return mat
 }
 
-let obstacleCubeMatCache = null
-let obstacleCubeOutlineMatCache = null
+let vehicleHeadlightBeamMatCache = null
+let vehicleTaillightGlowMatCache = null
 
 /**
- * Shared NG_ToonShader material + dark ink inverted-hull outline for lane cube obstacles.
+ * Shared zero-cost additive volumetric shaders for oncoming vehicle headlight cones
+ * and wet-asphalt ruby taillight reflection pools (matching the reference concept art!).
  */
-export function getObstacleCubeMaterials() {
-  if (!obstacleCubeMatCache) {
-    obstacleCubeMatCache = createNgToonMaterial('Mat_Obstacle_Cube', {
-      baseColor: [0.92, 0.24, 0.14],
-      shadowColor: [0.42, 0.08, 0.07],
-      highlightColor: [1.0, 0.58, 0.36],
-      rimColor: [1.0, 0.68, 0.45],
-      rimStrength: 0.3,
-      specularStrength: 0.16,
-      specularRoughness: 0.24,
-      shadowThreshold: 0.32,
+export function getVehicleLightBeamMaterials() {
+  if (!vehicleHeadlightBeamMatCache) {
+    vehicleHeadlightBeamMatCache = new THREE.ShaderMaterial({
+      uniforms: {
+        uColorCore: { value: new THREE.Color('#fff1b3') },
+        uColorOuter: { value: new THREE.Color('#f7a93b') },
+      },
+      vertexShader: /* glsl */ `
+        varying vec2 vUv;
+        void main() {
+          vUv = uv;
+          gl_Position = projectionMatrix * modelViewMatrix * vec4( position, 1.0 );
+        }
+      `,
+      fragmentShader: /* glsl */ `
+        uniform vec3 uColorCore;
+        uniform vec3 uColorOuter;
+        varying vec2 vUv;
+        void main() {
+          // vUv.y = 0 at lamp lens -> 1 at far forward tip; vUv.x = 0..1 across beam cone width
+          float axial = pow( clamp( 1.0 - vUv.y, 0.0, 1.0 ), 1.65 ) * smoothstep( 0.0, 0.08, vUv.y );
+          float edge = abs( vUv.x - 0.5 ) * 2.0;
+          float lateral = pow( clamp( 1.0 - edge, 0.0, 1.0 ), 1.45 );
+          float alpha = axial * lateral * 0.44;
+          vec3 col = mix( uColorOuter, uColorCore, clamp( ( 1.0 - vUv.y ) * lateral * 1.35, 0.0, 1.0 ) );
+          gl_FragColor = vec4( col, alpha );
+        }
+      `,
+      transparent: true,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+      side: THREE.DoubleSide,
+      toneMapped: false,
     })
-    obstacleCubeMatCache.name = 'Mat_Obstacle_Cube'
+    vehicleHeadlightBeamMatCache.name = 'Mat_Veh_HeadlightBeam'
   }
-  if (!obstacleCubeOutlineMatCache) {
-    obstacleCubeOutlineMatCache = new THREE.MeshBasicMaterial({
-      color: linearColor([0.0091, 0.007, 0.008]),
-      side: THREE.BackSide,
+
+  if (!vehicleTaillightGlowMatCache) {
+    vehicleTaillightGlowMatCache = new THREE.ShaderMaterial({
+      uniforms: {
+        uColor: { value: new THREE.Color('#ff2924') },
+      },
+      vertexShader: /* glsl */ `
+        varying vec2 vUv;
+        void main() {
+          vUv = uv;
+          gl_Position = projectionMatrix * modelViewMatrix * vec4( position, 1.0 );
+        }
+      `,
+      fragmentShader: /* glsl */ `
+        uniform vec3 uColor;
+        varying vec2 vUv;
+        void main() {
+          vec2 d = ( vUv - 0.5 ) * 2.0;
+          float r = length( d );
+          float alpha = pow( clamp( 1.0 - r, 0.0, 1.0 ), 2.2 ) * 0.38;
+          gl_FragColor = vec4( uColor, alpha );
+        }
+      `,
+      transparent: true,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+      side: THREE.DoubleSide,
+      toneMapped: false,
     })
-    obstacleCubeOutlineMatCache.name = 'Mat_Obstacle_Cube_Outline'
+    vehicleTaillightGlowMatCache.name = 'Mat_Veh_TaillightGlow'
   }
+
   return {
-    bodyMat: obstacleCubeMatCache,
-    outlineMat: obstacleCubeOutlineMatCache,
+    headlightBeamMat: vehicleHeadlightBeamMatCache,
+    taillightGlowMat: vehicleTaillightGlowMatCache,
   }
+}
+
+// 6 curated winter-night Japanese street outfits (each uses our exact NG_ToonShader
+// with cool moonlight shadows & rims matching the winter environment seamlessly!)
+const CHARACTER_OUTFIT_PALETTES = [
+  {
+    name: 'navy_crimson',
+    jacket: { baseColor: [0.13, 0.28, 0.54], shadowColor: [0.04, 0.10, 0.25], highlightColor: [0.42, 0.62, 0.88], rimColor: [0.54, 0.76, 0.98] },
+    scarf: { baseColor: [0.84, 0.16, 0.16], shadowColor: [0.36, 0.045, 0.068], highlightColor: [1.0, 0.52, 0.44], rimColor: [1.0, 0.58, 0.50] },
+    pants: { baseColor: [0.11, 0.14, 0.22], shadowColor: [0.038, 0.052, 0.095], highlightColor: [0.28, 0.34, 0.46], rimColor: [0.38, 0.46, 0.62] },
+    helmet: { baseColor: [0.92, 0.74, 0.14], shadowColor: [0.42, 0.28, 0.04], highlightColor: [1.0, 0.96, 0.60], rimColor: [1.0, 0.92, 0.55] },
+  },
+  {
+    name: 'forest_ochre',
+    jacket: { baseColor: [0.11, 0.40, 0.28], shadowColor: [0.032, 0.15, 0.14], highlightColor: [0.38, 0.74, 0.56], rimColor: [0.48, 0.82, 0.68] },
+    scarf: { baseColor: [0.92, 0.58, 0.12], shadowColor: [0.42, 0.22, 0.04], highlightColor: [1.0, 0.86, 0.44], rimColor: [1.0, 0.84, 0.46] },
+    pants: { baseColor: [0.16, 0.14, 0.14], shadowColor: [0.055, 0.048, 0.068], highlightColor: [0.34, 0.30, 0.30], rimColor: [0.44, 0.42, 0.46] },
+    helmet: { baseColor: [0.84, 0.88, 0.94], shadowColor: [0.32, 0.38, 0.54], highlightColor: [1.0, 1.0, 1.0], rimColor: [0.86, 0.94, 1.0] },
+  },
+  {
+    name: 'mustard_cream',
+    jacket: { baseColor: [0.84, 0.56, 0.12], shadowColor: [0.38, 0.21, 0.042], highlightColor: [1.0, 0.84, 0.42], rimColor: [1.0, 0.86, 0.48] },
+    scarf: { baseColor: [0.86, 0.84, 0.76], shadowColor: [0.36, 0.36, 0.40], highlightColor: [1.0, 0.99, 0.95], rimColor: [0.92, 0.94, 0.98] },
+    pants: { baseColor: [0.13, 0.20, 0.34], shadowColor: [0.042, 0.075, 0.16], highlightColor: [0.32, 0.42, 0.60], rimColor: [0.42, 0.56, 0.76] },
+    helmet: { baseColor: [0.14, 0.50, 0.46], shadowColor: [0.042, 0.20, 0.22], highlightColor: [0.48, 0.88, 0.80], rimColor: [0.56, 0.92, 0.86] },
+  },
+  {
+    name: 'plum_mint',
+    jacket: { baseColor: [0.44, 0.16, 0.38], shadowColor: [0.18, 0.05, 0.19], highlightColor: [0.76, 0.44, 0.70], rimColor: [0.84, 0.56, 0.80] },
+    scarf: { baseColor: [0.22, 0.68, 0.58], shadowColor: [0.068, 0.28, 0.28], highlightColor: [0.58, 0.94, 0.86], rimColor: [0.64, 0.96, 0.90] },
+    pants: { baseColor: [0.14, 0.14, 0.20], shadowColor: [0.048, 0.048, 0.09], highlightColor: [0.32, 0.32, 0.42], rimColor: [0.42, 0.44, 0.58] },
+    helmet: { baseColor: [0.82, 0.18, 0.20], shadowColor: [0.34, 0.045, 0.075], highlightColor: [1.0, 0.56, 0.52], rimColor: [1.0, 0.62, 0.58] },
+  },
+  {
+    name: 'crimson_gold',
+    jacket: { baseColor: [0.72, 0.15, 0.17], shadowColor: [0.30, 0.042, 0.072], highlightColor: [0.98, 0.48, 0.44], rimColor: [1.0, 0.56, 0.54] },
+    scarf: { baseColor: [0.92, 0.74, 0.18], shadowColor: [0.44, 0.30, 0.045], highlightColor: [1.0, 0.94, 0.56], rimColor: [1.0, 0.92, 0.54] },
+    pants: { baseColor: [0.10, 0.15, 0.22], shadowColor: [0.032, 0.055, 0.10], highlightColor: [0.26, 0.34, 0.46], rimColor: [0.38, 0.48, 0.62] },
+    helmet: { baseColor: [0.20, 0.44, 0.72], shadowColor: [0.065, 0.16, 0.34], highlightColor: [0.58, 0.80, 1.0], rimColor: [0.68, 0.88, 1.0] },
+  },
+  {
+    name: 'slate_coral',
+    jacket: { baseColor: [0.24, 0.36, 0.48], shadowColor: [0.085, 0.14, 0.24], highlightColor: [0.54, 0.70, 0.84], rimColor: [0.64, 0.80, 0.94] },
+    scarf: { baseColor: [0.92, 0.38, 0.26], shadowColor: [0.44, 0.12, 0.10], highlightColor: [1.0, 0.72, 0.58], rimColor: [1.0, 0.74, 0.62] },
+    pants: { baseColor: [0.20, 0.15, 0.12], shadowColor: [0.075, 0.052, 0.052], highlightColor: [0.40, 0.32, 0.26], rimColor: [0.50, 0.42, 0.38] },
+    helmet: { baseColor: [0.94, 0.46, 0.18], shadowColor: [0.44, 0.16, 0.05], highlightColor: [1.0, 0.78, 0.46], rimColor: [1.0, 0.80, 0.52] },
+  },
+]
+
+let characterOutfitsCache = null
+
+/**
+ * Returns 6 cached winter street-character toon material outfits (Jacket, Scarf, Pants, Helmet)
+ * so every spawned bike rider & street-cart puller gets a vivid random dress code with zero
+ * runtime shader recompilation!
+ */
+export function getCharacterOutfitMaterials() {
+  if (characterOutfitsCache) return characterOutfitsCache
+
+  const buildMat = (key, spec, rimStrength, specStrength, specRoughness) => {
+    const m = createNgToonMaterial(key, {
+      baseColor: spec.baseColor,
+      shadowColor: spec.shadowColor,
+      highlightColor: spec.highlightColor,
+      rimColor: spec.rimColor,
+      rimStrength,
+      specularStrength: specStrength,
+      specularRoughness: specRoughness,
+      shadowThreshold: 0.34,
+    })
+    m.name = key
+    return m
+  }
+
+  characterOutfitsCache = CHARACTER_OUTFIT_PALETTES.map((p) => ({
+    Mat_Char_Jacket: buildMat(`Mat_Char_Jacket_${p.name}`, p.jacket, 0.3, 0.16, 0.26),
+    Mat_Char_Scarf: buildMat(`Mat_Char_Scarf_${p.name}`, p.scarf, 0.26, 0.1, 0.32),
+    Mat_Char_Pants: buildMat(`Mat_Char_Pants_${p.name}`, p.pants, 0.22, 0.08, 0.34),
+    Mat_Char_Helmet: buildMat(`Mat_Veh_Helmet_${p.name}`, p.helmet, 0.4, 0.62, 0.09),
+  }))
+
+  return characterOutfitsCache
 }
 
 function isNonShadowMaterial(mat) {

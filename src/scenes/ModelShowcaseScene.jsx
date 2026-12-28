@@ -7,7 +7,7 @@ import { EnvironmentModel } from '../components/canvas/EnvironmentModel'
 import { MetroTrainSystem } from '../components/canvas/MetroTrainSystem'
 import { RailwayCrossingSystem } from '../components/canvas/RailwayCrossingSystem'
 import { FallingGiftsSystem } from '../components/canvas/FallingGiftsSystem'
-import { ObstacleSystem } from '../components/canvas/ObstacleSystem'
+import { TrafficSystem } from '../components/canvas/TrafficSystem'
 import { WinterSnowfall } from '../components/canvas/WinterSnowfall'
 import { SantaModel } from '../components/canvas/SantaModel'
 import { GrinchModel } from '../components/canvas/GrinchModel'
@@ -811,8 +811,8 @@ export function ModelShowcaseScene({
           />
         )}
 
-        {/* Random lane cube obstacles + collision-free Cart Auto-Dodge AI + Santa hit detection */}
-        <ObstacleSystem
+        {/* Stylized Japanese oncoming traffic (Taxi, Kei Truck, Kei Van, Delivery Bike, Yatai Cart) + Cart Auto-Dodge AI */}
+        <TrafficSystem
           enabled={obstaclesEnabled && (mode === 'chase' || mode === 'sleigh')}
           playing={playing}
           cartSpeed={cartSpeed}

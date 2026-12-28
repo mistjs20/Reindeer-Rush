@@ -128,7 +128,7 @@ export function metroCurveSweepDf(t) {
 /**
  * Create a mutable zero-allocation road surface elevation + elevated metro-track
  * profile shared across `EnvironmentModel`, `MetroTrainSystem`, `ReindeerSleighModel`,
- * `SantaModel`, `ObstacleSystem`, and `FallingGiftsSystem`.
+ * `SantaModel`, `TrafficSystem`, and `FallingGiftsSystem`.
  */
 export function createRoadProfile() {
   return {
