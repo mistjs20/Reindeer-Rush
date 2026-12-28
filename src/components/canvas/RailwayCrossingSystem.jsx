@@ -3,6 +3,7 @@ import { useFrame } from '@react-three/fiber'
 import { useGLTF } from '@react-three/drei'
 import * as THREE from 'three'
 import { ASSETS, DRACO_DECODER_PATH } from '../../config/assets'
+import { setLocalLightSlot } from '../../config/environments/biomes'
 import { applyToonMaterials } from '../../utils/toonMaterial'
 
 const CROSSING_POOL_SIZE = 2
@@ -203,9 +204,6 @@ export function RailwayCrossingSystem({
     Array.from({ length: TRAIN_GANGWAY_COUNT }, () => null),
     Array.from({ length: TRAIN_GANGWAY_COUNT }, () => null),
   ])
-  // Shared live dynamic local illumination for the nearest active crossing train & flashing Fumikiri lamps
-  const trainGlowLightRef = useRef(null)
-  const signalGlowLightRef = useRef(null)
   const sampleBeamRef = useRef(null)
   const sampleSpillRef = useRef(null)
 
@@ -408,22 +406,32 @@ export function RailwayCrossingSystem({
       }
     }
 
-    if (trainGlowLightRef.current) {
-      if (trainLightPos && trainLightIntensity > 0.02) {
-        trainGlowLightRef.current.position.set(trainLightPos[0], trainLightPos[1], trainLightPos[2])
-        trainGlowLightRef.current.intensity = trainLightIntensity * trainGlowIntensity
-      } else {
-        trainGlowLightRef.current.intensity = 0
-      }
+    if (trainLightPos && trainLightIntensity > 0.02) {
+      setLocalLightSlot(
+        'crossingTrain',
+        trainLightPos[0],
+        trainLightPos[1],
+        trainLightPos[2],
+        0xffaa3d,
+        trainLightIntensity * trainGlowIntensity,
+        18,
+      )
+    } else {
+      setLocalLightSlot('crossingTrain', 0, 0, 0, 0xffaa3d, 0, 18)
     }
 
-    if (signalGlowLightRef.current) {
-      if (signalLightPos && signalLightIntensity > 0.02) {
-        signalGlowLightRef.current.position.set(signalLightPos[0], signalLightPos[1], signalLightPos[2])
-        signalGlowLightRef.current.intensity = signalLightIntensity * trainGlowIntensity
-      } else {
-        signalGlowLightRef.current.intensity = 0
-      }
+    if (signalLightPos && signalLightIntensity > 0.02) {
+      setLocalLightSlot(
+        'crossingSignal',
+        signalLightPos[0],
+        signalLightPos[1],
+        signalLightPos[2],
+        0xff281c,
+        signalLightIntensity * trainGlowIntensity,
+        13,
+      )
+    } else {
+      setLocalLightSlot('crossingSignal', 0, 0, 0, 0xff281c, 0, 13)
     }
 
     if (onTrainWarningChange && warningActive !== lastWarningRef.current) {
@@ -436,22 +444,6 @@ export function RailwayCrossingSystem({
 
   return (
     <group name="Ground_Railway_Crossings">
-      {/* Dynamic local warm golden train & pulsing red crossing illumination (zero shadows, ultra-cheap!) */}
-      <pointLight
-        ref={trainGlowLightRef}
-        color="#ffaa3d"
-        intensity={0}
-        distance={18}
-        decay={2}
-      />
-      <pointLight
-        ref={signalGlowLightRef}
-        color="#ff281c"
-        intensity={0}
-        distance={13}
-        decay={2}
-      />
-
       {poolModels.map((slot, sIdx) => (
         <group
           key={sIdx}

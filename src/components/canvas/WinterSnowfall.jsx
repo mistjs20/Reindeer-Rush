@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef } from 'react'
-import { useFrame } from '@react-three/fiber'
+import { useFrame, useThree } from '@react-three/fiber'
 import * as THREE from 'three'
 
 const SNOW_COUNT = 520
@@ -9,32 +9,69 @@ const BOX_X = 28
 const BOX_Y = 16
 const BOX_Z = 48
 
-function makeSoftCircleTexture() {
-  const size = 32
-  const canvas = document.createElement('canvas')
-  canvas.width = size
-  canvas.height = size
-  const ctx = canvas.getContext('2d')
-  const grad = ctx.createRadialGradient(size / 2, size / 2, 1, size / 2, size / 2, size / 2)
-  grad.addColorStop(0, 'rgba(255, 255, 255, 1)')
-  grad.addColorStop(0.55, 'rgba(235, 245, 255, 0.85)')
-  grad.addColorStop(1, 'rgba(200, 225, 255, 0)')
-  ctx.fillStyle = grad
-  ctx.fillRect(0, 0, size, size)
-  const tex = new THREE.CanvasTexture(canvas)
-  tex.colorSpace = THREE.SRGBColorSpace
-  tex.needsUpdate = true
-  return tex
+const SNOW_VERT = /* glsl */ `
+attribute float aSpeed;
+attribute float aPhase;
+
+uniform float uTime;
+uniform float uScrollZ;
+uniform float uSize;
+uniform float uPixelRatio;
+
+void main() {
+  float halfX = ${(BOX_X * 0.5).toFixed(1)};
+  float halfZ = ${(BOX_Z * 0.5).toFixed(1)};
+
+  // Continuous diagonal winter drift + soft sinusoidal cross-breeze entirely on GPU!
+  float x = position.x - 0.55 * uTime - 0.27 * sin(uTime * 1.2 + aPhase);
+  float y = position.y - aSpeed * uTime;
+  float z = position.z - uScrollZ;
+
+  x = mod(x + halfX, ${BOX_X.toFixed(1)}) - halfX;
+  y = mod(y - 0.15, ${BOX_Y.toFixed(1)}) + 0.15;
+  z = mod(z + halfZ, ${BOX_Z.toFixed(1)}) - halfZ;
+
+  vec4 mvPosition = modelViewMatrix * vec4(x, y, z, 1.0);
+  gl_Position = projectionMatrix * mvPosition;
+  gl_PointSize = clamp((uSize * uPixelRatio * 340.0) / max(-mvPosition.z, 0.5), 1.5, 22.0);
 }
+`
+
+const SNOW_FRAG = /* glsl */ `
+uniform vec3 uColor;
+uniform float uOpacity;
+
+void main() {
+  vec2 d = gl_PointCoord - 0.5;
+  float r = length(d) * 2.0;
+  if (r > 1.0) discard;
+  float alpha = smoothstep(1.0, 0.22, r) * uOpacity;
+  gl_FragColor = vec4(uColor, alpha);
+}
+`
+
+const STAR_VERT = /* glsl */ `
+uniform float uSize;
+uniform float uPixelRatio;
+
+void main() {
+  vec4 mvPosition = modelViewMatrix * vec4(position, 1.0);
+  gl_Position = projectionMatrix * mvPosition;
+  gl_PointSize = clamp((uSize * uPixelRatio * 340.0) / max(-mvPosition.z, 1.0), 1.2, 8.0);
+}
+`
 
 /**
- * Ultra-lightweight GPU winter snowfall & starry midnight backdrop (2 draw calls total).
- * Flakes drift gently diagonally downward & backward along `-Z` synced with `cartSpeed`.
+ * 100% GPU-driven winter snowfall & starry midnight backdrop (2 draw calls, 0 CPU particle updates,
+ * 0 per-frame vertex buffer uploads!). Flakes drift gently diagonally downward & backward along `-Z`
+ * synced smoothly with `cartSpeed`.
  */
 export function WinterSnowfall({ playing = true, cartSpeed = 6.0, timeScale = 1.0 }) {
-  const snowPointsRef = useRef(null)
+  const snowMatRef = useRef(null)
+  const starMatRef = useRef(null)
+  const gl = useThree((s) => s.gl)
 
-  const { snowGeo, snowMeta, starGeo, spriteTex } = useMemo(() => {
+  const { snowGeo, starGeo, snowUniforms, starUniforms } = useMemo(() => {
     const positions = new Float32Array(SNOW_COUNT * 3)
     const speeds = new Float32Array(SNOW_COUNT)
     const phases = new Float32Array(SNOW_COUNT)
@@ -56,6 +93,8 @@ export function WinterSnowfall({ playing = true, cartSpeed = 6.0, timeScale = 1.
 
     const sGeo = new THREE.BufferGeometry()
     sGeo.setAttribute('position', new THREE.BufferAttribute(positions, 3))
+    sGeo.setAttribute('aSpeed', new THREE.BufferAttribute(speeds, 1))
+    sGeo.setAttribute('aPhase', new THREE.BufferAttribute(phases, 1))
 
     const starPos = new Float32Array(STAR_COUNT * 3)
     for (let i = 0; i < STAR_COUNT; i += 1) {
@@ -72,9 +111,21 @@ export function WinterSnowfall({ playing = true, cartSpeed = 6.0, timeScale = 1.
 
     return {
       snowGeo: sGeo,
-      snowMeta: { speeds, phases },
       starGeo: stGeo,
-      spriteTex: makeSoftCircleTexture(),
+      snowUniforms: {
+        uTime: { value: 0 },
+        uScrollZ: { value: 0 },
+        uSize: { value: 0.14 },
+        uPixelRatio: { value: 1 },
+        uColor: { value: new THREE.Color('#e8f3ff') },
+        uOpacity: { value: 0.86 },
+      },
+      starUniforms: {
+        uSize: { value: 0.52 },
+        uPixelRatio: { value: 1 },
+        uColor: { value: new THREE.Color('#cfe0ff') },
+        uOpacity: { value: 0.72 },
+      },
     }
   }, [])
 
@@ -82,59 +133,35 @@ export function WinterSnowfall({ playing = true, cartSpeed = 6.0, timeScale = 1.
     return () => {
       snowGeo.dispose()
       starGeo.dispose()
-      spriteTex.dispose()
     }
-  }, [snowGeo, starGeo, spriteTex])
-
-  const timeRef = useRef(0)
+  }, [snowGeo, starGeo])
 
   useFrame((_, rawDelta) => {
-    if (!playing) return
-    const pts = snowPointsRef.current
-    if (!pts) return
-
-    const dt = Math.min(rawDelta, 0.05) * timeScale
-    timeRef.current += dt
-    const t = timeRef.current
-
-    const attr = pts.geometry.getAttribute('position')
-    const arr = attr.array
-    const { speeds, phases } = snowMeta
-    const zDrift = Math.max(0.8, cartSpeed * 0.42)
-    const halfX = BOX_X * 0.5
-    const halfZ = BOX_Z * 0.5
-
-    for (let i = 0; i < SNOW_COUNT; i += 1) {
-      const i3 = i * 3
-      let x = arr[i3] - (0.55 + 0.32 * Math.sin(t * 1.2 + phases[i])) * dt
-      let y = arr[i3 + 1] - speeds[i] * dt
-      let z = arr[i3 + 2] - zDrift * dt
-
-      if (y < 0.15) {
-        y += BOX_Y
+    const pr = gl.getPixelRatio()
+    const sMat = snowMatRef.current
+    if (sMat) {
+      sMat.uniforms.uPixelRatio.value = pr
+      if (playing) {
+        const dt = Math.min(rawDelta, 0.05) * timeScale
+        sMat.uniforms.uTime.value += dt
+        sMat.uniforms.uScrollZ.value += Math.max(0.8, cartSpeed * 0.42) * dt
       }
-      if (x < -halfX) x += BOX_X
-      else if (x > halfX) x -= BOX_X
-      if (z < -halfZ) z += BOX_Z
-      else if (z > halfZ) z -= BOX_Z
-
-      arr[i3] = x
-      arr[i3 + 1] = y
-      arr[i3 + 2] = z
     }
-    attr.needsUpdate = true
+    const stMat = starMatRef.current
+    if (stMat) {
+      stMat.uniforms.uPixelRatio.value = pr
+    }
   })
 
   return (
     <group name="Winter_Night_Snowfall">
-      <points ref={snowPointsRef} geometry={snowGeo} frustumCulled={false}>
-        <pointsMaterial
-          map={spriteTex}
-          color="#e8f3ff"
-          size={0.14}
-          sizeAttenuation
+      <points geometry={snowGeo} frustumCulled={false}>
+        <shaderMaterial
+          ref={snowMatRef}
+          vertexShader={SNOW_VERT}
+          fragmentShader={SNOW_FRAG}
+          uniforms={snowUniforms}
           transparent
-          opacity={0.86}
           depthWrite={false}
           fog={false}
           toneMapped={false}
@@ -142,13 +169,12 @@ export function WinterSnowfall({ playing = true, cartSpeed = 6.0, timeScale = 1.
       </points>
 
       <points geometry={starGeo} frustumCulled={false}>
-        <pointsMaterial
-          map={spriteTex}
-          color="#cfe0ff"
-          size={0.55}
-          sizeAttenuation
+        <shaderMaterial
+          ref={starMatRef}
+          vertexShader={STAR_VERT}
+          fragmentShader={SNOW_FRAG}
+          uniforms={starUniforms}
           transparent
-          opacity={0.72}
           depthWrite={false}
           fog={false}
           toneMapped={false}

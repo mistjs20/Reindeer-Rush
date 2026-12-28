@@ -51,6 +51,7 @@ void main() {
  * the midnight winter sky when approaching or descending through the Torii Shrine.
  */
 export function AuroraSky({ roadProfileRef = null, playing = true, timeScale = 1.0 }) {
+  const meshRef = useRef(null)
   const matRef = useRef(null)
   const smoothOpacityRef = useRef(0)
 
@@ -72,21 +73,33 @@ export function AuroraSky({ roadProfileRef = null, playing = true, timeScale = 1
 
   useFrame((_, rawDelta) => {
     const mat = matRef.current
-    if (!mat) return
+    const mesh = meshRef.current
+    if (!mat || !mesh) return
     const dt = Math.min(rawDelta, 0.05)
-    if (playing) {
-      mat.uniforms.uTime.value += dt * timeScale
-    }
     const targetOp = roadProfileRef?.current ? roadProfileRef.current.shrinePresence : 0
+    if (targetOp <= 0.001 && smoothOpacityRef.current <= 0.005) {
+      smoothOpacityRef.current = 0
+      mesh.visible = false
+      return
+    }
     smoothOpacityRef.current += (targetOp - smoothOpacityRef.current) * Math.min(1, dt * 1.8)
-    mat.uniforms.uOpacity.value = smoothOpacityRef.current
+    const vis = smoothOpacityRef.current > 0.005
+    mesh.visible = vis
+    if (vis) {
+      if (playing) {
+        mat.uniforms.uTime.value += dt * timeScale
+      }
+      mat.uniforms.uOpacity.value = smoothOpacityRef.current
+    }
   })
 
   return (
     <mesh
+      ref={meshRef}
       geometry={geo}
       position={[-34, 15.5, -14]}
       rotation={[0.08, Math.PI * 0.42, -0.06]}
+      visible={false}
       frustumCulled={false}
       renderOrder={-1}
     >

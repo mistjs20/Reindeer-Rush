@@ -357,15 +357,27 @@ export function EnvironmentIllumination({
     }
   }, [coneGeo, poolGeo, coneMat, poolMat])
 
+  const scrollGroupRef = useRef(null)
   const coneMeshRef = useRef(null)
   const poolMeshRef = useRef(null)
   const dummyRef = useRef(null)
+  const lastBuiltSigRef = useRef('')
 
   useFrame(() => {
     const prof = roadProfileRef?.current
+    const scrollGrp = scrollGroupRef.current
     const coneMesh = coneMeshRef.current
     const poolMesh = poolMeshRef.current
-    if (!prof || !prof.segments || !coneMesh || !poolMesh) return
+    if (!prof || !prof.segments || !scrollGrp || !coneMesh || !poolMesh) return
+
+    // Translate the entire static illumination group in lockstep with EnvironmentModel (1 matrix update!)
+    scrollGrp.position.set(0, -(prof.anchorY || 0), -(prof.scrollOffset || 0))
+
+    // Rebuild & upload GPU instance buffers ONLY when biome tiles recycle or light toggles/sliders change
+    // (~once every 4.6s instead of 144 times per second — eliminates 4 per-frame GPU buffer uploads!)
+    const sig = `${prof.slotsVersion ?? 0}|${showBuildings ? 1 : 0}|${showTrafficLights ? 1 : 0}|${coneIntensity.toFixed(3)}|${poolIntensity.toFixed(3)}`
+    if (sig === lastBuiltSigRef.current) return
+    lastBuiltSigRef.current = sig
 
     if (!dummyRef.current) {
       dummyRef.current = new THREE.Object3D()
@@ -378,14 +390,17 @@ export function EnvironmentIllumination({
     let cIdx = 0
     let pIdx = 0
     const segs = prof.segments
+    const anchorY = prof.anchorY || 0
+    const scrollOffset = prof.scrollOffset || 0
 
     for (let k = 0; k < segs.length; k += 1) {
       const seg = segs[k]
       const entry = biomeLights[seg.biomeId]
       if (!entry) continue
 
-      const tileCenterZ = 0.5 * (seg.zBack + seg.zFront)
-      const tileCenterY = 0.5 * (seg.yBack + seg.yFront)
+      // Store in tile-group local space (undoing live anchorY & scrollOffset) so `scrollGrp` smoothly glides it!
+      const tileCenterZ = 0.5 * (seg.zBack + seg.zFront) + scrollOffset
+      const tileCenterY = 0.5 * (seg.yBack + seg.yFront) + anchorY
       const slopePitch = Math.atan(-seg.slope)
 
       const cones = entry.cones
@@ -439,7 +454,7 @@ export function EnvironmentIllumination({
   })
 
   return (
-    <group name="Environment_Volumetric_Illumination">
+    <group ref={scrollGroupRef} name="Environment_Volumetric_Illumination">
       <instancedMesh
         ref={coneMeshRef}
         args={[coneGeo, coneMat, maxCones]}

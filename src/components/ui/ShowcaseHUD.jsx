@@ -179,6 +179,8 @@ export function ShowcaseHUD({
   onMoveSantaLaneDown,
   onSantaJump,
   cameraState,
+  cameraOpen = false,
+  onToggleCameraOpen,
   laneCameraEnabled = true,
   onToggleLaneCamera,
   onCameraChange,
@@ -188,7 +190,6 @@ export function ShowcaseHUD({
   onLightReset,
 }) {
   const [minimized, setMinimized] = useState(false)
-  const [cameraOpen, setCameraOpen] = useState(false)
   const [lightOpen, setLightOpen] = useState(false)
   const [copied, setCopied] = useState(false)
   const [distCopied, setDistCopied] = useState(false)
@@ -399,7 +400,7 @@ export function ShowcaseHUD({
         <button
           type="button"
           className={`hud-btn ${cameraOpen ? 'hud-btn-primary' : ''}`}
-          onClick={() => setCameraOpen((v) => !v)}
+          onClick={onToggleCameraOpen}
         >
           Camera {cameraOpen ? '▾' : '▸'}
         </button>

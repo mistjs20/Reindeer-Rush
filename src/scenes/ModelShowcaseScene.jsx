@@ -4,7 +4,12 @@ import { OrbitControls } from '@react-three/drei'
 import { Bloom, EffectComposer, ToneMapping } from '@react-three/postprocessing'
 import { ToneMappingMode } from 'postprocessing'
 import * as THREE from 'three'
-import { CANAL_HALF_WIDTH, createRoadProfile, sampleRoadProfile } from '../config/environments/biomes'
+import {
+  CANAL_HALF_WIDTH,
+  createRoadProfile,
+  getDominantLocalLight,
+  sampleRoadProfile,
+} from '../config/environments/biomes'
 import { syncGlobalToonLighting } from '../utils/toonMaterial'
 import { AuroraSky } from '../components/canvas/AuroraSky'
 import { EnvironmentModel } from '../components/canvas/EnvironmentModel'
@@ -161,6 +166,7 @@ function zeroVelocities() {
 
 function CameraRig({
   cameraState,
+  syncCameraUi = false,
   onOrbitSync,
   laneCameraEnabled = true,
   targetLaneIndex = 0,
@@ -275,7 +281,7 @@ function CameraRig({
         tw.cur = { ...preset }
         tw.vel = zeroVelocities()
         const pos = applyPoseToCamera(preset)
-        if (onOrbitSync) {
+        if (syncCameraUi && onOrbitSync) {
           onOrbitSync(pos, [preset.tx, preset.ty, preset.tz], preset.fov)
         }
         return
@@ -305,8 +311,18 @@ function CameraRig({
       tw.cur = { ...live }
       tw.vel = liveVel
     },
-    [applyPoseToCamera, getThree, onOrbitSync],
+    [applyPoseToCamera, getThree, onOrbitSync, syncCameraUi],
   )
+
+  // Immediately sync live camera sliders once when the user opens the Camera Adjust panel
+  useEffect(() => {
+    if (!syncCameraUi || !onOrbitSync) return
+    const { camera } = getThree()
+    const controls = controlsRef.current
+    const p = camera.position
+    const t = controls ? controls.target : { x: DEFAULT_CAMERA_TARGET[0], y: DEFAULT_CAMERA_TARGET[1], z: DEFAULT_CAMERA_TARGET[2] }
+    onOrbitSync([p.x, p.y, p.z], [t.x, t.y, t.z], camera.fov)
+  }, [syncCameraUi, getThree, onOrbitSync])
 
   // Trigger smooth ease whenever the active cart lane changes (all 6 lane pairs + mid-flight interruptions!)
   // Also immediately syncs on mount/HMR or when re-enabling Lane Cam!
@@ -504,17 +520,18 @@ function CameraRig({
 
     const pos = applyPoseToCamera(posed)
 
-    // Lightly sync Camera Adjust readout (~12 Hz) while easing, and once on final settle
-    if (finishedTween && !cineActive) {
-      if (onOrbitSync) {
+    // Sync Camera Adjust UI readout ONLY when the Camera panel is actually open!
+    // Prevents 12Hz full root `<App />` & `<ShowcaseHUD />` React re-renders during gameplay!
+    if (syncCameraUi && onOrbitSync) {
+      if (finishedTween && !cineActive) {
+        onOrbitSync(pos, [posed.tx, posed.ty, posed.tz], posed.fov)
+        return
+      }
+      tw.syncAccum += rawDelta
+      if (tw.syncAccum >= 0.08 || !cineActive) {
+        tw.syncAccum = 0
         onOrbitSync(pos, [posed.tx, posed.ty, posed.tz], posed.fov)
       }
-      return
-    }
-    tw.syncAccum += rawDelta
-    if (onOrbitSync && (tw.syncAccum >= 0.08 || !cineActive)) {
-      tw.syncAccum = 0
-      onOrbitSync(pos, [posed.tx, posed.ty, posed.tz], posed.fov)
     }
   })
 
@@ -713,6 +730,75 @@ function CharacterGroundShadows({
   )
 }
 
+function SharedLocalPointLight() {
+  const lightRef = useRef(null)
+  useFrame(() => {
+    const lt = lightRef.current
+    if (!lt) return
+    const best = getDominantLocalLight()
+    if (best) {
+      lt.position.set(best.x, best.y, best.z)
+      lt.color.setHex(best.color)
+      lt.intensity = best.intensity
+      lt.distance = best.distance
+    } else if (lt.intensity !== 0) {
+      lt.intensity = 0
+    }
+  })
+  return <pointLight ref={lightRef} color="#ffaa3d" intensity={0} distance={20} decay={2} />
+}
+
+function ShadowMapToggleSync({ enabled }) {
+  const getThree = useThree((s) => s.get)
+  const prevRef = useRef(null)
+
+  useEffect(() => {
+    const { gl, scene } = getThree()
+    const want = Boolean(enabled)
+    gl.shadowMap.enabled = want
+    gl.shadowMap.autoUpdate = want
+    if (want) {
+      gl.shadowMap.needsUpdate = true
+    }
+    // Only recompile toon shaders when the user explicitly flips Sun Shadow ON/OFF after mount!
+    if (prevRef.current !== null && prevRef.current !== want) {
+      scene.traverse((obj) => {
+        if (!obj.isMesh || !obj.material) return
+        if (Array.isArray(obj.material)) {
+          for (let i = 0; i < obj.material.length; i += 1) {
+            if (obj.material[i]) obj.material[i].needsUpdate = true
+          }
+        } else {
+          obj.material.needsUpdate = true
+        }
+      })
+    }
+    prevRef.current = want
+  }, [enabled, getThree])
+
+  useEffect(() => {
+    if (!import.meta.env.DEV) return undefined
+    const getter = () => {
+      const { gl } = getThree()
+      return {
+        calls: gl.info.render.calls,
+        triangles: gl.info.render.triangles,
+        programs: gl.info.programs?.length || 0,
+        geometries: gl.info.memory.geometries,
+        textures: gl.info.memory.textures,
+        dpr: gl.getPixelRatio(),
+        shadowMapEnabled: gl.shadowMap.enabled,
+      }
+    }
+    window.__RR_STATS__ = getter
+    return () => {
+      if (window.__RR_STATS__ === getter) delete window.__RR_STATS__
+    }
+  }, [getThree])
+
+  return null
+}
+
 /**
  * Preview scene showcasing all individual Draco GLB models (`santa.glb`,
  * `grinch.glb`, `reindeer-sleigh.glb`, `gift.glb`) plus modular multi-biome
@@ -746,6 +832,7 @@ export function ModelShowcaseScene({
   onSantaHit = null,
   onSantaDodged = null,
   cameraState = null,
+  syncCameraUi = false,
   laneCameraEnabled = true,
   lightState = null,
   onCameraOrbitSync = null,
@@ -832,6 +919,12 @@ export function ModelShowcaseScene({
       {/* Dreamy emerald & magenta Aurora Borealis glowing softly in the sky over the Torii Shrine */}
       <AuroraSky roadProfileRef={roadProfileRef} playing={playing} timeScale={timeScale} />
 
+      {/* Dynamically enable WebGL shadow-map passes & 9-tap PCF shaders ONLY when Sun Shadow is ON */}
+      <ShadowMapToggleSync enabled={sunShadow} />
+
+      {/* Single consolidated local accent light (train / crossing signal / canal boats -> 1 light instead of 3!) */}
+      <SharedLocalPointLight />
+
       {/* Nighttime highlight light (moonlight/streetlamp edge highlight without harsh sun cast shadows) */}
       <hemisphereLight args={['#94b8f2', '#263454', ambientIntensity]} />
       <directionalLight
@@ -839,7 +932,7 @@ export function ModelShowcaseScene({
         position={lightPos}
         intensity={lightIntensity}
         color="#eef5ff"
-        shadow-mapSize={[4096, 4096]}
+        shadow-mapSize={[2048, 2048]}
         shadow-camera-near={1}
         shadow-camera-far={36}
         shadow-camera-left={-11.5}
@@ -1056,6 +1149,7 @@ export function ModelShowcaseScene({
 
       <CameraRig
         cameraState={cameraState}
+        syncCameraUi={syncCameraUi}
         onOrbitSync={onCameraOrbitSync}
         laneCameraEnabled={laneCameraEnabled}
         targetLaneIndex={mode === 'chase' || mode === 'sleigh' ? (cartLaneState ? cartLaneState.index : 0) : 0}
@@ -1069,9 +1163,10 @@ export function ModelShowcaseScene({
 
       {/* Selective Kawase Mipmap HDR Bloom targeting ONLY genuine light sources (> threshold luminance) */}
       {bloomEnabled && (
-        <EffectComposer multisampling={4} frameBufferType={THREE.HalfFloatType}>
+        <EffectComposer multisampling={2} frameBufferType={THREE.HalfFloatType}>
           <Bloom
             mipmapBlur
+            levels={5}
             luminanceThreshold={bloomThreshold}
             luminanceSmoothing={bloomSmoothing}
             intensity={bloomIntensity}

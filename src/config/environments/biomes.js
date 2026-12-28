@@ -159,6 +159,9 @@ export function createRoadProfile() {
     metroRunMinZ: 0,
     metroRunMaxZ: 0,
     metroDeckY: METRO_TRACK_RAIL_Y,
+    scrollOffset: 0,
+    anchorY: 0,
+    slotsVersion: 0,
     crossings: [],
     canals: [],
     trainWarning: false,
@@ -190,6 +193,45 @@ export function pruneCanalRuntimes(liveIds) {
   for (const key of CANAL_RUNTIME_MAP.keys()) {
     if (!liveIds.has(key)) CANAL_RUNTIME_MAP.delete(key)
   }
+}
+
+// Single-PointLight shared bus (consolidates crossing train, flashing signal & canal glow
+// from 3 separate GPU point lights down to 1 -> cuts fragment shader point-light loops by 67%!)
+const LOCAL_LIGHT_SLOTS = {
+  crossingTrain: { x: 0, y: 0, z: 0, color: 0xffaa3d, intensity: 0, distance: 18 },
+  crossingSignal: { x: 0, y: 0, z: 0, color: 0xff281c, intensity: 0, distance: 13 },
+  canal: { x: 0, y: 0, z: 0, color: 0xffae44, intensity: 0, distance: 20 },
+}
+
+export function setLocalLightSlot(name, x, y, z, color, intensity, distance) {
+  const s = LOCAL_LIGHT_SLOTS[name]
+  if (!s) return
+  s.x = x
+  s.y = y
+  s.z = z
+  s.color = color
+  s.intensity = intensity
+  s.distance = distance
+}
+
+export function getDominantLocalLight() {
+  let best = null
+  let bestInt = 0.02
+  const a = LOCAL_LIGHT_SLOTS.crossingTrain
+  if (a.intensity > bestInt) {
+    best = a
+    bestInt = a.intensity
+  }
+  const b = LOCAL_LIGHT_SLOTS.crossingSignal
+  if (b.intensity > bestInt) {
+    best = b
+    bestInt = b.intensity
+  }
+  const c = LOCAL_LIGHT_SLOTS.canal
+  if (c.intensity > bestInt) {
+    best = c
+  }
+  return best
 }
 
 /**

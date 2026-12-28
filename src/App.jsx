@@ -100,6 +100,7 @@ function App() {
   const [autoCycleBiomes, setAutoCycleBiomes] = useState(true)
   const [biomeCommand, setBiomeCommand] = useState({ type: 'immediate', biome: 'city', seq: 0 })
   const [cameraState, setCameraState] = useState(createDefaultCameraState)
+  const [cameraPanelOpen, setCameraPanelOpen] = useState(false)
   const [laneCameraEnabled, setLaneCameraEnabled] = useState(true)
   const [lightState, setLightState] = useState(createDefaultLightState)
 
@@ -334,11 +335,12 @@ function App() {
   return (
     <main className="app">
       <Canvas
-        shadows
-        dpr={[1, 2]}
+        shadows={false}
+        dpr={[1, 1.5]}
         camera={{ position: DEFAULT_POS, fov: DEFAULT_FOV, near: 0.1, far: 180 }}
         gl={{
           antialias: true,
+          powerPreference: 'high-performance',
           toneMapping: THREE.ACESFilmicToneMapping,
           toneMappingExposure: 1.0,
         }}
@@ -370,6 +372,7 @@ function App() {
           onSantaHit={handleSantaHit}
           onSantaDodged={handleSantaDodged}
           cameraState={cameraState}
+          syncCameraUi={cameraPanelOpen}
           laneCameraEnabled={laneCameraEnabled}
           lightState={lightState}
           onCameraOrbitSync={handleCameraOrbitSync}
@@ -416,6 +419,8 @@ function App() {
         onMoveSantaLaneDown={() => moveSantaLane(1)}
         onSantaJump={triggerSantaJump}
         cameraState={cameraState}
+        cameraOpen={cameraPanelOpen}
+        onToggleCameraOpen={() => setCameraPanelOpen((v) => !v)}
         laneCameraEnabled={laneCameraEnabled}
         onToggleLaneCamera={() => setLaneCameraEnabled((v) => !v)}
         onCameraChange={handleCameraUiChange}

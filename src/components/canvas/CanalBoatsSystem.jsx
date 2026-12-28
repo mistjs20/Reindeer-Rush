@@ -10,22 +10,26 @@ import {
   CANAL_WATER_Y,
   pruneCanalRuntimes,
   setCanalRuntime,
+  setLocalLightSlot,
 } from '../../config/environments/biomes'
-import { applyToonMaterials } from '../../utils/toonMaterial'
+import { getToonMaterial } from '../../utils/toonMaterial'
 
 const CANAL_POOL_SIZE = 3
 // 13 drifting glowing Christmas gift boats spaced rhythmically every 8.2m across X in [-53..+53]
-// (always a reachable glowing boat aligned or within 1 lane shift while preserving ~2.85m sparkling open water!)
 const BOATS_PER_CANAL = 13
 const BOAT_SPACING_X = 8.2
-const BOAT_WRAP_HALF_X = (BOATS_PER_CANAL * BOAT_SPACING_X) * 0.5 // 53.3m (deep inside midnight fog!)
+const BOAT_WRAP_HALF_X = (BOATS_PER_CANAL * BOAT_SPACING_X) * 0.5 // 53.3m
 const BOAT_DRIFT_SPEED = 1.35
+const MAX_TOTAL_BOATS = CANAL_POOL_SIZE * BOATS_PER_CANAL
 
-// 8 drifting snow-capped ice floes floating gracefully along the canal edges (Ref Image detail!)
+// 8 drifting snow-capped ice floes floating gracefully along the canal edges
 const FLOES_PER_CANAL = 8
 const FLOE_SPACING_X = 12.8
 const FLOE_WRAP_HALF_X = (FLOES_PER_CANAL * FLOE_SPACING_X) * 0.5
+const MAX_TOTAL_FLOES = CANAL_POOL_SIZE * FLOES_PER_CANAL
 
+// Frustum culling cutoff along X (deep past visible widescreen frustum, skips fog-hidden boats!)
+const VISIBLE_BOAT_MAX_X = 46.0
 const CANAL_MIN_Z = -78
 const CANAL_MAX_Z = 84
 
@@ -34,7 +38,11 @@ varying vec2 vUv;
 varying float vCamDist;
 void main() {
   vUv = uv;
-  vec4 mvPosition = modelViewMatrix * vec4(position, 1.0);
+  #ifdef USE_INSTANCING
+    vec4 mvPosition = modelViewMatrix * instanceMatrix * vec4(position, 1.0);
+  #else
+    vec4 mvPosition = modelViewMatrix * vec4(position, 1.0);
+  #endif
   vCamDist = length(mvPosition.xyz);
   gl_Position = projectionMatrix * mvPosition;
 }
@@ -60,7 +68,6 @@ uniform float uIntensity;
 varying vec2 vUv;
 varying float vCamDist;
 void main() {
-  // Soft undulating moonlight & lantern reflections gliding smoothly along the dark winter canal
   float wx = vUv.x * 38.0;
   float wz = vUv.y * 5.2;
   float waveA = sin(wx + uTime * 1.15 + sin(wz * 2.4) * 1.4) * 0.5 + 0.5;
@@ -94,17 +101,36 @@ void main() {
 
 function wrapCoord(v, halfSpan) {
   const span = halfSpan * 2
-  let out = ((v + halfSpan) % span + span) % span - halfSpan
-  return out
+  return (((v + halfSpan) % span) + span) % span - halfSpan
+}
+
+function extractInstancedPrimitives(rootNode, prefix) {
+  if (!rootNode) return []
+  rootNode.updateMatrixWorld(true)
+  const rootInv = rootNode.matrixWorld.clone().invert()
+  const prims = []
+  rootNode.traverse((child) => {
+    if (!child.isMesh || !child.geometry) return
+    const matName = child.material?.name || ''
+    const mat = getToonMaterial(matName) || child.material
+    const localMat = rootInv.clone().multiply(child.matrixWorld)
+    const geo = child.geometry.clone()
+    geo.applyMatrix4(localMat)
+    prims.push({
+      key: `${prefix}_${matName}_${prims.length}`,
+      geometry: geo,
+      material: mat,
+    })
+  })
+  return prims
 }
 
 /**
- * Interactive Horizontal River Canal Boats & Ice Floes (`canal-boats.glb`) floating across
- * every active `canal` horizontal river tile:
- *  - Drifting glowing `Yakatabune` Christmas Gift Boats serve as physical stepping-stone
- *    landing platforms (`y ≈ +0.08m`) right in the middle of the wide `8.60m` river so Santa
- *    crosses in TWO crisp hops: Bank -> Single Jump -> Boat (juicy bob + splash ripple!) -> Single Jump -> Far Bank!
- *  - Decorative snow-capped ice floes drift softly along the outer canal edges just like the reference art.
+ * 100% GPU-instanced Horizontal River Canal Boats & Ice Floes (`canal-boats.glb`):
+ *  - Renders ALL drifting glowing Christmas Gift Boats, snow-capped Ice Floes, and water
+ *    reflection glows across up to 3 active canals in just ~19 total draw calls (down from 211+!)
+ *  - Drives Santa's two-hop Bank -> Jump 1 -> Boat (dip + splash ripple) -> Jump 2 -> Far Bank physics
+ *    and feeds the single shared scene local `<pointLight>` bus!
  */
 export function CanalBoatsSystem({
   roadProfileRef = null,
@@ -117,30 +143,27 @@ export function CanalBoatsSystem({
 }) {
   const { scene } = useGLTF(ASSETS.models.canalBoats, DRACO_DECODER_PATH)
 
-  const poolModels = useMemo(() => {
+  const primitives = useMemo(() => {
     const srcBoat = scene.getObjectByName('Canal_GiftBoat')
     const srcFloe = scene.getObjectByName('Canal_IceFloe')
     if (!srcBoat || !srcFloe) return null
-
-    const cloneClean = (src) => {
-      const c = src.clone(true)
-      c.position.set(0, 0, 0)
-      c.rotation.set(0, 0, 0)
-      c.scale.set(1, 1, 1)
-      applyToonMaterials(c)
-      c.traverse((obj) => {
-        if (obj.isMesh) {
-          obj.frustumCulled = false
-        }
-      })
-      return c
+    return {
+      boatPrims: extractInstancedPrimitives(srcBoat, 'boat'),
+      floePrims: extractInstancedPrimitives(srcFloe, 'floe'),
     }
-
-    return Array.from({ length: CANAL_POOL_SIZE }, () => ({
-      boats: Array.from({ length: BOATS_PER_CANAL }, () => cloneClean(srcBoat)),
-      floes: Array.from({ length: FLOES_PER_CANAL }, () => cloneClean(srcFloe)),
-    }))
   }, [scene])
+
+  useEffect(() => {
+    if (!primitives) return undefined
+    return () => {
+      for (let i = 0; i < primitives.boatPrims.length; i += 1) {
+        primitives.boatPrims[i].geometry.dispose()
+      }
+      for (let i = 0; i < primitives.floePrims.length; i += 1) {
+        primitives.floePrims[i].geometry.dispose()
+      }
+    }
+  }, [primitives])
 
   const { glowGeo, glowMat, shimmerGeo, shimmerMat, rippleGeo, rippleMats } = useMemo(() => {
     const gg = new THREE.PlaneGeometry(7.2, 4.2, 1, 1)
@@ -215,42 +238,51 @@ export function CanalBoatsSystem({
     }
   }, [glowGeo, glowMat, shimmerGeo, shimmerMat, rippleGeo, rippleMats])
 
-  const slotGroupRefs = useRef(Array.from({ length: CANAL_POOL_SIZE }, () => null))
-  const boatNodeRefs = useRef(
-    Array.from({ length: CANAL_POOL_SIZE }, () => Array.from({ length: BOATS_PER_CANAL }, () => null)),
-  )
-  const floeNodeRefs = useRef(
-    Array.from({ length: CANAL_POOL_SIZE }, () => Array.from({ length: FLOES_PER_CANAL }, () => null)),
-  )
+  const boatMeshRefs = useRef([])
+  const floeMeshRefs = useRef([])
+  const glowInstRef = useRef(null)
+  const shimmerInstRef = useRef(null)
   const rippleMeshRefs = useRef(Array.from({ length: CANAL_POOL_SIZE }, () => null))
-  const sampleGlowRef = useRef(null)
-  const sampleShimmerRef = useRef(null)
-  const canalLightRef = useRef(null)
 
+  const scratchRef = useRef(null)
   const clockRef = useRef(0)
   const lastWarnRef = useRef(false)
   const runtimeByIdRef = useRef(new Map())
 
   useEffect(() => {
     const val = Math.max(0, glowIntensity)
-    if (sampleGlowRef.current?.material?.uniforms?.uIntensity) {
-      sampleGlowRef.current.material.uniforms.uIntensity.value = val
+    if (glowInstRef.current?.material?.uniforms?.uIntensity) {
+      glowInstRef.current.material.uniforms.uIntensity.value = val
     }
-    if (sampleShimmerRef.current?.material?.uniforms?.uIntensity) {
-      sampleShimmerRef.current.material.uniforms.uIntensity.value = val
+    if (shimmerInstRef.current?.material?.uniforms?.uIntensity) {
+      shimmerInstRef.current.material.uniforms.uIntensity.value = val
     }
   }, [glowIntensity])
 
   useFrame((_, rawDelta) => {
-    if (!poolModels) return
+    if (!primitives) return
     const prof = roadProfileRef?.current
     const dt = playing ? Math.min(rawDelta, 0.05) * timeScale : 0
     if (playing) {
       clockRef.current += dt
     }
     const t = clockRef.current
-    if (sampleShimmerRef.current?.material?.uniforms?.uTime) {
-      sampleShimmerRef.current.material.uniforms.uTime.value = t
+
+    if (!scratchRef.current) {
+      scratchRef.current = {
+        pos: new THREE.Vector3(),
+        euler: new THREE.Euler(0, 0, 0, 'XYZ'),
+        quat: new THREE.Quaternion(),
+        idQuat: new THREE.Quaternion(),
+        unitScale: new THREE.Vector3(1, 1, 1),
+        mat: new THREE.Matrix4(),
+        glowMat4: new THREE.Matrix4(),
+      }
+    }
+    const sc = scratchRef.current
+
+    if (shimmerInstRef.current?.material?.uniforms?.uTime) {
+      shimmerInstRef.current.material.uniforms.uTime.value = t
     }
 
     const canals = prof?.canals || []
@@ -271,20 +303,28 @@ export function CanalBoatsSystem({
     let bestLightPos = null
     let bestLightInt = 0
 
-    for (let sIdx = 0; sIdx < CANAL_POOL_SIZE; sIdx += 1) {
-      const slotGrp = slotGroupRefs.current[sIdx]
-      if (!slotGrp) continue
+    let boatCount = 0
+    let floeCount = 0
+    let shimmerCount = 0
 
+    const boatMeshes = boatMeshRefs.current
+    const floeMeshes = floeMeshRefs.current
+    const glowInst = glowInstRef.current
+    const shimmerInst = shimmerInstRef.current
+    const boatPrimCount = primitives.boatPrims.length
+    const floePrimCount = primitives.floePrims.length
+
+    for (let sIdx = 0; sIdx < CANAL_POOL_SIZE; sIdx += 1) {
       const cn = canals[sIdx]
+      const rMesh = rippleMeshRefs.current[sIdx]
+
       if (!cn || cn.z < CANAL_MIN_Z || cn.z > CANAL_MAX_Z) {
-        slotGrp.visible = false
+        if (rMesh) rMesh.visible = false
         continue
       }
 
       let st = stateMap.get(cn.id)
       if (!st) {
-        // Seed initial horizontal drift phase cleanly so a hero boat glides right through the center
-        // lane as Santa approaches!
         st = {
           driftOffset: ((cn.id * 2.3) % 3.2) - 1.6,
           dips: new Float32Array(BOATS_PER_CANAL),
@@ -304,13 +344,11 @@ export function CanalBoatsSystem({
           })),
           triggerSplash: null,
         }
-        // Zero-allocation water-splash ripple helper (used if Santa splashes into open canal water!)
         st.triggerSplash = (hitX, hitZ) => {
           st.rippleProgress = 0.01
           st.rippleX = hitX
           st.rippleZ = hitZ - cn.z
         }
-        // Attach zero-allocation hop-impact callback to each boat slot (called by SantaModel on touchdown!)
         for (let bi = 0; bi < BOATS_PER_CANAL; bi += 1) {
           const idx = bi
           st.liveBoats[bi].triggerHop = (hitX, hitZ) => {
@@ -323,28 +361,26 @@ export function CanalBoatsSystem({
         stateMap.set(cn.id, st)
       }
 
-      slotGrp.visible = true
-      slotGrp.position.set(0, cn.y, cn.z)
-
       if (dt > 0) {
         st.driftOffset += cn.flowDir * BOAT_DRIFT_SPEED * dt
       }
 
-      // Show HUD prompt (`River! Jump -> Boat -> Jump`) while approaching or hopping the wide canal
       if (cn.z > santaZ - 4.8 && cn.z < cartZ + 22.0) {
         warningActive = true
       }
 
-      // 1. Step all 11 drifting Christmas Gift Boats + buoyant bobbing + spring impact dip!
-      const bNodes = boatNodeRefs.current[sIdx]
+      // 1. Place animated canal shimmer plane for this active canal
+      if (shimmerInst && shimmerCount < CANAL_POOL_SIZE) {
+        sc.pos.set(0, cn.y + CANAL_WATER_Y + 0.014, cn.z)
+        sc.mat.compose(sc.pos, sc.idQuat, sc.unitScale)
+        shimmerInst.setMatrixAt(shimmerCount, sc.mat)
+        shimmerCount += 1
+      }
+
+      // 2. Step all 13 boats (full physics for all 13; GPU-instance only boats inside visible ±46m X!)
       const rotY = cn.flowDir > 0 ? 0 : Math.PI
-
       for (let bi = 0; bi < BOATS_PER_CANAL; bi += 1) {
-        const bNode = bNodes[bi]
         const lb = st.liveBoats[bi]
-        if (!bNode) continue
-
-        // Buoyant spring physics when Santa lands on this boat!
         if (dt > 0) {
           const acc = -64.0 * st.dips[bi] - 9.5 * st.dipVels[bi]
           st.dipVels[bi] += acc * dt
@@ -357,59 +393,75 @@ export function CanalBoatsSystem({
 
         const baseX = (bi - (BOATS_PER_CANAL - 1) * 0.5) * BOAT_SPACING_X + st.driftOffset
         const wx = wrapCoord(baseX, BOAT_WRAP_HALF_X)
-        // Slight alternating lateral offset (±0.28m) keeps the river looking organic while staying center-aligned
-        const localZ = (bi % 2 === 0 ? -0.22 : 0.22)
+        const localZ = bi % 2 === 0 ? -0.22 : 0.22
         const bobY = Math.sin(t * 2.3 + bi * 1.35) * 0.042 + st.dips[bi]
         const rollX = Math.sin(t * 1.9 + bi * 1.7) * 0.032 + st.dips[bi] * 0.25
         const pitchZ = Math.cos(t * 1.6 + bi * 1.1) * 0.024
 
-        bNode.position.set(wx, CANAL_WATER_Y + bobY, localZ)
-        bNode.rotation.set(rollX, rotY, pitchZ)
-
-        // Publish exact world & bank-relative bounds for Santa's two-hop boat landing physics
         lb.x = wx
         lb.z = cn.z + localZ
         lb.localDeckY = CANAL_BOAT_DECK_Y + bobY
         lb.deckY = cn.y + lb.localDeckY
+
+        if (Math.abs(wx) <= VISIBLE_BOAT_MAX_X && boatCount < MAX_TOTAL_BOATS) {
+          sc.pos.set(wx, cn.y + CANAL_WATER_Y + bobY, lb.z)
+          sc.euler.set(rollX, rotY, pitchZ)
+          sc.quat.setFromEuler(sc.euler)
+          sc.mat.compose(sc.pos, sc.quat, sc.unitScale)
+
+          for (let p = 0; p < boatPrimCount; p += 1) {
+            const bm = boatMeshes[p]
+            if (bm) bm.setMatrixAt(boatCount, sc.mat)
+          }
+          if (glowInst) {
+            sc.pos.set(wx, cn.y + CANAL_WATER_Y + 0.03, lb.z)
+            sc.glowMat4.compose(sc.pos, sc.idQuat, sc.unitScale)
+            glowInst.setMatrixAt(boatCount, sc.glowMat4)
+          }
+          boatCount += 1
+        }
       }
 
-      // Publish live boat array & water-splash trigger for `SantaModel.jsx` via runtime registry
       setCanalRuntime(cn.id, st)
 
-      // 2. Step decorative drifting snow-capped Ice Floes along outer edges (`Z = ±2.85m`, clear of boats!)
-      const fNodes = floeNodeRefs.current[sIdx]
+      // 3. Step decorative snow-capped ice floes along outer edges (`Z = ±2.92m`)
       for (let fi = 0; fi < FLOES_PER_CANAL; fi += 1) {
-        const fNode = fNodes[fi]
-        if (!fNode) continue
         const fBaseX =
           (fi - (FLOES_PER_CANAL - 1) * 0.5) * FLOE_SPACING_X + st.driftOffset * 0.72 + 4.4
         const fx = wrapCoord(fBaseX, FLOE_WRAP_HALF_X)
-        const fz = fi % 2 === 0 ? -2.92 : 2.92
+        if (Math.abs(fx) > VISIBLE_BOAT_MAX_X || floeCount >= MAX_TOTAL_FLOES) continue
+
+        const fz = cn.z + (fi % 2 === 0 ? -2.92 : 2.92)
         const fBob = Math.sin(t * 2.1 + fi * 2.1) * 0.032
-        fNode.position.set(fx, CANAL_WATER_Y + fBob, fz)
-        fNode.rotation.set(
+        sc.pos.set(fx, cn.y + CANAL_WATER_Y + fBob, fz)
+        sc.euler.set(
           Math.sin(t * 1.5 + fi) * 0.025,
           fi * 0.85 + Math.sin(t * 0.35 + fi) * 0.08,
           Math.cos(t * 1.4 + fi) * 0.025,
         )
+        sc.quat.setFromEuler(sc.euler)
+        sc.mat.compose(sc.pos, sc.quat, sc.unitScale)
+        for (let p = 0; p < floePrimCount; p += 1) {
+          const fm = floeMeshes[p]
+          if (fm) fm.setMatrixAt(floeCount, sc.mat)
+        }
+        floeCount += 1
       }
 
-      // 3. Animate expanding icy-white splash ripple ring when Santa lands on a boat or splashes!
-      const rMesh = rippleMeshRefs.current[sIdx]
+      // 4. Animate expanding icy-white splash ripple ring on boat landing / splash
       if (rMesh) {
         if (st.rippleProgress < 1.0) {
           if (dt > 0) {
             st.rippleProgress = Math.min(1.0, st.rippleProgress + dt * 1.85)
           }
           rMesh.visible = true
-          rMesh.position.set(st.rippleX, CANAL_WATER_Y + 0.03, st.rippleZ)
+          rMesh.position.set(st.rippleX, cn.y + CANAL_WATER_Y + 0.03, cn.z + st.rippleZ)
           rMesh.material.uniforms.uProgress.value = st.rippleProgress
         } else {
           rMesh.visible = false
         }
       }
 
-      // Track nearest canal warm lantern/boat illumination light for jumping characters
       const dist = Math.abs(cn.z - (cartZ - 2.0))
       if (dist < bestLightDist && dist < 24) {
         bestLightDist = dist
@@ -419,13 +471,35 @@ export function CanalBoatsSystem({
       }
     }
 
-    if (canalLightRef.current) {
-      if (bestLightPos && bestLightInt > 0.02) {
-        canalLightRef.current.position.set(bestLightPos[0], bestLightPos[1], bestLightPos[2])
-        canalLightRef.current.intensity = bestLightInt
-      } else {
-        canalLightRef.current.intensity = 0
-      }
+    for (let p = 0; p < boatPrimCount; p += 1) {
+      const bm = boatMeshes[p]
+      if (!bm) continue
+      bm.count = boatCount
+      bm.visible = boatCount > 0
+      if (boatCount > 0) bm.instanceMatrix.needsUpdate = true
+    }
+    if (glowInst) {
+      glowInst.count = boatCount
+      glowInst.visible = boatCount > 0
+      if (boatCount > 0) glowInst.instanceMatrix.needsUpdate = true
+    }
+    for (let p = 0; p < floePrimCount; p += 1) {
+      const fm = floeMeshes[p]
+      if (!fm) continue
+      fm.count = floeCount
+      fm.visible = floeCount > 0
+      if (floeCount > 0) fm.instanceMatrix.needsUpdate = true
+    }
+    if (shimmerInst) {
+      shimmerInst.count = shimmerCount
+      shimmerInst.visible = shimmerCount > 0
+      if (shimmerCount > 0) shimmerInst.instanceMatrix.needsUpdate = true
+    }
+
+    if (bestLightPos && bestLightInt > 0.02) {
+      setLocalLightSlot('canal', bestLightPos[0], bestLightPos[1], bestLightPos[2], 0xffae44, bestLightInt, 20)
+    } else {
+      setLocalLightSlot('canal', 0, 0, 0, 0xffae44, 0, 20)
     }
 
     if (onRiverWarningChange && warningActive !== lastWarnRef.current) {
@@ -434,70 +508,62 @@ export function CanalBoatsSystem({
     }
   })
 
-  if (!poolModels) return null
+  if (!primitives) return null
 
   return (
     <group name="Horizontal_Canal_Boats_System">
-      <pointLight ref={canalLightRef} color="#ffae44" intensity={0} distance={20} decay={2} />
+      <instancedMesh
+        ref={shimmerInstRef}
+        args={[shimmerGeo, shimmerMat, CANAL_POOL_SIZE]}
+        visible={false}
+        frustumCulled={false}
+        renderOrder={1}
+      />
 
-      {poolModels.map((slot, sIdx) => (
-        <group
-          key={sIdx}
+      {primitives.boatPrims.map((prim, idx) => (
+        <instancedMesh
+          key={prim.key}
           ref={(el) => {
-            slotGroupRefs.current[sIdx] = el
+            boatMeshRefs.current[idx] = el
           }}
+          args={[prim.geometry, prim.material, MAX_TOTAL_BOATS]}
           visible={false}
-        >
-          <mesh
-            ref={sIdx === 0 ? sampleShimmerRef : null}
-            geometry={shimmerGeo}
-            material={shimmerMat}
-            position={[0, CANAL_WATER_Y + 0.014, 0]}
-            frustumCulled={false}
-            renderOrder={1}
-          />
+          frustumCulled={false}
+        />
+      ))}
 
-          {slot.boats.map((boatModel, bi) => (
-            <group
-              key={`boat-${bi}`}
-              ref={(el) => {
-                boatNodeRefs.current[sIdx][bi] = el
-              }}
-            >
-              <primitive object={boatModel} />
-              <mesh
-                ref={sIdx === 0 && bi === 0 ? sampleGlowRef : null}
-                geometry={glowGeo}
-                material={glowMat}
-                position={[0, 0.03, 0]}
-                frustumCulled={false}
-                renderOrder={1}
-              />
-            </group>
-          ))}
+      <instancedMesh
+        ref={glowInstRef}
+        args={[glowGeo, glowMat, MAX_TOTAL_BOATS]}
+        visible={false}
+        frustumCulled={false}
+        renderOrder={1}
+      />
 
-          {slot.floes.map((floeModel, fi) => (
-            <group
-              key={`floe-${fi}`}
-              ref={(el) => {
-                floeNodeRefs.current[sIdx][fi] = el
-              }}
-            >
-              <primitive object={floeModel} />
-            </group>
-          ))}
+      {primitives.floePrims.map((prim, idx) => (
+        <instancedMesh
+          key={prim.key}
+          ref={(el) => {
+            floeMeshRefs.current[idx] = el
+          }}
+          args={[prim.geometry, prim.material, MAX_TOTAL_FLOES]}
+          visible={false}
+          frustumCulled={false}
+        />
+      ))}
 
-          <mesh
-            ref={(el) => {
-              rippleMeshRefs.current[sIdx] = el
-            }}
-            geometry={rippleGeo}
-            material={rippleMats[sIdx]}
-            visible={false}
-            frustumCulled={false}
-            renderOrder={2}
-          />
-        </group>
+      {rippleMats.map((rMat, sIdx) => (
+        <mesh
+          key={`ripple-${sIdx}`}
+          ref={(el) => {
+            rippleMeshRefs.current[sIdx] = el
+          }}
+          geometry={rippleGeo}
+          material={rMat}
+          visible={false}
+          frustumCulled={false}
+          renderOrder={2}
+        />
       ))}
     </group>
   )

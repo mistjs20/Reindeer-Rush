@@ -26,6 +26,8 @@ node_modules/
 *.tsbuildinfo
 .eslintcache
 .stylelintcache
+__pycache__/
+*.pyc
 
 # ==============================================================================
 # Environment Variables & Secrets

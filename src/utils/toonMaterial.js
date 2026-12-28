@@ -200,8 +200,9 @@ struct ToonMaterial {
   float specRoughness;
 };
 void RE_Direct_Toon( const in IncidentLight directLight, const in vec3 geometryPosition, const in vec3 geometryNormal, const in vec3 geometryViewDir, const in vec3 geometryClearcoatNormal, const in ToonMaterial material, inout ReflectedLight reflectedLight ) {
-  float ndl = ${ndlExpr};
   float lightStrength = max( directLight.color.r, max( directLight.color.g, directLight.color.b ) );
+  if ( lightStrength < 0.001 ) return;
+  float ndl = ${ndlExpr};
   // Accumulate pure smooth vertex-normal diffuse (cast shadow stays separated in rrCastShadow!)
   reflectedLight.directDiffuse.r += ndl * lightStrength;
 
