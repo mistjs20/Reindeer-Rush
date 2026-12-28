@@ -39,8 +39,8 @@ void main() {
   vec3 magenta = vec3(0.86, 0.34, 0.76);
   vec3 cyan = vec3(0.24, 0.82, 0.95);
 
-  vec3 col = emerald * bandA * 0.95 + mix(magenta, cyan, smoothstep(0.25, 0.75, x)) * bandB * 0.78;
-  float alpha = clamp((bandA * 0.85 + bandB * 0.65) * rays * edgeX * edgeY * uOpacity, 0.0, 0.82);
+  vec3 col = emerald * bandA * 1.18 + mix(magenta, cyan, smoothstep(0.25, 0.75, x)) * bandB * 0.96;
+  float alpha = clamp((bandA * 0.85 + bandB * 0.65) * rays * edgeX * edgeY * uOpacity, 0.0, 0.84);
 
   gl_FragColor = vec4(col, alpha);
 }

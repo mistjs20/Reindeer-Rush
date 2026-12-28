@@ -68,6 +68,8 @@ export function ShowcaseHUD({
   onToggleBuildings,
   showTrafficLights,
   onToggleTrafficLights,
+  bloomEnabled = true,
+  onToggleBloom,
   activeBiome = 'city',
   autoCycleBiomes = true,
   onToggleAutoCycleBiomes,
@@ -275,6 +277,15 @@ export function ShowcaseHUD({
         >
           Traffic Lights: {showTrafficLights ? 'ON' : 'OFF'}
         </button>
+        {onToggleBloom && (
+          <button
+            type="button"
+            className={`hud-btn ${bloomEnabled ? 'hud-btn-active' : ''}`}
+            onClick={onToggleBloom}
+          >
+            Bloom: {bloomEnabled ? 'ON' : 'OFF'}
+          </button>
+        )}
         <button
           type="button"
           className={`hud-btn ${cameraOpen ? 'hud-btn-primary' : ''}`}

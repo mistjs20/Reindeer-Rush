@@ -30,10 +30,24 @@ void main() {
   // Warm golden commuter headlight beam (vUv.y = 1.0 at nose headlights -> 0.0 forward along rail bed)
   float beam = clamp(vUv.y, 0.0, 1.0);
   float edgeX = 1.0 - abs(vUv.x * 2.0 - 1.0);
-  float cone = smoothstep(0.0, 0.55, edgeX) * pow(beam, 1.6);
+  float cone = smoothstep(0.0, 0.55, edgeX) * pow(beam, 1.55);
   float fogFade = 1.0 - smoothstep(24.0, 64.0, vCamDist);
-  vec3 col = mix(vec3(0.97, 0.66, 0.24), vec3(1.0, 0.95, 0.76), smoothstep(0.45, 1.0, beam));
-  gl_FragColor = vec4(col, cone * 0.52 * fogFade);
+  vec3 col = mix(vec3(0.98, 0.65, 0.22), vec3(1.45, 1.32, 0.96), smoothstep(0.42, 1.0, beam));
+  gl_FragColor = vec4(col, cone * 0.58 * fogFade);
+}
+`
+
+const WINDOW_SPILL_FRAG = /* glsl */ `
+varying vec2 vUv;
+varying float vCamDist;
+void main() {
+  // Warm golden passenger-window glow spilling softly onto the elevated viaduct snow & rails
+  float ex = 1.0 - abs(vUv.x * 2.0 - 1.0);
+  float ez = 1.0 - abs(vUv.y * 2.0 - 1.0);
+  float glow = pow(clamp(ex, 0.0, 1.0), 1.45) * smoothstep(0.0, 0.24, ez);
+  float fogFade = 1.0 - smoothstep(24.0, 64.0, vCamDist);
+  vec3 col = vec3(1.18, 0.80, 0.34);
+  gl_FragColor = vec4(col, glow * 0.24 * fogFade);
 }
 `
 
@@ -56,7 +70,7 @@ function stepTrackZByArcLength(profile, startZ, ds, scratch) {
  * Articulated 6-Car Bidirectional Christmas Commuter Metro Train (`metro-train.glb`)
  * streaking overhead along the elevated Metro viaduct during the chase, smoothly
  * articulating all 6 carriages (`Lead`, `MidA`, `MidB`, `MidB`, `MidA`, `Lead`)
- * and all 5 ribbed accordion gangways around both `CurveEnter` and `CurveExit` bends!
+ * and all 5 ribbed accordion gangways all the way past the 68m midnight fog horizon!
  */
 export function MetroTrainSystem({
   roadProfileRef = null,
@@ -82,6 +96,12 @@ export function MetroTrainSystem({
       c.rotation.set(0, 0, 0)
       c.scale.set(1, 1, 1)
       applyToonMaterials(c)
+      // Never frustum-cull individual articulated cars at widescreen/curve edges!
+      c.traverse((obj) => {
+        if (obj.isMesh) {
+          obj.frustumCulled = false
+        }
+      })
       return c
     }
 
@@ -99,32 +119,44 @@ export function MetroTrainSystem({
     return { cars, gangways }
   }, [scene])
 
-  const beamGeo = useMemo(() => {
-    const g = new THREE.PlaneGeometry(2.75, 7.8, 1, 1)
-    g.rotateX(-Math.PI / 2)
-    return g
-  }, [])
+  const { beamGeo, spillGeo, beamMat, spillMat } = useMemo(() => {
+    const bg = new THREE.PlaneGeometry(2.85, 8.2, 1, 1)
+    bg.rotateX(-Math.PI / 2)
 
-  const beamMat = useMemo(
-    () =>
-      new THREE.ShaderMaterial({
-        vertexShader: BEAM_VERT,
-        fragmentShader: BEAM_FRAG,
-        transparent: true,
-        depthWrite: false,
-        blending: THREE.AdditiveBlending,
-        side: THREE.DoubleSide,
-        toneMapped: false,
-      }),
-    [],
-  )
+    const sg = new THREE.PlaneGeometry(3.6, 6.8, 1, 1)
+    sg.rotateX(-Math.PI / 2)
+
+    const bm = new THREE.ShaderMaterial({
+      vertexShader: BEAM_VERT,
+      fragmentShader: BEAM_FRAG,
+      transparent: true,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+      side: THREE.DoubleSide,
+      toneMapped: false,
+    })
+
+    const sm = new THREE.ShaderMaterial({
+      vertexShader: BEAM_VERT,
+      fragmentShader: WINDOW_SPILL_FRAG,
+      transparent: true,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+      side: THREE.DoubleSide,
+      toneMapped: false,
+    })
+
+    return { beamGeo: bg, spillGeo: sg, beamMat: bm, spillMat: sm }
+  }, [])
 
   useEffect(() => {
     return () => {
       beamGeo.dispose()
+      spillGeo.dispose()
       beamMat.dispose()
+      spillMat.dispose()
     }
-  }, [beamGeo, beamMat])
+  }, [beamGeo, spillGeo, beamMat, spillMat])
 
   const rootRef = useRef(null)
   const carRefs = useRef(Array.from({ length: CAR_COUNT }, () => null))
@@ -134,6 +166,7 @@ export function MetroTrainSystem({
 
   const stateRef = useRef({
     active: false,
+    hasBeenVisible: false,
     dir: -1, // -1: rushing overhead from +Z toward Santa; +1: overtaking from behind toward +Z
     leadZ: 0,
     trackSpeed: 21.0,
@@ -155,6 +188,7 @@ export function MetroTrainSystem({
     if (!visible || !prof || !prof.hasMetro) {
       root.visible = false
       st.active = false
+      st.hasBeenVisible = false
       st.cooldown = 0.35
       return
     }
@@ -172,13 +206,15 @@ export function MetroTrainSystem({
           st.nextDir = -dir
           st.dir = dir
           st.trackSpeed = dir < 0 ? 19.5 + Math.random() * 4.0 : 22.0 + Math.random() * 4.0
-          const minZ = Math.max(prof.metroRunMinZ + 4.0, -78)
-          const maxZ = Math.min(prof.metroRunMaxZ - 4.0, 82)
-          if (maxZ - minZ < 28) {
+          // Keep spawn cleanly inside the live viaduct range AND well past the 68m fog horizon!
+          const minZ = Math.max(prof.metroRunMinZ + 4.0, -86)
+          const maxZ = Math.min(prof.metroRunMaxZ - 4.0, 86)
+          if (maxZ - minZ < 24) {
             st.cooldown = 0.4
             return
           }
           st.leadZ = dir < 0 ? maxZ : minZ
+          st.hasBeenVisible = false
           st.active = true
         }
       }
@@ -220,11 +256,12 @@ export function MetroTrainSystem({
       carObj.position.set(cx, cy, cz)
       carObj.rotation.set(0, rawYaw + (isRearHalf ? Math.PI : 0), 0)
 
+      // Generous horizon margins so NO car ever pops out before dissolving inside the 68m midnight fog!
       const inBounds =
-        cz >= prof.metroRunMinZ - 8 &&
-        cz <= prof.metroRunMaxZ + 8 &&
-        st.sA.tailT <= 4.3 &&
-        st.sB.tailT <= 4.3
+        cz >= prof.metroRunMinZ - 16 &&
+        cz <= prof.metroRunMaxZ + 16 &&
+        st.sA.tailT <= 4.38 &&
+        st.sB.tailT <= 4.38
       carObj.visible = inBounds
       slotPos.x = cx
       slotPos.y = cy
@@ -233,6 +270,10 @@ export function MetroTrainSystem({
       if (inBounds) anyCarVisible = true
 
       cursorZ = stepTrackZByArcLength(prof, zCenter, trailSign * CAR_SPACING, st.sStep)
+    }
+
+    if (anyCarVisible) {
+      st.hasBeenVisible = true
     }
 
     // 4. Bridge all 5 ribbed accordion articulated gangways at the exact curved midpoint between adjacent cars!
@@ -258,13 +299,17 @@ export function MetroTrainSystem({
 
     root.visible = anyCarVisible
 
+    // Wait until the entire 6-car tail (`cursorZ`) has cleared well past the fog horizon before resetting!
+    const exitMinZ = Math.max(prof.metroRunMinZ - 16, -98)
+    const exitMaxZ = Math.min(prof.metroRunMaxZ + 16, 98)
     const pastEnd =
-      (st.dir < 0 && cursorZ < prof.metroRunMinZ - 10) ||
-      (st.dir > 0 && cursorZ > prof.metroRunMaxZ + 10) ||
-      !anyCarVisible
+      (st.dir < 0 && cursorZ < exitMinZ) ||
+      (st.dir > 0 && cursorZ > exitMaxZ) ||
+      (st.hasBeenVisible && !anyCarVisible)
     if (pastEnd && dt > 0) {
       st.active = false
-      st.cooldown = 2.8 + Math.random() * 2.6
+      st.hasBeenVisible = false
+      st.cooldown = 2.4 + Math.random() * 2.2
     }
   })
 
@@ -280,12 +325,21 @@ export function MetroTrainSystem({
           }}
         >
           <primitive object={model} />
+          <mesh
+            geometry={spillGeo}
+            material={spillMat}
+            position={[0, 0.12, 0]}
+            frustumCulled={false}
+            renderOrder={2}
+          />
           {idx === 0 && (
             <mesh
               ref={frontBeamRef}
               geometry={beamGeo}
               material={beamMat}
-              position={[0, 0.14, 7.65]}
+              position={[0, 0.14, 7.85]}
+              frustumCulled={false}
+              renderOrder={2}
             />
           )}
           {idx === CAR_COUNT - 1 && (
@@ -293,7 +347,9 @@ export function MetroTrainSystem({
               ref={rearBeamRef}
               geometry={beamGeo}
               material={beamMat}
-              position={[0, 0.14, 7.65]}
+              position={[0, 0.14, 7.85]}
+              frustumCulled={false}
+              renderOrder={2}
             />
           )}
         </group>

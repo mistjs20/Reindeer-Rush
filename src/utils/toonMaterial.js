@@ -188,6 +188,12 @@ void RE_Direct_Toon( const in IncidentLight directLight, const in vec3 geometryP
   float shininess = mix( 110.0, 10.0, clamp( material.specRoughness, 0.05, 0.55 ) );
   float specVal = pow( ndh, shininess ) * min( lightStrength, 1.0 );
   reflectedLight.directDiffuse.g = max( reflectedLight.directDiffuse.g, specVal );
+
+  // Subtle colored local-light bounce (ONLY activates for saturated colored point lights like
+  // the warm golden train & pulsing red crossing lamps — leaves white moonlight 100% untouched!)
+  float minC = min( directLight.color.r, min( directLight.color.g, directLight.color.b ) );
+  float satFactor = smoothstep( 0.16, 0.42, ( lightStrength - minC ) / max( lightStrength, 1e-4 ) );
+  reflectedLight.directSpecular += directLight.color * ( 0.22 + 0.78 * ndl ) * satFactor * 0.24;
 }
 void RE_IndirectDiffuse_Toon( const in vec3 irradiance, const in vec3 geometryPosition, const in vec3 geometryNormal, const in vec3 geometryViewDir, const in vec3 geometryClearcoatNormal, const in ToonMaterial material, inout ReflectedLight reflectedLight ) {
   float ambLum = dot( irradiance, vec3( 0.2126, 0.7152, 0.0722 ) );
@@ -220,8 +226,11 @@ float rrCastShadow = 1.0;`,
   rrRimFacing = 1.0 - pow( clamp( dot( geometryNormal, geometryViewDir ), 0.0, 1.0 ), 0.5 );
   vec3 rrFinalColor = vec3( 1.0 );
   ${evalColorGlsl}
+  // Blend subtle warm/crimson local bounce illumination while capping below bloom threshold (0.94)
+  rrFinalColor = min( rrFinalColor + reflectedLight.directSpecular * 0.42, vec3( 0.94 ) );
   reflectedLight.directDiffuse = rrFinalColor;
   reflectedLight.indirectDiffuse = vec3( 0.0 );
+  reflectedLight.directSpecular = vec3( 0.0 );
 }`,
     )
 }
@@ -554,6 +563,63 @@ rrFinalColor = mix( col, vec3( 1.0 ), glint );`,
   return mat
 }
 
+// Per-category HDR bloom radiance multipliers for all emissive light sources across
+// all 6 environments, trains, vehicles, traffic lights, lanterns, signs & fairy bulbs.
+// Non-emissive toon surfaces stay <= 0.94 (below Bloom luminanceThreshold = 1.0), so
+// ONLY genuine light sources radiate crisp selective Kawase mipmap bloom halos!
+const EMISSIVE_HDR_GAINS = {
+  // Blazing point beacons & headlights (crisp luminous star-like halos)
+  Mat_Cross_LampRedOn: 3.1,
+  Mat_Train_GlowHeadlight: 2.95,
+  Mat_Veh_Headlight: 2.85,
+  Mat_Env_GlowStarGold: 2.8,
+  Mat_Env_GlowTrafficRed: 2.75,
+  Mat_Veh_Taillight: 2.65,
+  Mat_Env_GlowStreetLamp: 2.6,
+  Mat_Train_GlowLED: 2.55,
+  Mat_Env_GlowTrafficGreen: 2.45,
+  Mat_Veh_AmberLight: 2.4,
+  Mat_Env_GlowFairy: 2.38,
+  Mat_Veh_TaxiSignGlow: 2.3,
+
+  // Warm paper chochin & stone garden lanterns
+  Mat_Env_GlowRedLantern: 2.25,
+  Mat_Veh_LanternRed: 2.25,
+  Mat_Env_GlowLantern: 2.15,
+  Mat_Env_GlowWarmAmber: 2.15,
+
+  // Neon Japanese vending machines & glowing storefront signage
+  Mat_Env_GlowVendCyan: 1.85,
+  Mat_Env_GlowVendPink: 1.8,
+  Mat_Env_GlowVendMint: 1.8,
+  Mat_Env_GlowSignCyan: 1.72,
+  Mat_Env_GlowSignWhite: 1.5,
+
+  // Glowing train glass windows, cockpit windshields & cozy vehicle cabins
+  Mat_Train_GlowWindow: 1.72,
+  Mat_Train_GlowCabGlass: 1.62,
+  Mat_Veh_WarmCabinGlow: 1.65,
+
+  // Cozy warm shop, cafe, ramen stall, guard shack & houseboat windows
+  Mat_Env_GlowWarmWindow: 1.5,
+  Mat_Env_GlowSoftWindow: 1.4,
+  Mat_Env_GlowWindowShelf: 1.2,
+
+  // Shimmering wet-road, canal & frosted crossing rail glints
+  Mat_Env_RoadGlintPink: 1.48,
+  Mat_Env_WaterGlowCyan: 1.44,
+  Mat_Env_WaterGlowWarm: 1.44,
+  Mat_Cross_RailFrost: 1.38,
+}
+
+function getEmissiveHdrGain(name, entry) {
+  if (EMISSIVE_HDR_GAINS[name] !== undefined) {
+    return EMISSIVE_HDR_GAINS[name]
+  }
+  const s = entry?.strength ?? 1.5
+  return Math.max(1.25, Math.min(2.6, s))
+}
+
 export function getToonMaterial(name) {
   if (!name) return null
   if (materialCache.has(name)) {
@@ -577,13 +643,15 @@ export function getToonMaterial(name) {
         side: THREE.DoubleSide,
       })
       break
-    case 'emissive':
+    case 'emissive': {
+      const hdrCol = linearColor(entry.color).multiplyScalar(getEmissiveHdrGain(name, entry))
       mat = new THREE.MeshBasicMaterial({
-        color: linearColor(entry.color),
+        color: hdrCol,
         side: THREE.FrontSide,
         toneMapped: false,
       })
       break
+    }
     case 'ng_toon':
       mat = createNgToonMaterial(name, entry)
       break
@@ -750,8 +818,8 @@ export function getVehicleLightBeamMaterials() {
           float edge = abs( vUv.x - 0.5 ) * 2.0;
           float lateral = pow( clamp( 1.0 - edge, 0.0, 1.0 ), 1.45 );
           float fogFade = 1.0 - smoothstep( 24.0, 64.0, vCamDist );
-          float alpha = axial * lateral * 0.44 * fogFade;
-          vec3 col = mix( uColorOuter, uColorCore, clamp( ( 1.0 - vUv.y ) * lateral * 1.35, 0.0, 1.0 ) );
+          float alpha = axial * lateral * 0.50 * fogFade;
+          vec3 col = mix( uColorOuter, uColorCore * 1.45, clamp( ( 1.0 - vUv.y ) * lateral * 1.35, 0.0, 1.0 ) );
           gl_FragColor = vec4( col, alpha );
         }
       `,
@@ -787,12 +855,15 @@ export function getVehicleLightBeamMaterials() {
           vec2 d = ( vUv - 0.5 ) * 2.0;
           float r = length( d );
           float fogFade = 1.0 - smoothstep( 24.0, 64.0, vCamDist );
-          float alpha = pow( clamp( 1.0 - r, 0.0, 1.0 ), 2.2 ) * 0.38 * fogFade;
-          gl_FragColor = vec4( uColor, alpha );
+          float alpha = pow( clamp( 1.0 - r, 0.0, 1.0 ), 2.1 ) * 0.46 * fogFade;
+          gl_FragColor = vec4( uColor * 1.35, alpha );
         }
       `,
       transparent: true,
       depthWrite: false,
+      polygonOffset: true,
+      polygonOffsetFactor: -1,
+      polygonOffsetUnits: -1,
       blending: THREE.AdditiveBlending,
       side: THREE.DoubleSide,
       toneMapped: false,

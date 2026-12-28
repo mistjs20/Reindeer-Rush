@@ -4351,135 +4351,6 @@
     "specularStrength": 0.02,
     "type": "ng_toon"
   },
-  "Mat_Steam_BoilerIron": {
-    "backfaceCull": false,
-    "baseColor": [
-      0.085,
-      0.105,
-      0.145
-    ],
-    "fallbackColor": [
-      0.085,
-      0.105,
-      0.145
-    ],
-    "highlightColor": [
-      0.3,
-      0.36,
-      0.48
-    ],
-    "rimColor": [
-      0.34,
-      0.42,
-      0.56
-    ],
-    "rimStrength": 0.28,
-    "shadowColor": [
-      0.03,
-      0.04,
-      0.065
-    ],
-    "shadowThreshold": 0.34,
-    "specularRoughness": 0.18,
-    "specularStrength": 0.32,
-    "type": "ng_toon"
-  },
-  "Mat_Steam_BrassGold": {
-    "backfaceCull": false,
-    "baseColor": [
-      0.86,
-      0.62,
-      0.14
-    ],
-    "fallbackColor": [
-      0.86,
-      0.62,
-      0.14
-    ],
-    "highlightColor": [
-      1.0,
-      0.9,
-      0.48
-    ],
-    "rimColor": [
-      1.0,
-      0.895,
-      0.295
-    ],
-    "rimStrength": 0.3,
-    "shadowColor": [
-      0.42,
-      0.26,
-      0.045
-    ],
-    "shadowThreshold": 0.32,
-    "specularRoughness": 0.15,
-    "specularStrength": 0.36,
-    "type": "ng_toon"
-  },
-  "Mat_Steam_CoachWood": {
-    "backfaceCull": false,
-    "baseColor": [
-      0.32,
-      0.165,
-      0.085
-    ],
-    "fallbackColor": [
-      0.32,
-      0.165,
-      0.085
-    ],
-    "highlightColor": [
-      0.52,
-      0.3,
-      0.16
-    ],
-    "rimColor": [
-      0.52,
-      0.3262,
-      0.2262
-    ],
-    "rimStrength": 0.22,
-    "shadowColor": [
-      0.13,
-      0.062,
-      0.038
-    ],
-    "shadowThreshold": 0.35,
-    "specularRoughness": 0.22,
-    "specularStrength": 0.0,
-    "type": "ng_toon"
-  },
-  "Mat_Steam_GlowHeadlamp": {
-    "backfaceCull": false,
-    "color": [
-      1.0,
-      0.92,
-      0.58
-    ],
-    "fallbackColor": [
-      1.0,
-      0.92,
-      0.58
-    ],
-    "strength": 2.6,
-    "type": "emissive"
-  },
-  "Mat_Steam_GlowPlume": {
-    "backfaceCull": false,
-    "color": [
-      1.0,
-      0.9,
-      0.64
-    ],
-    "fallbackColor": [
-      1.0,
-      0.9,
-      0.64
-    ],
-    "strength": 1.22,
-    "type": "emissive"
-  },
   "Mat_ToonOutline": {
     "backfaceCull": true,
     "color": [
@@ -4640,15 +4511,15 @@
     "backfaceCull": false,
     "color": [
       1.0,
-      0.78,
-      0.32
+      0.77,
+      0.33
     ],
     "fallbackColor": [
       1.0,
-      0.78,
-      0.32
+      0.77,
+      0.33
     ],
-    "strength": 1.95,
+    "strength": 1.75,
     "type": "emissive"
   },
   "Mat_Train_GoldStripe": {

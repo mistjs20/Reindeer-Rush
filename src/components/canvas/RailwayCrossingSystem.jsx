@@ -19,6 +19,12 @@ const TRAIN_CAR_COLLIDE_HALF_X = 3.72 * GROUND_TRAIN_SCALE // 2.68m half-length 
 const TRAIN_RAIL_TOP_Y = 0.088
 const TRAIN_CLEAR_HEIGHT = 1.92
 
+// Extended visibility horizons far beyond the 68m midnight fog wall so neither the crossing
+// hardware nor ANY of the 6 train cars EVER vanish prematurely in plain sight!
+const CROSSING_MIN_Z = -78
+const CROSSING_MAX_Z = 84
+const TRAIN_TRACK_MAX_X = 82
+
 const GATE_OPEN_ANGLE = (82 * Math.PI) / 180
 const GATE_CLOSED_ANGLE = 0
 
@@ -47,10 +53,24 @@ varying float vCamDist;
 void main() {
   float beam = clamp(vUv.y, 0.0, 1.0);
   float edgeX = 1.0 - abs(vUv.x * 2.0 - 1.0);
-  float cone = smoothstep(0.0, 0.55, edgeX) * pow(beam, 1.6);
+  float cone = smoothstep(0.0, 0.55, edgeX) * pow(beam, 1.55);
   float fogFade = 1.0 - smoothstep(24.0, 64.0, vCamDist);
-  vec3 col = mix(vec3(0.97, 0.66, 0.24), vec3(1.0, 0.95, 0.76), smoothstep(0.45, 1.0, beam));
-  gl_FragColor = vec4(col, cone * 0.50 * fogFade);
+  vec3 col = mix(vec3(0.98, 0.65, 0.22), vec3(1.48, 1.34, 0.96), smoothstep(0.42, 1.0, beam));
+  gl_FragColor = vec4(col, cone * 0.56 * fogFade);
+}
+`
+
+const CROSSING_WINDOW_SPILL_FRAG = /* glsl */ `
+varying vec2 vUv;
+varying float vCamDist;
+void main() {
+  // Warm golden passenger-window illumination cast across the snowy rails & asphalt crossing deck
+  float ex = 1.0 - abs(vUv.x * 2.0 - 1.0);
+  float ez = 1.0 - abs(vUv.y * 2.0 - 1.0);
+  float glow = pow(clamp(ex, 0.0, 1.0), 1.45) * smoothstep(0.0, 0.24, ez);
+  float fogFade = 1.0 - smoothstep(24.0, 64.0, vCamDist);
+  vec3 col = vec3(1.22, 0.82, 0.34);
+  gl_FragColor = vec4(col, glow * 0.30 * fogFade);
 }
 `
 
@@ -61,9 +81,9 @@ void main() {
  *
  * - Closed crossings (~72% chance, or forced via HUD "Train ->") smoothly lower all 4
  *   striped gate arms, flash alternating red Fumikiri lamps, and glide the full 6-car
- *   festive-wreath commuter train left-to-right or right-to-left across all 3 road lanes!
- * - Santa must Double-Jump (`Space` x2) to clear the ~2.04m train roof; Reindeer + Cart
- *   automatically perform their flying-reindeer hurdle leap right over the train!
+ *   festive-wreath commuter train continuously from far horizon into midnight fog!
+ * - Dynamic warm golden train illumination + pulsing crimson crossing lamp light bathe
+ *   the jumping Reindeer, Sleigh, Santa, and snowy crossing deck as the train passes.
  */
 export function RailwayCrossingSystem({
   roadProfileRef = null,
@@ -91,54 +111,73 @@ export function RailwayCrossingSystem({
     const srcGangway = trainGltf.scene.getObjectByName('Metro_Gangway')
     if (!srcBase || !srcArm || !srcLead || !srcMidA || !srcMidB) return null
 
-    const cloneClean = (src) => {
+    const cloneClean = (src, disableCull = false) => {
       if (!src) return null
       const c = src.clone(true)
       c.position.set(0, 0, 0)
       c.rotation.set(0, 0, 0)
       c.scale.set(1, 1, 1)
       applyToonMaterials(c)
+      if (disableCull) {
+        c.traverse((obj) => {
+          if (obj.isMesh) {
+            obj.frustumCulled = false
+          }
+        })
+      }
       return c
     }
 
     const carSources = [srcLead, srcMidA, srcMidB, srcMidB, srcMidA, srcLead]
 
     return Array.from({ length: CROSSING_POOL_SIZE }, () => ({
-      base: cloneClean(srcBase),
-      lampA: srcLampA ? cloneClean(srcLampA) : null,
-      lampB: srcLampB ? cloneClean(srcLampB) : null,
-      arms: GATE_HINGES.map(() => cloneClean(srcArm)),
-      cars: carSources.map((src) => cloneClean(src)),
-      gangways: Array.from({ length: TRAIN_GANGWAY_COUNT }, () => cloneClean(srcGangway)),
+      base: cloneClean(srcBase, true),
+      lampA: srcLampA ? cloneClean(srcLampA, true) : null,
+      lampB: srcLampB ? cloneClean(srcLampB, true) : null,
+      arms: GATE_HINGES.map(() => cloneClean(srcArm, true)),
+      cars: carSources.map((src) => cloneClean(src, true)),
+      gangways: Array.from({ length: TRAIN_GANGWAY_COUNT }, () => cloneClean(srcGangway, true)),
     }))
   }, [crossingGltf.scene, trainGltf.scene])
 
-  const beamGeo = useMemo(() => {
-    const g = new THREE.PlaneGeometry(2.6, 7.6, 1, 1)
-    g.rotateX(-Math.PI / 2)
-    return g
-  }, [])
+  const { beamGeo, spillGeo, beamMat, spillMat } = useMemo(() => {
+    const bg = new THREE.PlaneGeometry(2.8, 8.2, 1, 1)
+    bg.rotateX(-Math.PI / 2)
 
-  const beamMat = useMemo(
-    () =>
-      new THREE.ShaderMaterial({
-        vertexShader: CROSSING_BEAM_VERT,
-        fragmentShader: CROSSING_BEAM_FRAG,
-        transparent: true,
-        depthWrite: false,
-        blending: THREE.AdditiveBlending,
-        side: THREE.DoubleSide,
-        toneMapped: false,
-      }),
-    [],
-  )
+    const sg = new THREE.PlaneGeometry(4.4, 7.0, 1, 1)
+    sg.rotateX(-Math.PI / 2)
+
+    const bm = new THREE.ShaderMaterial({
+      vertexShader: CROSSING_BEAM_VERT,
+      fragmentShader: CROSSING_BEAM_FRAG,
+      transparent: true,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+      side: THREE.DoubleSide,
+      toneMapped: false,
+    })
+
+    const sm = new THREE.ShaderMaterial({
+      vertexShader: CROSSING_BEAM_VERT,
+      fragmentShader: CROSSING_WINDOW_SPILL_FRAG,
+      transparent: true,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+      side: THREE.DoubleSide,
+      toneMapped: false,
+    })
+
+    return { beamGeo: bg, spillGeo: sg, beamMat: bm, spillMat: sm }
+  }, [])
 
   useEffect(() => {
     return () => {
       beamGeo.dispose()
+      spillGeo.dispose()
       beamMat.dispose()
+      spillMat.dispose()
     }
-  }, [beamGeo, beamMat])
+  }, [beamGeo, spillGeo, beamMat, spillMat])
 
   const slotGroupRefs = useRef([null, null])
   const armGroupRefs = useRef([
@@ -156,6 +195,9 @@ export function RailwayCrossingSystem({
     Array.from({ length: TRAIN_GANGWAY_COUNT }, () => null),
     Array.from({ length: TRAIN_GANGWAY_COUNT }, () => null),
   ])
+  // Shared live dynamic local illumination for the nearest active crossing train & flashing Fumikiri lamps
+  const trainGlowLightRef = useRef(null)
+  const signalGlowLightRef = useRef(null)
 
   const blinkClockRef = useRef(0)
   const lastWarningRef = useRef(false)
@@ -183,13 +225,19 @@ export function RailwayCrossingSystem({
     }
 
     let warningActive = false
+    let bestTrainLightDist = Infinity
+    let trainLightPos = null
+    let trainLightIntensity = 0
+    let bestSignalDist = Infinity
+    let signalLightPos = null
+    let signalLightIntensity = 0
 
     for (let sIdx = 0; sIdx < CROSSING_POOL_SIZE; sIdx += 1) {
       const slotGrp = slotGroupRefs.current[sIdx]
       if (!slotGrp) continue
 
       const c = crossings[sIdx]
-      if (!c || c.z < -28 || c.z > 74) {
+      if (!c || c.z < CROSSING_MIN_Z || c.z > CROSSING_MAX_Z) {
         slotGrp.visible = false
         continue
       }
@@ -210,7 +258,7 @@ export function RailwayCrossingSystem({
       slotGrp.position.set(0, c.y, c.z)
 
       // 1. Animate crossing gate boom arms (lower smoothly to 0° when CLOSED, raised 82° when OPEN)
-      const isClosingNow = c.closed && c.z < 42 && c.z > -18
+      const isClosingNow = c.closed && c.z < 48 && c.z > -40
       const targetGateAngle = isClosingNow ? GATE_CLOSED_ANGLE : GATE_OPEN_ANGLE
       st.gateAngle += (targetGateAngle - st.gateAngle) * Math.min(1, Math.min(rawDelta, 0.05) * 6.5)
 
@@ -228,6 +276,13 @@ export function RailwayCrossingSystem({
       if (lA) lA.visible = isClosingNow && blinkA
       if (lB) lB.visible = isClosingNow && !blinkA
 
+      if (isClosingNow && Math.abs(c.z - cartZ) < bestSignalDist && Math.abs(c.z - cartZ) < 28) {
+        bestSignalDist = Math.abs(c.z - cartZ)
+        const pulse = 0.65 + 0.35 * Math.sin(blinkClockRef.current * 16.0)
+        signalLightPos = [-5.8, c.y + 2.2, c.z + (blinkA ? -2.4 : 2.4)]
+        signalLightIntensity = 3.2 * pulse
+      }
+
       // 3. 6-Car Bidirectional Christmas Commuter Metro Train crossing left <-> right (`-X <-> +X`)!
       const trainGrp = trainGroupRefs.current[sIdx]
       if (!c.closed) {
@@ -240,13 +295,16 @@ export function RailwayCrossingSystem({
         warningActive = true
       }
 
-      // Timed launch so Car 1 (Festive Nose Wreath Lead Cab) glides across all 3 lanes right ahead
-      // of Reindeer+Cart's jump and the full 32.2m 6-car consist spans all 3 lanes through Santa's Double Jump!
-      const launchLeadZ = Math.max(14.0, speed * 2.35)
+      const trainSpeed = Math.max(8.8, speed * 1.48)
+
+      // Launch far out in the snowy horizon so the train NEVER pops into view on screen,
+      // while arriving right across the road at `headX ≈ +5.2m` as Reindeer+Cart jump!
+      const launchLeadZ = Math.max(24.0, speed * 3.85)
       if (!st.trainStarted && c.z <= cartZ + launchLeadZ) {
         st.trainStarted = true
-        const distRemaining = Math.max(6.0, c.z - cartZ)
-        const startOffset = Math.min(21.0, Math.max(10.5, distRemaining * 1.1))
+        const distRemaining = Math.max(5.5, c.z - cartZ)
+        const travelToCart = (distRemaining / speed) * trainSpeed
+        const startOffset = THREE.MathUtils.clamp(travelToCart - 5.2, 11.0, 48.0)
         st.trainHeadX = -c.trainDir * startOffset
       }
 
@@ -255,21 +313,20 @@ export function RailwayCrossingSystem({
         continue
       }
 
-      const trainSpeed = Math.max(8.8, speed * 1.48)
       if (dt > 0) {
         st.trainHeadX += c.trainDir * trainSpeed * dt
       }
 
       if (trainGrp) {
         const tailX = st.trainHeadX - c.trainDir * (TRAIN_CAR_COUNT - 1) * TRAIN_CAR_SPACING
+        // Keep the entire 6-car consist active all the way until its tail dissolves past ±82m fog!
         const trainOnScreen =
-          (c.trainDir > 0 && tailX < 44) || (c.trainDir < 0 && tailX > -44)
+          (c.trainDir > 0 && tailX < TRAIN_TRACK_MAX_X) ||
+          (c.trainDir < 0 && tailX > -TRAIN_TRACK_MAX_X)
         trainGrp.visible = trainOnScreen
 
         if (trainOnScreen) {
-          // Sleek electric commuter rail micro-hum
           const glideY = Math.sin(blinkClockRef.current * 24.0) * 0.004
-          // `Metro_Car_*` faces local +Z -> rotate +PI/2 to face +X, -PI/2 to face -X!
           const forwardYaw = c.trainDir > 0 ? Math.PI * 0.5 : -Math.PI * 0.5
           const carNodes = trainCarRefs.current[sIdx]
 
@@ -280,10 +337,9 @@ export function RailwayCrossingSystem({
             const isRearHalf = ci >= 3
             carNode.position.set(carX, TRAIN_RAIL_TOP_Y + glideY, 0)
             carNode.rotation.set(0, forwardYaw + (isRearHalf ? Math.PI : 0), 0)
-            carNode.visible = Math.abs(carX) < 44
+            carNode.visible = Math.abs(carX) < TRAIN_TRACK_MAX_X
           }
 
-          // Position all 5 ribbed accordion gangways seamlessly between adjacent cars!
           const gangNodes = trainGangwayRefs.current[sIdx]
           for (let gi = 0; gi < TRAIN_GANGWAY_COUNT; gi += 1) {
             const gNode = gangNodes[gi]
@@ -291,7 +347,19 @@ export function RailwayCrossingSystem({
             const gangX = st.trainHeadX - c.trainDir * (gi + 0.5) * TRAIN_CAR_SPACING
             gNode.position.set(gangX, TRAIN_RAIL_TOP_Y + glideY, 0)
             gNode.rotation.set(0, forwardYaw, 0)
-            gNode.visible = Math.abs(gangX) < 44
+            gNode.visible = Math.abs(gangX) < TRAIN_TRACK_MAX_X
+          }
+
+          // Track dynamic warm golden cabin/headlight illumination right where the train crosses the road
+          const minCarX = Math.min(st.trainHeadX, tailX)
+          const maxCarX = Math.max(st.trainHeadX, tailX)
+          const roadNearestX = THREE.MathUtils.clamp(0, minCarX, maxCarX)
+          const distToChase = Math.hypot(roadNearestX, c.z - (cartZ - 2.0))
+          if (distToChase < bestTrainLightDist && distToChase < 22) {
+            bestTrainLightDist = distToChase
+            const fade = 1.0 - THREE.MathUtils.smoothstep(distToChase, 6, 22)
+            trainLightPos = [roadNearestX, c.y + 2.35, c.z]
+            trainLightIntensity = 4.2 * fade
           }
 
           // 4. Santa vs. Passing Commuter Train collision (requires Double Jump >= 1.92m to clear!)
@@ -320,6 +388,24 @@ export function RailwayCrossingSystem({
       }
     }
 
+    if (trainGlowLightRef.current) {
+      if (trainLightPos && trainLightIntensity > 0.02) {
+        trainGlowLightRef.current.position.set(trainLightPos[0], trainLightPos[1], trainLightPos[2])
+        trainGlowLightRef.current.intensity = trainLightIntensity
+      } else {
+        trainGlowLightRef.current.intensity = 0
+      }
+    }
+
+    if (signalGlowLightRef.current) {
+      if (signalLightPos && signalLightIntensity > 0.02) {
+        signalGlowLightRef.current.position.set(signalLightPos[0], signalLightPos[1], signalLightPos[2])
+        signalGlowLightRef.current.intensity = signalLightIntensity
+      } else {
+        signalGlowLightRef.current.intensity = 0
+      }
+    }
+
     if (onTrainWarningChange && warningActive !== lastWarningRef.current) {
       lastWarningRef.current = warningActive
       onTrainWarningChange(warningActive)
@@ -330,6 +416,22 @@ export function RailwayCrossingSystem({
 
   return (
     <group name="Ground_Railway_Crossings">
+      {/* Dynamic local warm golden train & pulsing red crossing illumination (zero shadows, ultra-cheap!) */}
+      <pointLight
+        ref={trainGlowLightRef}
+        color="#ffaa3d"
+        intensity={0}
+        distance={18}
+        decay={2}
+      />
+      <pointLight
+        ref={signalGlowLightRef}
+        color="#ff281c"
+        intensity={0}
+        distance={13}
+        decay={2}
+      />
+
       {poolModels.map((slot, sIdx) => (
         <group
           key={sIdx}
@@ -388,11 +490,19 @@ export function RailwayCrossingSystem({
                 scale={[GROUND_TRAIN_SCALE, GROUND_TRAIN_SCALE, GROUND_TRAIN_SCALE]}
               >
                 <primitive object={carModel} />
+                <mesh
+                  geometry={spillGeo}
+                  material={spillMat}
+                  position={[0, 0.04, 0]}
+                  frustumCulled={false}
+                  renderOrder={2}
+                />
                 {ci === 0 && (
                   <mesh
                     geometry={beamGeo}
                     material={beamMat}
-                    position={[0, 0.14, 7.6]}
+                    position={[0, 0.14, 7.8]}
+                    frustumCulled={false}
                     renderOrder={2}
                   />
                 )}

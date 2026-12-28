@@ -79,6 +79,7 @@ function App() {
   const [obstaclesEnabled, setObstaclesEnabled] = useState(true)
   const [showBuildings, setShowBuildings] = useState(true)
   const [showTrafficLights, setShowTrafficLights] = useState(true)
+  const [bloomEnabled, setBloomEnabled] = useState(true)
   const [activeBiome, setActiveBiome] = useState('city')
   const lastMainBiomeRef = useRef('city')
   const [autoCycleBiomes, setAutoCycleBiomes] = useState(true)
@@ -322,6 +323,7 @@ function App() {
           obstaclesEnabled={obstaclesEnabled}
           showBuildings={showBuildings}
           showTrafficLights={showTrafficLights}
+          bloomEnabled={bloomEnabled}
           autoCycleBiomes={autoCycleBiomes}
           biomeCommand={biomeCommand}
           onActiveBiomeChange={handleActiveBiomeChange}
@@ -361,6 +363,8 @@ function App() {
         onToggleBuildings={() => setShowBuildings((v) => !v)}
         showTrafficLights={showTrafficLights}
         onToggleTrafficLights={() => setShowTrafficLights((v) => !v)}
+        bloomEnabled={bloomEnabled}
+        onToggleBloom={() => setBloomEnabled((v) => !v)}
         activeBiome={activeBiome}
         autoCycleBiomes={autoCycleBiomes}
         onToggleAutoCycleBiomes={() => setAutoCycleBiomes((v) => !v)}

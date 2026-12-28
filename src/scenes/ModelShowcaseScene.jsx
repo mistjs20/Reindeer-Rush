@@ -1,9 +1,13 @@
-import { Suspense, useCallback, useEffect, useRef, useState } from 'react'
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
-import { ContactShadows, OrbitControls } from '@react-three/drei'
-import { createRoadProfile } from '../config/environments/biomes'
+import { OrbitControls } from '@react-three/drei'
+import { Bloom, EffectComposer, ToneMapping } from '@react-three/postprocessing'
+import { ToneMappingMode } from 'postprocessing'
+import * as THREE from 'three'
+import { createRoadProfile, sampleRoadProfile } from '../config/environments/biomes'
 import { AuroraSky } from '../components/canvas/AuroraSky'
 import { EnvironmentModel } from '../components/canvas/EnvironmentModel'
+import { EnvironmentIllumination } from '../components/canvas/EnvironmentIllumination'
 import { MetroTrainSystem } from '../components/canvas/MetroTrainSystem'
 import { RailwayCrossingSystem } from '../components/canvas/RailwayCrossingSystem'
 import { FallingGiftsSystem } from '../components/canvas/FallingGiftsSystem'
@@ -544,29 +548,134 @@ function CameraRig({
   )
 }
 
-function SlopeContactShadows({ roadProfileRef, cartZ = 0.6 }) {
-  const grpRef = useRef(null)
-  const pitchRef = useRef(0)
+const GROUND_SHADOW_VERT = /* glsl */ `
+varying vec2 vUv;
+void main() {
+  vUv = uv;
+  gl_Position = projectionMatrix * modelViewMatrix * vec4( position, 1.0 );
+}
+`
 
-  useFrame((_, rawDelta) => {
-    const grp = grpRef.current
-    if (!grp) return
-    const slope = roadProfileRef?.current ? roadProfileRef.current.cartSlope : 0
-    const targetPitch = Math.atan(-slope)
-    pitchRef.current += (targetPitch - pitchRef.current) * Math.min(1, Math.min(rawDelta, 0.05) * 10.0)
-    grp.rotation.x = pitchRef.current
+const GROUND_SHADOW_FRAG = /* glsl */ `
+uniform float uOpacity;
+varying vec2 vUv;
+void main() {
+  vec2 d = ( vUv - 0.5 ) * 2.0;
+  float r = length( d );
+  float alpha = pow( clamp( 1.0 - r, 0.0, 1.0 ), 1.85 ) * uOpacity;
+  if ( alpha < 0.004 ) discard;
+  gl_FragColor = vec4( 0.02, 0.035, 0.085, alpha );
+}
+`
+
+/**
+ * Crisp, zero-artifact soft radial toon drop shadows pinned cleanly beneath
+ * Reindeer, Sleigh, and Santa (replacing Drei's full-scene `<ContactShadows>`,
+ * which otherwise stamped opaque silhouettes of transparent light cones, ground
+ * pools, headlight beams, and snowfall onto the road as dark streaks/boxes!).
+ * Follows flat roads & downhill Shrine slopes flush and softens smoothly on jump.
+ */
+function CharacterGroundShadows({
+  mode = 'chase',
+  roadProfileRef = null,
+  lanePhysicsRef = null,
+  santaPhysicsRef = null,
+  cartZ = 0.6,
+}) {
+  const { geo, reindeerMat, sleighMat, santaMat } = useMemo(() => {
+    const g = new THREE.PlaneGeometry(2, 2, 1, 1)
+    g.rotateX(-Math.PI / 2)
+
+    const makeMat = (baseOpacity) =>
+      new THREE.ShaderMaterial({
+        uniforms: { uOpacity: { value: baseOpacity } },
+        vertexShader: GROUND_SHADOW_VERT,
+        fragmentShader: GROUND_SHADOW_FRAG,
+        transparent: true,
+        depthWrite: false,
+        polygonOffset: true,
+        polygonOffsetFactor: -2,
+        polygonOffsetUnits: -2,
+      })
+
+    return {
+      geo: g,
+      reindeerMat: makeMat(0.46),
+      sleighMat: makeMat(0.5),
+      santaMat: makeMat(0.48),
+    }
+  }, [])
+
+  useEffect(() => {
+    return () => {
+      geo.dispose()
+      reindeerMat.dispose()
+      sleighMat.dispose()
+      santaMat.dispose()
+    }
+  }, [geo, reindeerMat, sleighMat, santaMat])
+
+  const reindeerRef = useRef(null)
+  const sleighRef = useRef(null)
+  const santaRef = useRef(null)
+  const sampleRef = useRef({ y: 0, slope: 0, biomeId: 'city' })
+
+  const showSleigh = mode === 'chase' || mode === 'sleigh'
+  const showSanta = mode === 'chase' || mode === 'santa'
+
+  useFrame(() => {
+    const prof = roadProfileRef?.current
+    const sm = sampleRef.current
+
+    if (showSleigh) {
+      const lp = lanePhysicsRef?.current
+      const cx = lp ? lp.x : 0
+      const jumpY = lp ? Math.max(0, lp.jumpY || 0) : 0
+      const jumpFade = Math.max(0.14, 1.0 - jumpY * 0.24)
+      const jumpShrink = Math.max(0.58, 1.0 - jumpY * 0.11)
+
+      if (reindeerRef.current) {
+        const rz = cartZ + 2.05
+        const rSample = prof ? sampleRoadProfile(prof, rz, sm) : { y: 0, slope: 0 }
+        reindeerRef.current.position.set(cx, rSample.y + 0.016, rz)
+        reindeerRef.current.rotation.set(Math.atan(-rSample.slope), 0, 0)
+        reindeerRef.current.scale.set(0.95 * jumpShrink, 1, 1.48 * jumpShrink)
+        reindeerRef.current.material.uniforms.uOpacity.value = 0.44 * jumpFade
+      }
+      if (sleighRef.current) {
+        const sz = cartZ - 0.45
+        const sSample = prof ? sampleRoadProfile(prof, sz, sm) : { y: 0, slope: 0 }
+        sleighRef.current.position.set(cx, sSample.y + 0.016, sz)
+        sleighRef.current.rotation.set(Math.atan(-sSample.slope), 0, 0)
+        sleighRef.current.scale.set(0.92 * jumpShrink, 1, 1.52 * jumpShrink)
+        sleighRef.current.material.uniforms.uOpacity.value = 0.48 * jumpFade
+      }
+    }
+
+    if (showSanta && santaRef.current) {
+      const sp = santaPhysicsRef?.current
+      const sx = mode === 'santa' ? (sp ? sp.x : 0) : sp ? sp.x : -0.05
+      const sz = mode === 'santa' ? 0 : sp ? sp.z : cartZ - 5.5
+      const sJumpY = sp ? Math.max(0, sp.jumpY || 0) : 0
+      const sFade = Math.max(0.12, 1.0 - sJumpY * 0.22)
+      const sShrink = Math.max(0.5, 1.0 - sJumpY * 0.12)
+      const saSample = prof ? sampleRoadProfile(prof, sz, sm) : { y: 0, slope: 0 }
+      santaRef.current.position.set(sx, saSample.y + 0.016, sz)
+      santaRef.current.rotation.set(Math.atan(-saSample.slope), 0, 0)
+      santaRef.current.scale.set(0.58 * sShrink, 1, 0.58 * sShrink)
+      santaRef.current.material.uniforms.uOpacity.value = 0.48 * sFade
+    }
   })
 
   return (
-    <group ref={grpRef} position={[0, 0.008, cartZ]}>
-      <ContactShadows
-        position={[0, 0, -cartZ]}
-        opacity={0.46}
-        scale={20}
-        blur={1.9}
-        far={3.6}
-        color="#050916"
-      />
+    <group name="Character_Ground_Shadows">
+      {showSleigh && (
+        <>
+          <mesh ref={reindeerRef} geometry={geo} material={reindeerMat} renderOrder={1} />
+          <mesh ref={sleighRef} geometry={geo} material={sleighMat} renderOrder={1} />
+        </>
+      )}
+      {showSanta && <mesh ref={santaRef} geometry={geo} material={santaMat} renderOrder={1} />}
     </group>
   )
 }
@@ -588,6 +697,7 @@ export function ModelShowcaseScene({
   obstaclesEnabled = true,
   showBuildings = true,
   showTrafficLights = true,
+  bloomEnabled = true,
   autoCycleBiomes = true,
   biomeCommand = null,
   onActiveBiomeChange = null,
@@ -669,8 +779,14 @@ export function ModelShowcaseScene({
         shadow-radius={1.8}
       />
 
-      {/* Soft grounded night contact shadow tilting flush with flat roads AND the downhill Shrine steps */}
-      <SlopeContactShadows roadProfileRef={roadProfileRef} cartZ={activeCartZ} />
+      {/* Clean per-character grounded toon shadows (zero dark streaks/boxes from transparent lights!) */}
+      <CharacterGroundShadows
+        mode={mode}
+        roadProfileRef={roadProfileRef}
+        lanePhysicsRef={lanePhysicsRef}
+        santaPhysicsRef={santaPhysicsRef}
+        cartZ={activeCartZ}
+      />
 
       <WinterSnowfall playing={playing} cartSpeed={scrollStreet ? cartSpeed : 1.2} timeScale={timeScale} />
 
@@ -687,6 +803,13 @@ export function ModelShowcaseScene({
           biomeCommand={biomeCommand}
           roadProfileRef={roadProfileRef}
           onActiveBiomeChange={onActiveBiomeChange}
+        />
+
+        {/* 2-draw-call GPU volumetric streetlamp cones & soft radial light-source pools across all 6 biomes */}
+        <EnvironmentIllumination
+          roadProfileRef={roadProfileRef}
+          showBuildings={showBuildings}
+          showTrafficLights={showTrafficLights}
         />
 
         {/* Articulated 4-car Christmas Metro Train gliding overhead along straight & curved viaduct tracks */}
@@ -852,6 +975,20 @@ export function ModelShowcaseScene({
         timeScale={timeScale}
         cartSpeed={cartSpeed}
       />
+
+      {/* Selective Kawase Mipmap HDR Bloom targeting ONLY genuine light sources (> 1.0 luminance) */}
+      {bloomEnabled && (
+        <EffectComposer multisampling={4} frameBufferType={THREE.HalfFloatType}>
+          <Bloom
+            mipmapBlur
+            luminanceThreshold={1.0}
+            luminanceSmoothing={0.22}
+            intensity={0.62}
+            radius={0.72}
+          />
+          <ToneMapping mode={ToneMappingMode.ACES_FILMIC} />
+        </EffectComposer>
+      )}
     </>
   )
 }
