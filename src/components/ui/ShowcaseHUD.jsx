@@ -73,11 +73,15 @@ export function ShowcaseHUD({
   onToggleAutoCycleBiomes,
   onSelectBiome,
   onStreamNextBiome,
+  onStreamClosedTrain,
   santaLaneIndex = 0,
   cartLaneIndex = 0,
+  santaJumpCount = 0,
+  trainWarning = false,
   santaStats = null,
   onMoveSantaLaneUp,
   onMoveSantaLaneDown,
+  onSantaJump,
   cameraState,
   laneCameraEnabled = true,
   onToggleLaneCamera,
@@ -325,6 +329,16 @@ export function ShowcaseHUD({
                 Next →
               </button>
             )}
+            {onStreamClosedTrain && (
+              <button
+                type="button"
+                className={`hud-btn hud-btn-xs ${trainWarning ? 'hud-btn-active' : ''}`}
+                onClick={onStreamClosedTrain}
+                title="Stream next biome with a CLOSED railway crossing & passing steam train ahead"
+              >
+                Train →
+              </button>
+            )}
           </div>
         </div>
       )}
@@ -340,6 +354,11 @@ export function ShowcaseHUD({
                 Cart (Auto): {cartLaneIndex === -1 ? 'Top' : cartLaneIndex === 1 ? 'Bottom' : 'Center'}
               </span>
             )}
+            {mode === 'chase' && trainWarning && (
+              <span className="hud-train-alert" role="status">
+                Train! Space ×2
+              </span>
+            )}
             {mode === 'chase' && santaStats && (
               <span className={`hud-lane-stats ${santaStats.hitFlash ? 'hud-hit-flash' : ''}`}>
                 {santaStats.hitFlash ? 'HIT!' : `Dodged: ${santaStats.dodged} · Hits: ${santaStats.hits}`}
@@ -347,6 +366,17 @@ export function ShowcaseHUD({
             )}
           </div>
           <div className="hud-header-actions">
+            {onSantaJump && (
+              <button
+                type="button"
+                className={`hud-btn hud-btn-xs ${santaJumpCount > 0 ? 'hud-btn-primary' : ''}`}
+                disabled={santaJumpCount >= 2}
+                onClick={onSantaJump}
+                title="Jump (Space) — Press Space again in mid-air to Double Jump over the steam train!"
+              >
+                {santaJumpCount === 1 ? '2× Jump!' : santaJumpCount >= 2 ? 'Airborne' : 'Jump'}
+              </button>
+            )}
             <button
               type="button"
               className="hud-btn hud-btn-xs"

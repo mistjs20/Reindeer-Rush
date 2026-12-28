@@ -31,6 +31,8 @@ export const ASSETS = {
     environment: getAssetUrl('models/environments/city.glb'),
     gift: getAssetUrl('models/gift.glb'),
     metroTrain: getAssetUrl('models/metro-train.glb'),
+    railwayCrossing: getAssetUrl('models/railway-crossing.glb'),
+    steamTrain: getAssetUrl('models/steam-train.glb'),
   },
   environments: {
     city: getAssetUrl('models/environments/city.glb'),

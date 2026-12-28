@@ -197,39 +197,54 @@ export function ObstacleSystem({
     const travel = speed * dt
 
     // 1. Distance-based fair wave spawning (stays rhythmically consistent at any cartSpeed!)
+    //    Skip spawning road cubes right inside a railway crossing's tracks/gates (±9.5m clear zone).
     spawnDistCountdownRef.current -= travel
     if (spawnDistCountdownRef.current <= 0) {
-      const wave = pickWaveBlockedLanes(prevSafeLanesRef.current)
-      let spawnedAny = false
-
-      for (let bi = 0; bi < wave.blocked.length; bi += 1) {
-        const lane = wave.blocked[bi]
-        const slot = pool.find((o) => !o.active)
-        if (!slot) break
-        slot.active = true
-        slot.lane = lane
-        slot.x = lane * LANE_WIDTH
-        slot.y = CUBE_HALF + 0.002
-        slot.z = SPAWN_Z + (bi > 0 ? (Math.random() - 0.5) * 0.45 : 0)
-        slot.rotY = 0
-        slot.rotX = 0
-        slot.rotZ = 0
-        slot.hitBySanta = false
-        slot.countedDodged = false
-        slot.knocked = false
-        slot.knockAge = 0
-        slot.velX = 0
-        slot.velY = 0
-        slot.velZ = 0
-        spawnedAny = true
+      const crossings = roadProfileRef?.current?.crossings
+      let nearCrossing = false
+      if (crossings) {
+        for (let ci = 0; ci < crossings.length; ci += 1) {
+          if (Math.abs(crossings[ci].z - SPAWN_Z) < 9.5) {
+            nearCrossing = true
+            break
+          }
+        }
       }
+      if (nearCrossing) {
+        spawnDistCountdownRef.current = 3.0
+      } else {
+        const wave = pickWaveBlockedLanes(prevSafeLanesRef.current)
+        let spawnedAny = false
 
-      if (spawnedAny) {
-        prevSafeLanesRef.current = wave.safe
+        for (let bi = 0; bi < wave.blocked.length; bi += 1) {
+          const lane = wave.blocked[bi]
+          const slot = pool.find((o) => !o.active)
+          if (!slot) break
+          slot.active = true
+          slot.lane = lane
+          slot.x = lane * LANE_WIDTH
+          slot.y = CUBE_HALF + 0.002
+          slot.z = SPAWN_Z + (bi > 0 ? (Math.random() - 0.5) * 0.45 : 0)
+          slot.rotY = 0
+          slot.rotX = 0
+          slot.rotZ = 0
+          slot.hitBySanta = false
+          slot.countedDodged = false
+          slot.knocked = false
+          slot.knockAge = 0
+          slot.velX = 0
+          slot.velY = 0
+          slot.velZ = 0
+          spawnedAny = true
+        }
+
+        if (spawnedAny) {
+          prevSafeLanesRef.current = wave.safe
+        }
+        // Fair Z-spacing scaled to cartSpeed so both cart auto-dodge & Santa always have clean reaction time
+        const baseGapZ = Math.max(13.5, speed * 1.65)
+        spawnDistCountdownRef.current = baseGapZ + Math.random() * 4.2
       }
-      // Fair Z-spacing scaled to cartSpeed so both cart auto-dodge & Santa always have clean reaction time
-      const baseGapZ = Math.max(13.5, speed * 1.65)
-      spawnDistCountdownRef.current = baseGapZ + Math.random() * 4.2
     }
 
     // 2. Step all active obstacles along -Z (locked to moving road!) and check Santa collision
@@ -284,11 +299,31 @@ export function ObstacleSystem({
         continue
       }
 
-      // Check real-time Santa-vs-Obstacle collision (up to the player's dodge skill!)
+      // If a newly queued crossing (e.g. via HUD "Train ->") lands near an already-spawned
+      // off-screen cube, silently clear the cube before it enters view so takeoff/landing runways stay clean!
+      const liveCrossings = roadProfileRef?.current?.crossings
+      if (o.z > 9.5 && liveCrossings && liveCrossings.length > 0) {
+        let overlapsCrossingZone = false
+        for (let ci = 0; ci < liveCrossings.length; ci += 1) {
+          if (Math.abs(o.z - liveCrossings[ci].z) < 8.5) {
+            overlapsCrossingZone = true
+            break
+          }
+        }
+        if (overlapsCrossingZone) {
+          o.active = false
+          bodyInst.setMatrixAt(i, ZERO_MAT)
+          outlineInst.setMatrixAt(i, ZERO_MAT)
+          continue
+        }
+      }
+
+      // Check real-time Santa-vs-Obstacle collision (jumping >= 1.02m cleanly clears 1.15m road cubes!)
       if (santaPhys && !o.hitBySanta) {
         const dz = Math.abs(o.z - santaPhys.z)
         const dx = Math.abs(o.x - santaPhys.x)
-        if (dz < CUBE_HALF + SANTA_HALF_LENGTH && dx < CUBE_HALF + SANTA_HALF_WIDTH) {
+        const santaClearCube = (santaPhys.jumpY || 0) >= 1.02
+        if (!santaClearCube && dz < CUBE_HALF + SANTA_HALF_LENGTH && dx < CUBE_HALF + SANTA_HALF_WIDTH) {
           o.hitBySanta = true
           o.knocked = true
           o.knockAge = 0
@@ -304,7 +339,7 @@ export function ObstacleSystem({
       }
 
       // Safety verification check for cart collision (must NEVER trigger!)
-      if (onCartCollisionDetected) {
+      if (onCartCollisionDetected && (cartPhys?.jumpY || 0) < 1.1) {
         const inCartZ = o.z + CUBE_HALF > cartZ - CART_REAR_EXTENT && o.z - CUBE_HALF < cartZ + CART_FRONT_EXTENT
         const inCartX = Math.abs(o.x - liveCartX) < CUBE_HALF + CART_HALF_WIDTH - 0.12
         if (inCartZ && inCartX) {

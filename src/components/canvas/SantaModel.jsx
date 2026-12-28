@@ -21,17 +21,30 @@ const SANTA_LANE_CLIP_SPEED = 1.42
 // Brief stumble & blink feedback duration after hitting an obstacle cube
 const HIT_RECOIL_DURATION = 0.62
 
+// Arcade Single-Jump + Mid-Air Double-Jump physics calibration:
+// - Single Jump (Space x1): V1 = 9.40 m/s, G = -26.0 m/s² -> peak 1.70m (clears 1.15m cubes, too low for 2.04m train!)
+// - Double Jump (Space x2 mid-air): V2 = 10.35 m/s -> boosts +2.06m to 3.05–3.76m (cleanly clears 2.04m train!)
+const JUMP_GRAVITY = -26.0
+const JUMP_V1 = 9.4
+const JUMP_V2 = 10.35
+const COYOTE_TIME = 0.08
+const JUMP_BUFFER_TIME = 0.11
+const JUMP_CLIP_SPEED = 1.48
+const DOUBLE_JUMP_CLIP_SPEED = 1.32
+
 const LEG_BONE_RE = /^(Thigh|Shin|Foot)_(L|R)\./
+const FULL_BODY_CLIPS = new Set(['Santa_Jump', 'Santa_DoubleJump'])
 
 function isLegTrack(trackName) {
   return LEG_BONE_RE.test(trackName)
 }
 
 /**
- * Splits `Santa_Run` into a continuous lower-body leg loop (`Santa_Run_Legs`, which
- * NEVER pauses, resets, or phase-snaps across lane changes) plus upper-body + root
- * clips (`Santa_Run_Upper`, `Santa_Lane_Up_Upper`, `Santa_Lane_Down_Upper`) that
- * crossfade expressively during lane shifts.
+ * Splits `Santa_Run` & lane-shift clips into a continuous lower-body leg loop
+ * (`Santa_Run_Legs`, which NEVER pauses, resets, or phase-snaps across lane changes)
+ * plus upper-body clips (`Santa_Run_Upper`, `Santa_Lane_Up_Upper`, `Santa_Lane_Down_Upper`),
+ * while preserving `Santa_Jump` & `Santa_DoubleJump` as FULL-BODY clips so Santa's legs
+ * leap & tuck heroically in mid-air instead of running on air!
  */
 function buildSplitSantaClips(sourceClips, baseRunName) {
   if (!sourceClips || sourceClips.length === 0) return []
@@ -46,11 +59,15 @@ function buildSplitSantaClips(sourceClips, baseRunName) {
     out.push(new THREE.AnimationClip('Santa_Run_Legs', runClip.duration, legTracks))
   }
 
-  // 2. Upper-body + Root + secondary physics clips (Root bounce, Pelvis, Chest, Head, Beard, Hat_Tail, GiftBag, Arms)
+  // 2. Full-body Jump clips + Upper-body Run/Lane clips
   for (let i = 0; i < sourceClips.length; i += 1) {
     const clip = sourceClips[i]
-    const upperTracks = clip.tracks.filter((t) => !isLegTrack(t.name))
-    out.push(new THREE.AnimationClip(`${clip.name}_Upper`, clip.duration, upperTracks))
+    if (FULL_BODY_CLIPS.has(clip.name)) {
+      out.push(clip)
+    } else {
+      const upperTracks = clip.tracks.filter((t) => !isLegTrack(t.name))
+      out.push(new THREE.AnimationClip(`${clip.name}_Upper`, clip.duration, upperTracks))
+    }
   }
 
   return out
@@ -70,6 +87,8 @@ export function SantaModel({
   cartSpeed = 6.0,
   laneState = null,
   enableLaneControl = false,
+  jumpSeq = 0,
+  onJumpStateChange = null,
   hitSeq = 0,
   santaPhysicsRef = null,
   roadProfileRef = null,
@@ -98,9 +117,12 @@ export function SantaModel({
     : names.find((n) => n.endsWith('_Upper')) || names[0]
 
   const activeLaneClipRef = useRef(null)
+  const activeJumpClipRef = useRef(null)
   const lastHandledSeqRef = useRef(laneState ? laneState.seq : 0)
+  const lastHandledJumpSeqRef = useRef(jumpSeq)
   const lastHandledHitSeqRef = useRef(hitSeq)
   const hitTimerRef = useRef(0)
+  const jumpBufferRef = useRef(0)
 
   // Keep continuous leg stride + base upper-body run active cleanly on mount
   useEffect(() => {
@@ -134,7 +156,21 @@ export function SantaModel({
     if (laneAct) {
       laneAct.setEffectiveTimeScale(playing ? timeScale * SANTA_LANE_CLIP_SPEED : 0)
     }
+    const jumpAct = activeJumpClipRef.current
+    if (jumpAct) {
+      const rate =
+        jumpAct.getClip().name === 'Santa_DoubleJump' ? DOUBLE_JUMP_CLIP_SPEED : JUMP_CLIP_SPEED
+      jumpAct.setEffectiveTimeScale(playing ? timeScale * rate : 0)
+    }
   }, [actions, upperRunKey, playing, timeScale])
+
+  // Queue Space / Jump input into the responsive arcade input buffer
+  useEffect(() => {
+    if (!enableLaneControl) return
+    if (jumpSeq === lastHandledJumpSeqRef.current) return
+    lastHandledJumpSeqRef.current = jumpSeq
+    jumpBufferRef.current = JUMP_BUFFER_TIME
+  }, [jumpSeq, enableLaneControl])
 
   // Trigger smooth Blender `Santa_Lane_Up_Upper` / `Santa_Lane_Down_Upper` clips on ArrowUp/ArrowDown
   // while `Santa_Run_Legs` continues running seamlessly underneath with ZERO leg phase snapping!
@@ -144,6 +180,8 @@ export function SantaModel({
     lastHandledSeqRef.current = laneState.seq
 
     if (laneState.dir === 0) return
+    // While airborne, lateral air-steering works smoothly via physics without interrupting Jump/DoubleJump clips!
+    if (activeJumpClipRef.current) return
 
     const runAct = upperRunKey ? actions[upperRunKey] : null
     const laneClipKey = laneState.dir < 0 ? 'Santa_Lane_Up_Upper' : 'Santa_Lane_Down_Upper'
@@ -203,6 +241,13 @@ export function SantaModel({
     yawSmooth: 0,
     bankSmooth: 0,
     slopePitchSmooth: 0,
+    jumpY: 0,
+    velY: 0,
+    jumpCount: 0,
+    coyoteTimer: 0,
+    jumpBurstSeq: 0,
+    doubleJumpBurstSeq: 0,
+    lastReportedJumpCount: 0,
     roadSample: { y: 0, slope: 0, biomeId: 'city' },
   })
 
@@ -245,9 +290,9 @@ export function SantaModel({
       p.yawSmooth += (targetYaw - p.yawSmooth) * lerpAmt
       p.bankSmooth += (targetBank - p.bankSmooth) * lerpAmt
 
-      // 3. Kick smoothly back into Santa_Run_Upper right before one-shot clip ends
+      // 3. Kick smoothly back into Santa_Run_Upper right before one-shot lane clip ends
       const laneAct = activeLaneClipRef.current
-      if (laneAct) {
+      if (laneAct && p.jumpCount === 0) {
         const clipDur = laneAct.getClip().duration
         if (laneAct.time >= clipDur - 0.16) {
           const runAct = upperRunKey ? actions[upperRunKey] : null
@@ -263,7 +308,110 @@ export function SantaModel({
         }
       }
 
-      // 4. Hit stumble timer
+      // 4. Arcade Single-Jump (`Space` x1 -> 2.00m peak) & Mid-Air Double-Jump (`Space` x2 -> 3.8-4.58m peak!)
+      const legsAct = actions.Santa_Run_Legs || null
+      const runAct = upperRunKey ? actions[upperRunKey] : null
+
+      if (p.jumpCount === 0) {
+        p.coyoteTimer = COYOTE_TIME
+      } else if (p.coyoteTimer > 0) {
+        p.coyoteTimer = Math.max(0, p.coyoteTimer - dt)
+      }
+
+      if (jumpBufferRef.current > 0) {
+        jumpBufferRef.current = Math.max(0, jumpBufferRef.current - dt)
+
+        if (p.jumpCount === 0) {
+          // Single Jump from ground!
+          jumpBufferRef.current = 0
+          p.coyoteTimer = 0
+          p.jumpCount = 1
+          p.velY = JUMP_V1
+          p.jumpBurstSeq += 1
+
+          const jumpAct = actions.Santa_Jump || null
+          if (jumpAct) {
+            if (activeLaneClipRef.current) {
+              activeLaneClipRef.current.fadeOut(0.08)
+              activeLaneClipRef.current = null
+            }
+            if (legsAct) legsAct.fadeOut(0.08)
+            if (runAct) runAct.fadeOut(0.08)
+            jumpAct.reset()
+            jumpAct.setLoop(THREE.LoopOnce, 1)
+            jumpAct.setEffectiveWeight(1)
+            jumpAct.setEffectiveTimeScale(timeScale * JUMP_CLIP_SPEED)
+            jumpAct.fadeIn(0.08).play()
+            activeJumpClipRef.current = jumpAct
+          }
+        } else if (p.jumpCount === 1) {
+          // Mid-air Double Jump boost to soar cleanly over the 2.65m tall steam train!
+          jumpBufferRef.current = 0
+          p.jumpCount = 2
+          p.velY = JUMP_V2
+          p.doubleJumpBurstSeq += 1
+
+          const djAct = actions.Santa_DoubleJump || actions.Santa_Jump || null
+          if (djAct) {
+            const prevJump = activeJumpClipRef.current
+            djAct.reset()
+            djAct.setLoop(THREE.LoopOnce, 1)
+            djAct.setEffectiveWeight(1)
+            djAct.setEffectiveTimeScale(timeScale * DOUBLE_JUMP_CLIP_SPEED)
+            djAct.play()
+            if (prevJump && prevJump !== djAct) {
+              prevJump.crossFadeTo(djAct, 0.08, false)
+            } else {
+              djAct.fadeIn(0.07)
+            }
+            activeJumpClipRef.current = djAct
+          }
+        }
+      }
+
+      if (p.jumpCount > 0 || p.jumpY > 0) {
+        p.velY += JUMP_GRAVITY * dt
+        p.jumpY += p.velY * dt
+
+        // Hold final airborne landing-prep pose gently if hang time exceeds clip duration
+        const liveJumpAct = activeJumpClipRef.current
+        if (liveJumpAct) {
+          const clipDur = liveJumpAct.getClip().duration || 1.25
+          if (liveJumpAct.time >= clipDur - 0.035) {
+            liveJumpAct.setEffectiveTimeScale(0)
+          }
+        }
+
+        if (p.jumpY <= 0) {
+          p.jumpY = 0
+          p.velY = 0
+          p.jumpCount = 0
+          p.jumpBurstSeq += 1
+
+          const prevJump = activeJumpClipRef.current
+          if (prevJump) {
+            prevJump.fadeOut(0.12)
+            activeJumpClipRef.current = null
+          }
+          if (legsAct) {
+            legsAct.reset().setLoop(THREE.LoopRepeat, Infinity).setEffectiveWeight(1)
+            legsAct.setEffectiveTimeScale(timeScale)
+            legsAct.fadeIn(0.12).play()
+          }
+          if (runAct) {
+            runAct.reset().setLoop(THREE.LoopRepeat, Infinity).setEffectiveWeight(1)
+            runAct.setEffectiveTimeScale(timeScale)
+            runAct.fadeIn(0.12).play()
+          }
+        }
+      }
+
+      if (onJumpStateChange && p.jumpCount !== p.lastReportedJumpCount) {
+        p.lastReportedJumpCount = p.jumpCount
+        onJumpStateChange(p.jumpCount)
+      }
+
+      // 5. Hit stumble timer
       if (hitTimerRef.current > 0) {
         hitTimerRef.current = Math.max(0, hitTimerRef.current - dt)
       }
@@ -280,11 +428,11 @@ export function SantaModel({
       const rs = sampleRoadProfile(roadProfileRef.current, baseZ + hitPushZ, p.roadSample)
       roadY = rs.y
       // Slight natural forward downhill lean as Santa runs down the stone shrine steps
-      targetSlopePitch = Math.atan(-rs.slope) * 0.65
+      targetSlopePitch = p.jumpCount > 0 ? 0 : Math.atan(-rs.slope) * 0.65
     }
     p.slopePitchSmooth += (targetSlopePitch - p.slopePitchSmooth) * Math.min(1, Math.min(rawDelta, 0.05) * 10.0)
 
-    grp.position.set(p.x, baseY + roadY + hitBounceY, baseZ + hitPushZ)
+    grp.position.set(p.x, baseY + roadY + p.jumpY + hitBounceY, baseZ + hitPushZ)
     grp.rotation.set(0, p.yawSmooth, 0)
 
     const tiltGrp = bodyTiltRef.current
@@ -299,6 +447,10 @@ export function SantaModel({
       out.z = baseZ
       out.velX = p.velX
       out.laneIndex = targetLane
+      out.jumpY = p.jumpY
+      out.jumpCount = p.jumpCount
+      out.jumpBurstSeq = p.jumpBurstSeq
+      out.doubleJumpBurstSeq = p.doubleJumpBurstSeq
     }
   })
 

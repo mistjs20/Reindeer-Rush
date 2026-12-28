@@ -89,12 +89,20 @@ function App() {
   // Automatic Reindeer + Cart lane state (driven by obstacle avoidance AI, NOT manual ArrowUp/ArrowDown!)
   const [cartLaneState, setCartLaneState] = useState({ index: 0, dir: 0, seq: 0 })
 
-  // Player-controlled Santa lane state (ArrowUp -> Top -1, ArrowDown -> Bottom +1)
+  // Player-controlled Santa lane & jump state (ArrowUp/ArrowDown + Space Single/Double Jump)
   const [santaLaneState, setSantaLaneState] = useState({ index: 0, dir: 0, seq: 0 })
+  const [santaJumpSeq, setSantaJumpSeq] = useState(0)
+  const [santaJumpCount, setSantaJumpCount] = useState(0)
+  const [trainWarning, setTrainWarning] = useState(false)
   const [santaStats, setSantaStats] = useState({ dodged: 0, hits: 0, hitSeq: 0, hitFlash: false })
   const hitFlashTimerRef = useRef(null)
 
   const canControlSantaLane = playing && (mode === 'chase' || mode === 'santa')
+
+  const triggerSantaJump = useCallback(() => {
+    if (!canControlSantaLane) return
+    setSantaJumpSeq((s) => s + 1)
+  }, [canControlSantaLane])
 
   const moveSantaLane = useCallback(
     (delta) => {
@@ -177,19 +185,25 @@ function App() {
 
   useEffect(() => {
     const handleKeyDown = (e) => {
-      if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return
+      const isLaneKey = e.key === 'ArrowUp' || e.key === 'ArrowDown'
+      const isJumpKey = e.code === 'Space' || e.key === ' '
+      if (!isLaneKey && !isJumpKey) return
       const tag = document.activeElement?.tagName
       if (tag === 'TEXTAREA' || (tag === 'INPUT' && document.activeElement.type === 'text')) {
         return
       }
       e.preventDefault()
       if (e.repeat) return
-      // ArrowUp moves Santa to Top lane (-X, index - 1); ArrowDown moves Santa to Bottom lane (+X, index + 1)
-      moveSantaLane(e.key === 'ArrowUp' ? -1 : 1)
+      if (isJumpKey) {
+        triggerSantaJump()
+      } else {
+        // ArrowUp moves Santa to Top lane (-X, index - 1); ArrowDown moves Santa to Bottom lane (+X, index + 1)
+        moveSantaLane(e.key === 'ArrowUp' ? -1 : 1)
+      }
     }
     window.addEventListener('keydown', handleKeyDown)
     return () => window.removeEventListener('keydown', handleKeyDown)
-  }, [moveSantaLane])
+  }, [moveSantaLane, triggerSantaJump])
 
   const handleCameraUiChange = useCallback((patch) => {
     setCameraState((prev) => {
@@ -234,6 +248,19 @@ function App() {
       return {
         type: 'stream',
         biome: nextId,
+        forceClosedCrossing: false,
+        seq: prev.seq + 1,
+      }
+    })
+  }, [activeBiome])
+
+  const handleStreamClosedTrain = useCallback(() => {
+    setBiomeCommand((prev) => {
+      const nextId = pickRandomNextBiome(activeBiome)
+      return {
+        type: 'stream',
+        biome: nextId,
+        forceClosedCrossing: true,
         seq: prev.seq + 1,
       }
     })
@@ -287,8 +314,11 @@ function App() {
           onActiveBiomeChange={setActiveBiome}
           cartLaneState={cartLaneState}
           santaLaneState={santaLaneState}
+          santaJumpSeq={santaJumpSeq}
           santaHitSeq={santaStats.hitSeq}
           onCartAutoLaneChange={handleCartAutoLaneChange}
+          onSantaJumpCountChange={setSantaJumpCount}
+          onTrainWarningChange={setTrainWarning}
           onSantaHit={handleSantaHit}
           onSantaDodged={handleSantaDodged}
           cameraState={cameraState}
@@ -323,11 +353,15 @@ function App() {
         onToggleAutoCycleBiomes={() => setAutoCycleBiomes((v) => !v)}
         onSelectBiome={handleSelectBiome}
         onStreamNextBiome={handleStreamNextBiome}
+        onStreamClosedTrain={handleStreamClosedTrain}
         santaLaneIndex={santaLaneState.index}
         cartLaneIndex={cartLaneState.index}
+        santaJumpCount={santaJumpCount}
+        trainWarning={trainWarning}
         santaStats={santaStats}
         onMoveSantaLaneUp={() => moveSantaLane(-1)}
         onMoveSantaLaneDown={() => moveSantaLane(1)}
+        onSantaJump={triggerSantaJump}
         cameraState={cameraState}
         laneCameraEnabled={laneCameraEnabled}
         onToggleLaneCamera={() => setLaneCameraEnabled((v) => !v)}

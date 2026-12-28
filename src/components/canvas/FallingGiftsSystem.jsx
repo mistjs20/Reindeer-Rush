@@ -192,6 +192,9 @@ export function FallingGiftsSystem({
   const spawnTimerRef = useRef(0.35)
   const driftSprayTimerRef = useRef(0)
   const santaSprayTimerRef = useRef(0)
+  const lastSantaJumpSeqRef = useRef(0)
+  const lastDoubleJumpSeqRef = useRef(0)
+  const lastSleighLandSeqRef = useRef(0)
   const lastComboRef = useRef(-1)
   const clearedOnceRef = useRef(false)
 
@@ -569,9 +572,10 @@ export function FallingGiftsSystem({
       if (bowOutInst) bowOutInst.instanceMatrix.needsUpdate = true
     }
 
-    // 4. Spawn stylized snow-drift spray puffs from the sleigh runners during active lane-change drifts!
+    // 4. Spawn stylized snow-drift spray puffs from the sleigh runners during active lane-change drifts
+    //    AND energetic landing snow bursts when the sleigh touches down from jumping a steam train!
     const phys = lanePhysicsRef?.current
-    if (phys && Math.abs(phys.velX) > 1.65) {
+    if (phys && (phys.jumpY || 0) < 0.15 && Math.abs(phys.velX) > 1.65) {
       driftSprayTimerRef.current -= dt
       if (driftSprayTimerRef.current <= 0) {
         driftSprayTimerRef.current = 0.048
@@ -602,9 +606,35 @@ export function FallingGiftsSystem({
       }
     }
 
-    // 4b. Spawn snappy snow cut-puffs behind Santa's boots during agile lane changes!
+    if (phys && (phys.jumpLandSeq || 0) !== lastSleighLandSeqRef.current) {
+      lastSleighLandSeqRef.current = phys.jumpLandSeq || 0
+      const lz = phys.z || 0.6
+      const lyRoad = roadProfileRef?.current
+        ? sampleRoadProfile(roadProfileRef.current, lz, s.roadSample).y
+        : 0
+      for (let k = 0; k < 6; k += 1) {
+        const freePuff = puffs.find((pf) => !pf.active)
+        if (!freePuff) break
+        const side = k % 2 === 0 ? -1 : 1
+        const zOff = (Math.floor(k / 2) - 1) * 0.75
+        freePuff.active = true
+        freePuff.age = 0
+        freePuff.maxAge = 0.42 + Math.random() * 0.14
+        freePuff.baseScale = 1.15 + Math.random() * 0.45
+        freePuff.backDir.set(0, 0, -1)
+        freePuff.pos.set(phys.x + side * 0.62, lyRoad + 0.08, lz + zOff)
+        freePuff.vel.set(
+          side * (1.8 + Math.random() * 0.9),
+          1.25 + Math.random() * 0.65,
+          -(speed * 0.78 + Math.random() * 0.5),
+        )
+      }
+    }
+
+    // 4b. Spawn snappy snow cut-puffs behind Santa's boots during agile lane changes,
+    //     takeoff/landing bursts on single jump, and a crisp mid-air snow ring on Double Jump!
     const sPhys = santaPhysicsRef?.current
-    if (sPhys && Math.abs(sPhys.velX) > 3.0) {
+    if (sPhys && (sPhys.jumpY || 0) < 0.15 && Math.abs(sPhys.velX) > 3.0) {
       santaSprayTimerRef.current -= dt
       if (santaSprayTimerRef.current <= 0) {
         santaSprayTimerRef.current = 0.055
@@ -631,6 +661,61 @@ export function FallingGiftsSystem({
             -(speed * 0.85 + Math.random() * 0.4),
           )
         }
+      }
+    }
+
+    if (sPhys && (sPhys.jumpBurstSeq || 0) !== lastSantaJumpSeqRef.current) {
+      lastSantaJumpSeqRef.current = sPhys.jumpBurstSeq || 0
+      const spyRoad = roadProfileRef?.current
+        ? sampleRoadProfile(roadProfileRef.current, sPhys.z, s.roadSample).y
+        : 0
+      for (let k = 0; k < 3; k += 1) {
+        const freePuff = puffs.find((pf) => !pf.active)
+        if (!freePuff) break
+        const ang = (k / 3) * Math.PI * 2 + Math.random() * 0.7
+        freePuff.active = true
+        freePuff.age = 0
+        freePuff.maxAge = 0.34 + Math.random() * 0.1
+        freePuff.baseScale = 0.85 + Math.random() * 0.3
+        freePuff.backDir.set(0, 0, -1)
+        freePuff.pos.set(
+          sPhys.x + Math.cos(ang) * 0.2,
+          spyRoad + (sPhys.jumpY || 0) + 0.07,
+          sPhys.z + Math.sin(ang) * 0.2,
+        )
+        freePuff.vel.set(
+          Math.cos(ang) * 1.35,
+          0.9 + Math.random() * 0.45,
+          -(speed * 0.72) + Math.sin(ang) * 0.7,
+        )
+      }
+    }
+
+    if (sPhys && (sPhys.doubleJumpBurstSeq || 0) !== lastDoubleJumpSeqRef.current) {
+      lastDoubleJumpSeqRef.current = sPhys.doubleJumpBurstSeq || 0
+      const spyRoad = roadProfileRef?.current
+        ? sampleRoadProfile(roadProfileRef.current, sPhys.z, s.roadSample).y
+        : 0
+      const ringY = spyRoad + (sPhys.jumpY || 0) + 0.1
+      for (let k = 0; k < 6; k += 1) {
+        const freePuff = puffs.find((pf) => !pf.active)
+        if (!freePuff) break
+        const ang = (k / 6) * Math.PI * 2
+        freePuff.active = true
+        freePuff.age = 0
+        freePuff.maxAge = 0.44 + Math.random() * 0.1
+        freePuff.baseScale = 1.05 + Math.random() * 0.35
+        freePuff.backDir.set(0, 0, -1)
+        freePuff.pos.set(
+          sPhys.x + Math.cos(ang) * 0.28,
+          ringY,
+          sPhys.z + Math.sin(ang) * 0.28,
+        )
+        freePuff.vel.set(
+          Math.cos(ang) * 2.15,
+          -0.35 + Math.random() * 0.35,
+          -(speed * 0.45) + Math.sin(ang) * 1.4,
+        )
       }
     }
 

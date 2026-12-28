@@ -230,6 +230,29 @@ body,
   background: #dc2626;
 }
 
+.hud-train-alert {
+  font-size: 0.7rem;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  color: #fef08a;
+  padding: 2px 7px;
+  border-radius: 5px;
+  background: rgba(220, 38, 38, 0.88);
+  border: 1px solid rgba(254, 240, 138, 0.65);
+  animation: hud-train-pulse 0.45s ease-in-out infinite alternate;
+}
+
+@keyframes hud-train-pulse {
+  from {
+    opacity: 0.78;
+    transform: scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1.03);
+  }
+}
+
 .hud-btn-active {
   background: #dc2626;
   border-color: #f87171;

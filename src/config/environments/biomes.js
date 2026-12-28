@@ -123,6 +123,8 @@ export function createRoadProfile() {
     metroRunMinZ: 0,
     metroRunMaxZ: 0,
     metroDeckY: METRO_TRACK_RAIL_Y,
+    crossings: [],
+    trainWarning: false,
     segments: Array.from({ length: TILE_SLOT_COUNT }, (_, idx) => ({
       biomeId: 'city',
       metroMode: 'none', // 'none' | 'straight' | 'curveEnter' | 'curveExit'

@@ -222,6 +222,9 @@ export function EnvironmentModel({
 
   const streamRef = useRef({
     slots: Array.from({ length: TILE_SLOT_COUNT }, () => 'city'),
+    slotIds: Array.from({ length: TILE_SLOT_COUNT }, (_, i) => i + 1),
+    nextTileId: TILE_SLOT_COUNT + 1,
+    crossingsBySeamId: new Map(),
     slotMetroModes: Array.from({ length: TILE_SLOT_COUNT }, () => 'none'),
     prevRecycledBiome: 'city',
     relYBack: new Float32Array(TILE_SLOT_COUNT),
@@ -346,29 +349,48 @@ export function EnvironmentModel({
     if (biomeCommand.type === 'immediate') {
       for (let k = 0; k < TILE_SLOT_COUNT; k += 1) {
         st.slots[k] = targetId
+        st.slotIds[k] = st.nextTileId
+        st.nextTileId += 1
       }
+      st.crossingsBySeamId.clear()
       st.prevRecycledBiome = targetId
       st.spawningBiome = targetId
       st.tilesRemaining = randomRunLength(targetId)
       syncBiomeInstances()
     } else if (biomeCommand.type === 'stream') {
-      // If currently in Metro and streaming into another biome, keep slot 3 as the curving exit
-      // viaduct tile (`CurveExit`) and place the new biome right behind it on slots 4 & 5 so the
-      // player watches the elevated train track gracefully curve away right ahead of them!
-      if (st.slots[2] === 'metro' && targetId !== 'metro') {
-        st.slots[3] = 'metro'
-        st.slots[4] = targetId
-        st.slots[5] = targetId
-      } else {
-        st.slots[3] = targetId
-        st.slots[4] = targetId
-        st.slots[5] = targetId
+      // Queue next biome strictly off-screen ahead (zBack >= 11.0m) with a fresh seam tileId
+      // so the new biome & ground-level railway crossing scroll seamlessly into view with zero pop!
+      const forceClosed = Boolean(biomeCommand.forceClosedCrossing)
+      const slot3Z = 0.5 * tileLength - st.scrollOffset
+      const needMetroExit = st.slots[2] === 'metro' && targetId !== 'metro'
+      const boundarySlot = needMetroExit || slot3Z < 11.0 ? 4 : 3
+      if (boundarySlot === 4) {
+        st.slots[3] = st.slots[2]
       }
+      for (let k = boundarySlot; k < TILE_SLOT_COUNT; k += 1) {
+        st.slots[k] = targetId
+        st.slotIds[k] = st.nextTileId
+        st.nextTileId += 1
+      }
+      const seamId = st.slotIds[boundarySlot]
+      st.crossingsBySeamId.set(seamId, {
+        id: seamId,
+        z: 0,
+        y: 0,
+        closed: forceClosed ? true : Math.random() < 0.72,
+        trainDir: Math.random() < 0.5 ? 1 : -1,
+        trainProgress: 0,
+        trainStarted: false,
+        trainHeadX: 0,
+        gateAngle: 1.43,
+        santaHit: false,
+        santaCleared: false,
+      })
       st.spawningBiome = targetId
       st.tilesRemaining = Math.max(1, randomRunLength(targetId) - 1)
       syncBiomeInstances()
     }
-  }, [biomeCommand, syncBiomeInstances])
+  }, [biomeCommand, syncBiomeInstances, tileLength])
 
   useFrame((_, rawDelta) => {
     const grp = scrollGroupRef.current
@@ -389,10 +411,14 @@ export function EnvironmentModel({
       while (st.scrollOffset >= tileLength) {
         st.scrollOffset -= tileLength
         st.prevRecycledBiome = st.slots[0]
+        const retiredId = st.slotIds[0]
+        st.crossingsBySeamId.delete(retiredId)
         for (let k = 0; k < TILE_SLOT_COUNT - 1; k += 1) {
           st.slots[k] = st.slots[k + 1]
+          st.slotIds[k] = st.slotIds[k + 1]
         }
 
+        const prevHorizonBiome = st.slots[TILE_SLOT_COUNT - 2]
         if (autoCycleBiomes) {
           st.tilesRemaining -= 1
           if (st.tilesRemaining <= 0) {
@@ -400,7 +426,27 @@ export function EnvironmentModel({
             st.tilesRemaining = randomRunLength(st.spawningBiome)
           }
         }
+        const newId = st.nextTileId
+        st.nextTileId += 1
         st.slots[TILE_SLOT_COUNT - 1] = st.spawningBiome
+        st.slotIds[TILE_SLOT_COUNT - 1] = newId
+
+        // Automatically spawn a ground-level Japanese Railway Crossing whenever the environment changes!
+        if (st.spawningBiome !== prevHorizonBiome) {
+          st.crossingsBySeamId.set(newId, {
+            id: newId,
+            z: 0,
+            y: 0,
+            closed: Math.random() < 0.72,
+            trainDir: Math.random() < 0.5 ? 1 : -1,
+            trainProgress: 0,
+            trainStarted: false,
+            trainHeadX: 0,
+            gateAngle: 1.43,
+            santaHit: false,
+            santaCleared: false,
+          })
+        }
         recycled = true
       }
 
@@ -473,6 +519,35 @@ export function EnvironmentModel({
       prof.metroRunMinZ = hasMetro ? metroMinZ : 0
       prof.metroRunMaxZ = hasMetro ? metroMaxZ : 0
       prof.metroDeckY = metroDeckY
+
+      // Update live world (z, y) for every active biome-boundary railway crossing on screen!
+      const activeCrossings = prof.crossings
+      activeCrossings.length = 0
+      for (let k = 1; k < TILE_SLOT_COUNT; k += 1) {
+        if (st.slots[k] === st.slots[k - 1]) continue
+        const seamId = st.slotIds[k]
+        let c = st.crossingsBySeamId.get(seamId)
+        if (!c) {
+          c = {
+            id: seamId,
+            z: 0,
+            y: 0,
+            closed: Math.random() < 0.72,
+            trainDir: Math.random() < 0.5 ? 1 : -1,
+            trainProgress: 0,
+            trainStarted: false,
+            trainHeadX: 0,
+            gateAngle: 1.43,
+            santaHit: false,
+            santaCleared: false,
+          }
+          st.crossingsBySeamId.set(seamId, c)
+        }
+        const seg = prof.segments[k]
+        c.z = seg.zBack
+        c.y = seg.yBack
+        activeCrossings.push(c)
+      }
     }
 
     if (onActiveBiomeChange && activeBiome !== st.lastReportedBiome) {

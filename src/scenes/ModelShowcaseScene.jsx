@@ -5,6 +5,7 @@ import { createRoadProfile } from '../config/environments/biomes'
 import { AuroraSky } from '../components/canvas/AuroraSky'
 import { EnvironmentModel } from '../components/canvas/EnvironmentModel'
 import { MetroTrainSystem } from '../components/canvas/MetroTrainSystem'
+import { RailwayCrossingSystem } from '../components/canvas/RailwayCrossingSystem'
 import { FallingGiftsSystem } from '../components/canvas/FallingGiftsSystem'
 import { ObstacleSystem } from '../components/canvas/ObstacleSystem'
 import { WinterSnowfall } from '../components/canvas/WinterSnowfall'
@@ -157,6 +158,9 @@ function CameraRig({
   onOrbitSync,
   laneCameraEnabled = true,
   targetLaneIndex = 0,
+  roadProfileRef = null,
+  santaPhysicsRef = null,
+  cartZ = 0.6,
   playing = true,
   timeScale = 1,
   cartSpeed = 6.0,
@@ -182,6 +186,16 @@ function CameraRig({
     tangent: zeroVelocities(),
     cur: { ...LANE_CAMERA_PRESETS[0] },
     vel: zeroVelocities(),
+  })
+
+  // Smooth temporary framing lift/pull-back during railway crossings (prevents passing steam train
+  // & near-side signal post from clipping the camera lens) and high Santa double jumps!
+  const cineRef = useRef({
+    dist: 0,
+    pitch: 0,
+    ty: 0,
+    wasActive: false,
+    posed: { ...LANE_CAMERA_PRESETS[0] },
   })
 
   const applyPoseToCamera = useCallback(
@@ -218,7 +232,10 @@ function CameraRig({
       const controls = controlsRef.current
       const tw = tweenRef.current
 
-      const live = tw.active ? { ...tw.cur } : readLiveCameraSpherical(camera, controls)
+      const live =
+        tw.active || cineRef.current.wasActive
+          ? { ...tw.cur }
+          : readLiveCameraSpherical(camera, controls)
       const liveVel = tw.active ? { ...tw.vel } : zeroVelocities()
 
       // Shortest angular arc for yaw so even 180° wraps ease smoothly
@@ -315,6 +332,11 @@ function CameraRig({
     const tw = tweenRef.current
     tw.active = false
     tw.vel = zeroVelocities()
+    const cine = cineRef.current
+    cine.dist = 0
+    cine.pitch = 0
+    cine.ty = 0
+    cine.wasActive = false
 
     const { camera } = getThree()
     applyingFromRigRef.current = true
@@ -334,6 +356,7 @@ function CameraRig({
     } else {
       camera.lookAt(tx, ty, tz)
     }
+    tw.cur = readLiveCameraSpherical(camera, controlsRef.current)
     applyingFromRigRef.current = false
   }, [getThree, cameraState])
 
@@ -351,45 +374,125 @@ function CameraRig({
 
   useFrame((_, rawDelta) => {
     const tw = tweenRef.current
-    if (!tw.active || userDraggingRef.current) return
+    const cine = cineRef.current
+    if (userDraggingRef.current) return
 
     const dt = Math.min(rawDelta, 0.05) * (playing ? Math.max(0.6, Math.min(1.8, timeScale)) : 1.0)
-    tw.elapsed += dt
-    const u = Math.min(1, tw.elapsed / tw.duration)
 
-    for (let i = 0; i < CAMERA_CHANNELS.length; i += 1) {
-      const ch = CAMERA_CHANNELS[i]
-      const res = evalEaseChannel(
-        tw.start[ch],
-        tw.target[ch],
-        tw.tangent[ch],
-        u,
-        tw.duration,
-        tw.useQuintic,
-      )
-      tw.cur[ch] = res.val
-      tw.vel[ch] = res.vel
+    // 1. Evaluate temporary cinematic crossing & double-jump framing offset (always returns to exact 0!)
+    let targetCineDist = 0
+    let targetCinePitch = 0
+    let targetCineTy = 0
+
+    if (laneCameraEnabled) {
+      const crossings = roadProfileRef?.current?.crossings
+      if (crossings) {
+        for (let ci = 0; ci < crossings.length; ci += 1) {
+          const c = crossings[ci]
+          const relZ = c.z - cartZ
+          if (relZ > -9.0 && relZ < 12.5) {
+            // Subtle cinematic lift/pull-back so the sleek ~2.0m train & ~2.9m hurdle jump stay crisp & framed
+            const rampIn = Math.max(0, Math.min(1, (12.5 - relZ) / 3.8))
+            const rampOut = Math.max(0, Math.min(1, (relZ + 9.0) / 3.2))
+            const env = rampIn * rampIn * (3 - 2 * rampIn) * (rampOut * rampOut * (3 - 2 * rampOut))
+            if (c.closed) {
+              targetCineDist = Math.max(targetCineDist, 2.05 * env)
+              targetCinePitch = Math.max(targetCinePitch, 8.2 * env)
+              targetCineTy = Math.max(targetCineTy, 0.48 * env)
+            } else {
+              targetCineDist = Math.max(targetCineDist, 0.75 * env)
+              targetCinePitch = Math.max(targetCinePitch, 3.0 * env)
+              targetCineTy = Math.max(targetCineTy, 0.12 * env)
+            }
+          }
+        }
+      }
+
+      const santaJumpY = santaPhysicsRef?.current?.jumpY || 0
+      if (santaJumpY > 1.75) {
+        const jNorm = Math.min(1, (santaJumpY - 1.75) / 2.0)
+        targetCineDist = Math.max(targetCineDist, 0.85 * jNorm)
+        targetCinePitch = Math.max(targetCinePitch, 2.5 * jNorm)
+        targetCineTy = Math.max(targetCineTy, 0.5 * jNorm)
+      }
     }
 
-    if (u >= 1) {
-      // Normalize yaw cleanly into (-180, 180] and settle at exact preset coordinates
-      tw.cur = { ...tw.target, yaw: wrapAngleDeg(tw.target.yaw) }
-      tw.vel = zeroVelocities()
-      tw.active = false
-      const pos = applyPoseToCamera(tw.cur)
-      if (onOrbitSync) {
-        onOrbitSync(pos, [tw.cur.tx, tw.cur.ty, tw.cur.tz], tw.cur.fov)
+    const cineRate =
+      targetCineDist > cine.dist || targetCineTy > cine.ty ? 6.5 : 3.6
+    const cineStep = Math.min(1, Math.min(rawDelta, 0.05) * cineRate)
+    cine.dist += (targetCineDist - cine.dist) * cineStep
+    cine.pitch += (targetCinePitch - cine.pitch) * cineStep
+    cine.ty += (targetCineTy - cine.ty) * cineStep
+    if (
+      targetCineDist === 0 &&
+      targetCinePitch === 0 &&
+      targetCineTy === 0 &&
+      Math.abs(cine.dist) < 0.004 &&
+      Math.abs(cine.pitch) < 0.02 &&
+      Math.abs(cine.ty) < 0.004
+    ) {
+      cine.dist = 0
+      cine.pitch = 0
+      cine.ty = 0
+    }
+    const cineActive = cine.dist > 0 || cine.pitch > 0 || cine.ty > 0
+
+    // 2. Step primary lane-camera tween if active
+    let finishedTween = false
+    if (tw.active) {
+      tw.elapsed += dt
+      const u = Math.min(1, tw.elapsed / tw.duration)
+
+      for (let i = 0; i < CAMERA_CHANNELS.length; i += 1) {
+        const ch = CAMERA_CHANNELS[i]
+        const res = evalEaseChannel(
+          tw.start[ch],
+          tw.target[ch],
+          tw.tangent[ch],
+          u,
+          tw.duration,
+          tw.useQuintic,
+        )
+        tw.cur[ch] = res.val
+        tw.vel[ch] = res.vel
       }
+
+      if (u >= 1) {
+        tw.cur = { ...tw.target, yaw: wrapAngleDeg(tw.target.yaw) }
+        tw.vel = zeroVelocities()
+        tw.active = false
+        finishedTween = true
+      }
+    }
+
+    if (!tw.active && !finishedTween && !cineActive && !cine.wasActive) {
       return
     }
 
-    const pos = applyPoseToCamera(tw.cur)
+    cine.wasActive = cineActive
 
-    // Lightly sync Camera Adjust readout (~12 Hz) while easing so Zoom/Rotate visibly animate when open
+    const posed = cine.posed
+    posed.distance = tw.cur.distance + cine.dist
+    posed.yaw = tw.cur.yaw
+    posed.pitch = Math.min(72, tw.cur.pitch + cine.pitch)
+    posed.tx = tw.cur.tx
+    posed.ty = tw.cur.ty + cine.ty
+    posed.tz = tw.cur.tz
+    posed.fov = tw.cur.fov
+
+    const pos = applyPoseToCamera(posed)
+
+    // Lightly sync Camera Adjust readout (~12 Hz) while easing, and once on final settle
+    if (finishedTween && !cineActive) {
+      if (onOrbitSync) {
+        onOrbitSync(pos, [posed.tx, posed.ty, posed.tz], posed.fov)
+      }
+      return
+    }
     tw.syncAccum += rawDelta
-    if (onOrbitSync && tw.syncAccum >= 0.08) {
+    if (onOrbitSync && (tw.syncAccum >= 0.08 || !cineActive)) {
       tw.syncAccum = 0
-      onOrbitSync(pos, [tw.cur.tx, tw.cur.ty, tw.cur.tz], tw.cur.fov)
+      onOrbitSync(pos, [posed.tx, posed.ty, posed.tz], posed.fov)
     }
   })
 
@@ -416,6 +519,11 @@ function CameraRig({
     const { camera } = getThree()
     const p = camera.position
     const t = controlsRef.current.target
+    tweenRef.current.cur = readLiveCameraSpherical(camera, controlsRef.current)
+    cineRef.current.dist = 0
+    cineRef.current.pitch = 0
+    cineRef.current.ty = 0
+    cineRef.current.wasActive = false
     onOrbitSync([p.x, p.y, p.z], [t.x, t.y, t.z], camera.fov)
   }, [getThree, onOrbitSync])
 
@@ -485,8 +593,11 @@ export function ModelShowcaseScene({
   onActiveBiomeChange = null,
   cartLaneState = null,
   santaLaneState = null,
+  santaJumpSeq = 0,
   santaHitSeq = 0,
   onCartAutoLaneChange = null,
+  onSantaJumpCountChange = null,
+  onTrainWarningChange = null,
   onSantaHit = null,
   onSantaDodged = null,
   cameraState = null,
@@ -505,12 +616,19 @@ export function ModelShowcaseScene({
     leanG: 0,
     driftSlip: 0,
     laneIndex: 0,
+    jumpY: 0,
+    jumpVelY: 0,
+    jumpLandSeq: 0,
   })
   const santaPhysicsRef = useRef({
     x: -0.05,
     z: Number((cartZ - santaDistance).toFixed(3)),
     velX: 0,
     laneIndex: 0,
+    jumpY: 0,
+    jumpCount: 0,
+    jumpBurstSeq: 0,
+    doubleJumpBurstSeq: 0,
   })
   const handleDropAnchorReady = useCallback((anchor) => {
     dropAnchorRef.current = anchor
@@ -581,6 +699,20 @@ export function ModelShowcaseScene({
           visible={showBuildings}
         />
 
+        {/* Ground-level Japanese winter Railway Crossing & passing vintage Steam Train at biome transitions */}
+        <RailwayCrossingSystem
+          roadProfileRef={roadProfileRef}
+          santaPhysicsRef={mode === 'chase' ? santaPhysicsRef : null}
+          cartZ={activeCartZ}
+          playing={playing}
+          cartSpeed={cartSpeed}
+          timeScale={timeScale}
+          enabled={mode === 'chase' || mode === 'sleigh'}
+          onSantaHit={mode === 'chase' ? onSantaHit : null}
+          onSantaDodged={mode === 'chase' ? onSantaDodged : null}
+          onTrainWarningChange={mode === 'chase' ? onTrainWarningChange : null}
+        />
+
         {mode === 'chase' && (
           <group>
             {/* Reindeer + Sleigh driving forward (+Z) with automatic obstacle-avoidance lane AI */}
@@ -603,13 +735,15 @@ export function ModelShowcaseScene({
               />
             </ReindeerSleighModel>
 
-            {/* Player-controlled Santa running right behind the sleigh (ArrowUp / ArrowDown) */}
+            {/* Player-controlled Santa running right behind the sleigh (ArrowUp / ArrowDown / Space x2) */}
             <SantaModel
               playing={playing}
               timeScale={timeScale}
               cartSpeed={cartSpeed}
               laneState={santaLaneState}
               enableLaneControl
+              jumpSeq={santaJumpSeq}
+              onJumpStateChange={onSantaJumpCountChange}
               hitSeq={santaHitSeq}
               santaPhysicsRef={santaPhysicsRef}
               roadProfileRef={roadProfileRef}
@@ -645,6 +779,8 @@ export function ModelShowcaseScene({
             cartSpeed={cartSpeed}
             laneState={santaLaneState}
             enableLaneControl
+            jumpSeq={santaJumpSeq}
+            onJumpStateChange={onSantaJumpCountChange}
             hitSeq={santaHitSeq}
             santaPhysicsRef={santaPhysicsRef}
             roadProfileRef={roadProfileRef}
@@ -709,6 +845,9 @@ export function ModelShowcaseScene({
         onOrbitSync={onCameraOrbitSync}
         laneCameraEnabled={laneCameraEnabled}
         targetLaneIndex={mode === 'chase' || mode === 'sleigh' ? (cartLaneState ? cartLaneState.index : 0) : 0}
+        roadProfileRef={roadProfileRef}
+        santaPhysicsRef={mode === 'chase' || mode === 'santa' ? santaPhysicsRef : null}
+        cartZ={activeCartZ}
         playing={playing}
         timeScale={timeScale}
         cartSpeed={cartSpeed}
