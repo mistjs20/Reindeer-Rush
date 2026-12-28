@@ -14,7 +14,9 @@ const LANE_WIDTH = (SHARED_ROAD_HALF_WIDTH * 2) / 3
 const LANES = [-1, 0, 1]
 
 const SPAWN_Z = 56.0
-const DESPAWN_Z = -22.0
+// Far past the 68m midnight fog horizon behind Santa (-Z) so vehicles stay 100% visible
+// all the way down the street and dissolve naturally into the night fog instead of popping out!
+const DESPAWN_Z = -78.0
 
 // Longitudinal bounds of Reindeer + Sleigh relative to `cartZ` (nose ~+3.45m, sleigh rear ~-1.55m)
 const CART_FRONT_EXTENT = 3.55
@@ -46,14 +48,14 @@ const BIOME_ALLOWED_VEHICLES = {
 }
 
 /**
- * Stylized 72%-scale Japanese winter oncoming traffic fleet (`vehicles.glb`),
+ * Stylized 80%-scale Japanese winter oncoming traffic fleet (`vehicles.glb`),
  * driving in the OPPOSITE direction of the chase (`-Z` with headlights facing `-Z`).
  */
 const VEHICLE_SPECS = [
   {
     key: 'taxi',
     prefix: 'Vehicle_Taxi',
-    copies: 2,
+    copies: 4,
     weight: 0.32,
     halfLen: 1.54 * VEH_S,
     halfWidth: 0.73 * VEH_S,
@@ -78,7 +80,7 @@ const VEHICLE_SPECS = [
   {
     key: 'keiTruck',
     prefix: 'Vehicle_KeiTruck',
-    copies: 2,
+    copies: 4,
     weight: 0.28,
     halfLen: 1.48 * VEH_S,
     halfWidth: 0.71 * VEH_S,
@@ -103,7 +105,7 @@ const VEHICLE_SPECS = [
   {
     key: 'keiVan',
     prefix: 'Vehicle_KeiVan',
-    copies: 2,
+    copies: 4,
     weight: 0.22,
     halfLen: 1.5 * VEH_S,
     halfWidth: 0.73 * VEH_S,
@@ -128,7 +130,7 @@ const VEHICLE_SPECS = [
   {
     key: 'bike',
     prefix: 'Vehicle_DeliveryBike',
-    copies: 3,
+    copies: 5,
     weight: 0.26,
     halfLen: 0.96 * VEH_S,
     halfWidth: 0.42 * VEH_S,
@@ -153,7 +155,7 @@ const VEHICLE_SPECS = [
   {
     key: 'cart',
     prefix: 'Vehicle_StreetCart',
-    copies: 4,
+    copies: 10,
     weight: 0.22,
     halfLen: 1.32 * VEH_S,
     halfWidth: 0.64 * VEH_S,
@@ -177,7 +179,7 @@ const VEHICLE_SPECS = [
   },
 ]
 
-const POOL_SIZE = VEHICLE_SPECS.reduce((acc, s) => acc + s.copies, 0) // 13 pre-cloned slots
+const POOL_SIZE = VEHICLE_SPECS.reduce((acc, s) => acc + s.copies, 0) // 27 pre-cloned slots
 
 function buildHeadlightBeamGeometry(nearW, farW, len, startY) {
   const geo = new THREE.BufferGeometry()
@@ -649,7 +651,7 @@ export function TrafficSystem({
       }
 
       // Clear off-screen vehicles if a newly streamed crossing overlaps them
-      if (o.z > 10.5 && crossings && crossings.length > 0) {
+      if (o.z > 14.0 && crossings && crossings.length > 0) {
         let overlapsCrossing = false
         for (let ci = 0; ci < crossings.length; ci += 1) {
           if (Math.abs(o.z - crossings[ci].z) < 4.5 + sp.halfLen) {

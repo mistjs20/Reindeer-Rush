@@ -1,14 +1,23 @@
-import { useMemo, useRef } from 'react'
+import { useEffect, useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import { useGLTF } from '@react-three/drei'
+import * as THREE from 'three'
 import { ASSETS, DRACO_DECODER_PATH } from '../../config/assets'
 import { applyToonMaterials } from '../../utils/toonMaterial'
 
 const CROSSING_POOL_SIZE = 2
-const TRAIN_CAR_COUNT = 8 // 1 Stylized Steam Loco + 7 Glowing Passenger Coaches (~52m consist!)
-const TRAIN_CAR_SPACING = 6.5
-const TRAIN_RAIL_TOP_Y = 0.06
-const TRAIN_CLEAR_HEIGHT = 1.92 // Single Jump peaks at 1.70m (too low!); Double Jump peaks ~3.4m (clears!)
+
+// Complete 6-Car Bidirectional Blueprint Commuter Metro Train (`metro-train.glb`)
+// scaled cleanly to 0.72x on the ground railway crossing:
+//   - Body roof crown = 2.04m, HVAC top = 2.16m, width = 1.70m (spacious inside 4.20m gates!)
+//   - Single Jump peaks at 1.70m (too low!); Double Jump peaks ~3.4m & Reindeer hurdle ~2.92m (cleanly clear!)
+const GROUND_TRAIN_SCALE = 0.72
+const TRAIN_CAR_COUNT = 6
+const TRAIN_GANGWAY_COUNT = TRAIN_CAR_COUNT - 1
+const TRAIN_CAR_SPACING = 7.42 * GROUND_TRAIN_SCALE // 5.342m -> ~32.2m full 6-car consist!
+const TRAIN_CAR_COLLIDE_HALF_X = 3.72 * GROUND_TRAIN_SCALE // 2.68m half-length per car
+const TRAIN_RAIL_TOP_Y = 0.088
+const TRAIN_CLEAR_HEIGHT = 1.92
 
 const GATE_OPEN_ANGLE = (82 * Math.PI) / 180
 const GATE_CLOSED_ANGLE = 0
@@ -21,16 +30,40 @@ const GATE_HINGES = [
   { x: 5.45, y: 0.78, z: 2.1, rotY: Math.PI },
 ]
 
+const CROSSING_BEAM_VERT = /* glsl */ `
+varying vec2 vUv;
+varying float vCamDist;
+void main() {
+  vUv = uv;
+  vec4 mvPosition = modelViewMatrix * vec4(position, 1.0);
+  vCamDist = length(mvPosition.xyz);
+  gl_Position = projectionMatrix * mvPosition;
+}
+`
+
+const CROSSING_BEAM_FRAG = /* glsl */ `
+varying vec2 vUv;
+varying float vCamDist;
+void main() {
+  float beam = clamp(vUv.y, 0.0, 1.0);
+  float edgeX = 1.0 - abs(vUv.x * 2.0 - 1.0);
+  float cone = smoothstep(0.0, 0.55, edgeX) * pow(beam, 1.6);
+  float fogFade = 1.0 - smoothstep(24.0, 64.0, vCamDist);
+  vec3 col = mix(vec3(0.97, 0.66, 0.24), vec3(1.0, 0.95, 0.76), smoothstep(0.45, 1.0, beam));
+  gl_FragColor = vec4(col, cone * 0.50 * fogFade);
+}
+`
+
 /**
  * Ground-level Japanese winter Railway Crossing (`railway-crossing.glb`) & passing
- * vintage Polar-Express Christmas Steam Train (`steam-train.glb`) spawned automatically
- * at every biome boundary seam (`City -> Bamboo`, `Bamboo -> River`, `Metro -> Shrine`, etc.).
+ * 6-Car Bidirectional Christmas Commuter Metro Train (`metro-train.glb`) spawned
+ * automatically on the dedicated 28m `crossing` biome between every pair of biomes.
  *
  * - Closed crossings (~72% chance, or forced via HUD "Train ->") smoothly lower all 4
- *   striped gate arms, flash alternating red Fumikiri lamps, and send a 6-car steam train
- *   roaring left-to-right or right-to-left right across all 3 road lanes!
- * - Santa must Double-Jump (`Space` x2) to clear the 2.65m tall steam train; Reindeer + Cart
- *   automatically perform their flying-reindeer leap right over the train!
+ *   striped gate arms, flash alternating red Fumikiri lamps, and glide the full 6-car
+ *   festive-wreath commuter train left-to-right or right-to-left across all 3 road lanes!
+ * - Santa must Double-Jump (`Space` x2) to clear the ~2.04m train roof; Reindeer + Cart
+ *   automatically perform their flying-reindeer hurdle leap right over the train!
  */
 export function RailwayCrossingSystem({
   roadProfileRef = null,
@@ -45,18 +78,21 @@ export function RailwayCrossingSystem({
   onTrainWarningChange = null,
 }) {
   const crossingGltf = useGLTF(ASSETS.models.railwayCrossing, DRACO_DECODER_PATH)
-  const trainGltf = useGLTF(ASSETS.models.steamTrain, DRACO_DECODER_PATH)
+  const trainGltf = useGLTF(ASSETS.models.metroTrain, DRACO_DECODER_PATH)
 
   const poolModels = useMemo(() => {
     const srcBase = crossingGltf.scene.getObjectByName('Crossing_Base')
     const srcArm = crossingGltf.scene.getObjectByName('Crossing_GateArm')
     const srcLampA = crossingGltf.scene.getObjectByName('Crossing_Lamp_A')
     const srcLampB = crossingGltf.scene.getObjectByName('Crossing_Lamp_B')
-    const srcLoco = trainGltf.scene.getObjectByName('Steam_Loco')
-    const srcCoach = trainGltf.scene.getObjectByName('Steam_Coach')
-    if (!srcBase || !srcArm || !srcLoco || !srcCoach) return null
+    const srcLead = trainGltf.scene.getObjectByName('Metro_Car_Lead')
+    const srcMidA = trainGltf.scene.getObjectByName('Metro_Car_MidA')
+    const srcMidB = trainGltf.scene.getObjectByName('Metro_Car_MidB')
+    const srcGangway = trainGltf.scene.getObjectByName('Metro_Gangway')
+    if (!srcBase || !srcArm || !srcLead || !srcMidA || !srcMidB) return null
 
     const cloneClean = (src) => {
+      if (!src) return null
       const c = src.clone(true)
       c.position.set(0, 0, 0)
       c.rotation.set(0, 0, 0)
@@ -65,16 +101,44 @@ export function RailwayCrossingSystem({
       return c
     }
 
+    const carSources = [srcLead, srcMidA, srcMidB, srcMidB, srcMidA, srcLead]
+
     return Array.from({ length: CROSSING_POOL_SIZE }, () => ({
       base: cloneClean(srcBase),
       lampA: srcLampA ? cloneClean(srcLampA) : null,
       lampB: srcLampB ? cloneClean(srcLampB) : null,
       arms: GATE_HINGES.map(() => cloneClean(srcArm)),
-      cars: Array.from({ length: TRAIN_CAR_COUNT }, (_, ci) =>
-        cloneClean(ci === 0 ? srcLoco : srcCoach),
-      ),
+      cars: carSources.map((src) => cloneClean(src)),
+      gangways: Array.from({ length: TRAIN_GANGWAY_COUNT }, () => cloneClean(srcGangway)),
     }))
   }, [crossingGltf.scene, trainGltf.scene])
+
+  const beamGeo = useMemo(() => {
+    const g = new THREE.PlaneGeometry(2.6, 7.6, 1, 1)
+    g.rotateX(-Math.PI / 2)
+    return g
+  }, [])
+
+  const beamMat = useMemo(
+    () =>
+      new THREE.ShaderMaterial({
+        vertexShader: CROSSING_BEAM_VERT,
+        fragmentShader: CROSSING_BEAM_FRAG,
+        transparent: true,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+        side: THREE.DoubleSide,
+        toneMapped: false,
+      }),
+    [],
+  )
+
+  useEffect(() => {
+    return () => {
+      beamGeo.dispose()
+      beamMat.dispose()
+    }
+  }, [beamGeo, beamMat])
 
   const slotGroupRefs = useRef([null, null])
   const armGroupRefs = useRef([
@@ -87,6 +151,10 @@ export function RailwayCrossingSystem({
   const trainCarRefs = useRef([
     Array.from({ length: TRAIN_CAR_COUNT }, () => null),
     Array.from({ length: TRAIN_CAR_COUNT }, () => null),
+  ])
+  const trainGangwayRefs = useRef([
+    Array.from({ length: TRAIN_GANGWAY_COUNT }, () => null),
+    Array.from({ length: TRAIN_GANGWAY_COUNT }, () => null),
   ])
 
   const blinkClockRef = useRef(0)
@@ -107,7 +175,6 @@ export function RailwayCrossingSystem({
     const blinkA = Math.floor(blinkClockRef.current * 5.2) % 2 === 0
     const stateMap = runtimeStateRef.current
 
-    // Prune retired crossing states so the map stays tiny (<= 2 entries)
     if (stateMap.size > 4) {
       const liveIds = new Set(crossings.map((item) => item.id))
       for (const key of stateMap.keys()) {
@@ -161,27 +228,25 @@ export function RailwayCrossingSystem({
       if (lA) lA.visible = isClosingNow && blinkA
       if (lB) lB.visible = isClosingNow && !blinkA
 
-      // 3. Vintage Polar-Express Christmas Steam Train crossing left <-> right (`-X <-> +X`)!
+      // 3. 6-Car Bidirectional Christmas Commuter Metro Train crossing left <-> right (`-X <-> +X`)!
       const trainGrp = trainGroupRefs.current[sIdx]
       if (!c.closed) {
         if (trainGrp) trainGrp.visible = false
         continue
       }
 
-      // Trigger approaching warning badge for Santa (`Train! Space x2`)
       const santaZ = santaPhys ? santaPhys.z : cartZ - 5.5
       if (c.z > santaZ - 1.2 && c.z < cartZ + 22.0) {
         warningActive = true
       }
 
-      // Timed launch so the steaming locomotive roars across the road right ahead of the cart
-      // and the 6-car glowing consist spans all 3 lanes through BOTH the Cart jump AND Santa's double jump!
-      const launchLeadZ = Math.max(16.0, speed * 2.85)
+      // Timed launch so Car 1 (Festive Nose Wreath Lead Cab) glides across all 3 lanes right ahead
+      // of Reindeer+Cart's jump and the full 32.2m 6-car consist spans all 3 lanes through Santa's Double Jump!
+      const launchLeadZ = Math.max(14.0, speed * 2.35)
       if (!st.trainStarted && c.z <= cartZ + launchLeadZ) {
         st.trainStarted = true
-        // Start slightly nearer if crossing spawned close (e.g. instant HUD "Train ->" click!)
         const distRemaining = Math.max(6.0, c.z - cartZ)
-        const startOffset = Math.min(23.0, Math.max(11.5, distRemaining * 1.15))
+        const startOffset = Math.min(21.0, Math.max(10.5, distRemaining * 1.1))
         st.trainHeadX = -c.trainDir * startOffset
       }
 
@@ -190,7 +255,7 @@ export function RailwayCrossingSystem({
         continue
       }
 
-      const trainSpeed = Math.max(9.8, speed * 1.68)
+      const trainSpeed = Math.max(8.8, speed * 1.48)
       if (dt > 0) {
         st.trainHeadX += c.trainDir * trainSpeed * dt
       }
@@ -198,29 +263,45 @@ export function RailwayCrossingSystem({
       if (trainGrp) {
         const tailX = st.trainHeadX - c.trainDir * (TRAIN_CAR_COUNT - 1) * TRAIN_CAR_SPACING
         const trainOnScreen =
-          (c.trainDir > 0 && tailX < 42) || (c.trainDir < 0 && tailX > -42)
+          (c.trainDir > 0 && tailX < 44) || (c.trainDir < 0 && tailX > -44)
         trainGrp.visible = trainOnScreen
 
         if (trainOnScreen) {
-          const chugY = Math.sin(blinkClockRef.current * 26.0) * 0.012
+          // Sleek electric commuter rail micro-hum
+          const glideY = Math.sin(blinkClockRef.current * 24.0) * 0.004
+          // `Metro_Car_*` faces local +Z -> rotate +PI/2 to face +X, -PI/2 to face -X!
+          const forwardYaw = c.trainDir > 0 ? Math.PI * 0.5 : -Math.PI * 0.5
           const carNodes = trainCarRefs.current[sIdx]
+
           for (let ci = 0; ci < TRAIN_CAR_COUNT; ci += 1) {
             const carNode = carNodes[ci]
             if (!carNode) continue
             const carX = st.trainHeadX - c.trainDir * ci * TRAIN_CAR_SPACING
-            carNode.position.set(carX, TRAIN_RAIL_TOP_Y + chugY, 0)
-            carNode.rotation.set(0, c.trainDir > 0 ? 0 : Math.PI, 0)
-            carNode.visible = Math.abs(carX) < 42
+            const isRearHalf = ci >= 3
+            carNode.position.set(carX, TRAIN_RAIL_TOP_Y + glideY, 0)
+            carNode.rotation.set(0, forwardYaw + (isRearHalf ? Math.PI : 0), 0)
+            carNode.visible = Math.abs(carX) < 44
           }
 
-          // 4. Santa vs. Passing Steam Train collision (requires Double Jump >= 1.92m to clear!)
+          // Position all 5 ribbed accordion gangways seamlessly between adjacent cars!
+          const gangNodes = trainGangwayRefs.current[sIdx]
+          for (let gi = 0; gi < TRAIN_GANGWAY_COUNT; gi += 1) {
+            const gNode = gangNodes[gi]
+            if (!gNode) continue
+            const gangX = st.trainHeadX - c.trainDir * (gi + 0.5) * TRAIN_CAR_SPACING
+            gNode.position.set(gangX, TRAIN_RAIL_TOP_Y + glideY, 0)
+            gNode.rotation.set(0, forwardYaw, 0)
+            gNode.visible = Math.abs(gangX) < 44
+          }
+
+          // 4. Santa vs. Passing Commuter Train collision (requires Double Jump >= 1.92m to clear!)
           if (santaPhys && !st.santaHit) {
             const dz = Math.abs(santaPhys.z - c.z)
-            if (dz < 1.02) {
+            if (dz < 1.05) {
               let overlapsCar = false
               for (let ci = 0; ci < TRAIN_CAR_COUNT; ci += 1) {
                 const carX = st.trainHeadX - c.trainDir * ci * TRAIN_CAR_SPACING
-                if (Math.abs(carX - santaPhys.x) < 3.45) {
+                if (Math.abs(carX - santaPhys.x) < TRAIN_CAR_COLLIDE_HALF_X) {
                   overlapsCar = true
                   break
                 }
@@ -300,14 +381,37 @@ export function RailwayCrossingSystem({
           >
             {slot.cars.map((carModel, ci) => (
               <group
-                key={ci}
+                key={`car-${ci}`}
                 ref={(el) => {
                   trainCarRefs.current[sIdx][ci] = el
                 }}
+                scale={[GROUND_TRAIN_SCALE, GROUND_TRAIN_SCALE, GROUND_TRAIN_SCALE]}
               >
                 <primitive object={carModel} />
+                {ci === 0 && (
+                  <mesh
+                    geometry={beamGeo}
+                    material={beamMat}
+                    position={[0, 0.14, 7.6]}
+                    renderOrder={2}
+                  />
+                )}
               </group>
             ))}
+            {slot.gangways.map(
+              (gModel, gi) =>
+                gModel && (
+                  <group
+                    key={`gangway-${gi}`}
+                    ref={(el) => {
+                      trainGangwayRefs.current[sIdx][gi] = el
+                    }}
+                    scale={[GROUND_TRAIN_SCALE, GROUND_TRAIN_SCALE, GROUND_TRAIN_SCALE]}
+                  >
+                    <primitive object={gModel} />
+                  </group>
+                ),
+            )}
           </group>
         </group>
       ))}
@@ -316,4 +420,4 @@ export function RailwayCrossingSystem({
 }
 
 useGLTF.preload(ASSETS.models.railwayCrossing, DRACO_DECODER_PATH)
-useGLTF.preload(ASSETS.models.steamTrain, DRACO_DECODER_PATH)
+useGLTF.preload(ASSETS.models.metroTrain, DRACO_DECODER_PATH)

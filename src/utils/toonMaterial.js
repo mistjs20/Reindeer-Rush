@@ -237,11 +237,15 @@ function createNgToonMaterial(name, entry) {
   const isReindeerFur = name === 'Mat_Reindeer_Fur' || name === 'Mat_Reindeer_Cream'
   const isVehicleGlass = name === 'Mat_Veh_Glass'
   const isVehiclePaint =
-    name.startsWith('Mat_Veh_') &&
-    !isVehicleGlass &&
-    name !== 'Mat_Veh_Rubber' &&
-    name !== 'Mat_Veh_Snow' &&
-    name !== 'Mat_Veh_CartWood'
+    (name.startsWith('Mat_Veh_') &&
+      !isVehicleGlass &&
+      name !== 'Mat_Veh_Rubber' &&
+      name !== 'Mat_Veh_Snow' &&
+      name !== 'Mat_Veh_CartWood') ||
+    name === 'Mat_Train_BodyCream' ||
+    name === 'Mat_Train_GoldStripe' ||
+    name === 'Mat_Train_RoofSilver' ||
+    name === 'Mat_Train_MaskCharcoal'
 
   mat.onBeforeCompile = (shader) => {
     shader.uniforms.uBaseColor = { value: linearColor(entry.baseColor) }
@@ -727,21 +731,26 @@ export function getVehicleLightBeamMaterials() {
       },
       vertexShader: /* glsl */ `
         varying vec2 vUv;
+        varying float vCamDist;
         void main() {
           vUv = uv;
-          gl_Position = projectionMatrix * modelViewMatrix * vec4( position, 1.0 );
+          vec4 mvPosition = modelViewMatrix * vec4( position, 1.0 );
+          vCamDist = length( mvPosition.xyz );
+          gl_Position = projectionMatrix * mvPosition;
         }
       `,
       fragmentShader: /* glsl */ `
         uniform vec3 uColorCore;
         uniform vec3 uColorOuter;
         varying vec2 vUv;
+        varying float vCamDist;
         void main() {
           // vUv.y = 0 at lamp lens -> 1 at far forward tip; vUv.x = 0..1 across beam cone width
           float axial = pow( clamp( 1.0 - vUv.y, 0.0, 1.0 ), 1.65 ) * smoothstep( 0.0, 0.08, vUv.y );
           float edge = abs( vUv.x - 0.5 ) * 2.0;
           float lateral = pow( clamp( 1.0 - edge, 0.0, 1.0 ), 1.45 );
-          float alpha = axial * lateral * 0.44;
+          float fogFade = 1.0 - smoothstep( 24.0, 64.0, vCamDist );
+          float alpha = axial * lateral * 0.44 * fogFade;
           vec3 col = mix( uColorOuter, uColorCore, clamp( ( 1.0 - vUv.y ) * lateral * 1.35, 0.0, 1.0 ) );
           gl_FragColor = vec4( col, alpha );
         }
@@ -762,18 +771,23 @@ export function getVehicleLightBeamMaterials() {
       },
       vertexShader: /* glsl */ `
         varying vec2 vUv;
+        varying float vCamDist;
         void main() {
           vUv = uv;
-          gl_Position = projectionMatrix * modelViewMatrix * vec4( position, 1.0 );
+          vec4 mvPosition = modelViewMatrix * vec4( position, 1.0 );
+          vCamDist = length( mvPosition.xyz );
+          gl_Position = projectionMatrix * mvPosition;
         }
       `,
       fragmentShader: /* glsl */ `
         uniform vec3 uColor;
         varying vec2 vUv;
+        varying float vCamDist;
         void main() {
           vec2 d = ( vUv - 0.5 ) * 2.0;
           float r = length( d );
-          float alpha = pow( clamp( 1.0 - r, 0.0, 1.0 ), 2.2 ) * 0.38;
+          float fogFade = 1.0 - smoothstep( 24.0, 64.0, vCamDist );
+          float alpha = pow( clamp( 1.0 - r, 0.0, 1.0 ), 2.2 ) * 0.38 * fogFade;
           gl_FragColor = vec4( uColor, alpha );
         }
       `,
