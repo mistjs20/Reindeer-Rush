@@ -2,6 +2,7 @@ import { ASSETS } from '../assets'
 import cityLayout from './cityLayout.json'
 import bambooLayout from './bambooLayout.json'
 import riverLayout from './riverLayout.json'
+import canalLayout from './canalLayout.json'
 import shrineLayout from './shrineLayout.json'
 import metroLayout from './metroLayout.json'
 import crossingLayout from './crossingLayout.json'
@@ -61,6 +62,18 @@ export const BIOMES = [
     maxRunTiles: 3,
   },
   {
+    id: 'canal',
+    label: 'Canal',
+    modelUrl: ASSETS.environments.canal,
+    layout: canalLayout,
+    slope: canalLayout.slope || 0.0,
+    tileLength: canalLayout.tileLength || 28.0,
+    roadHalfWidth: canalLayout.roadHalfWidth || 4.875,
+    hasAurora: false,
+    minRunTiles: 1,
+    maxRunTiles: 1,
+  },
+  {
     id: 'shrine',
     label: 'Shrine',
     modelUrl: ASSETS.environments.shrine,
@@ -95,6 +108,13 @@ export const BIOME_IDS = BIOMES.map((b) => b.id)
 export const SHARED_TILE_LENGTH = 28.0
 export const SHARED_ROAD_HALF_WIDTH = 4.875
 export const TILE_SLOT_COUNT = 6
+
+// Exact Horizontal River Canal Crossing constants (mirrored in `scripts/build-canal-crossing-blend.py`!)
+export const CANAL_HALF_WIDTH = 4.3 // 8.60m wide river gap (Z in [canalZ - 4.3, canalZ + 4.3])
+export const CANAL_WATER_Y = -0.68
+export const CANAL_BOAT_DECK_Y = 0.08 // Road-flush snow-dusted boat roof stepping-stone height
+export const CANAL_BOAT_HALF_X = 2.68 // Generous 5.36m horizontal boat landing length along X
+export const CANAL_BOAT_HALF_Z = 1.65 // Generous 3.30m boat landing span across river Z
 
 // Exact elevated Metro viaduct constants (mirrored identically in `scripts/build-metro-blend.py`!)
 export const METRO_TRACK_BASE_X = -8.4
@@ -140,6 +160,7 @@ export function createRoadProfile() {
     metroRunMaxZ: 0,
     metroDeckY: METRO_TRACK_RAIL_Y,
     crossings: [],
+    canals: [],
     trainWarning: false,
     segments: Array.from({ length: TILE_SLOT_COUNT }, (_, idx) => ({
       biomeId: 'city',
@@ -150,6 +171,24 @@ export function createRoadProfile() {
       yFront: 0,
       slope: 0,
     })),
+  }
+}
+
+// Live canal boat & splash runtime registry keyed by canal tile id
+// (written by CanalBoatsSystem, read at 60fps by SantaModel without mutating React props)
+const CANAL_RUNTIME_MAP = new Map()
+
+export function setCanalRuntime(canalId, runtime) {
+  CANAL_RUNTIME_MAP.set(canalId, runtime)
+}
+
+export function getCanalRuntime(canalId) {
+  return CANAL_RUNTIME_MAP.get(canalId) || null
+}
+
+export function pruneCanalRuntimes(liveIds) {
+  for (const key of CANAL_RUNTIME_MAP.keys()) {
+    if (!liveIds.has(key)) CANAL_RUNTIME_MAP.delete(key)
   }
 }
 

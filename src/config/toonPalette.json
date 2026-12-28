@@ -93,6 +93,21 @@
     ],
     "type": "color_ramp"
   },
+  "Mat_Canal_ChochinRed": {
+    "backfaceCull": false,
+    "color": [
+      0.98,
+      0.13,
+      0.05
+    ],
+    "fallbackColor": [
+      0.98,
+      0.13,
+      0.05
+    ],
+    "strength": 2.2,
+    "type": "emissive"
+  },
   "Mat_Char_Boots": {
     "backfaceCull": false,
     "baseColor": [
@@ -882,6 +897,39 @@
     "specularStrength": 0.0,
     "type": "ng_toon"
   },
+  "Mat_Env_CanalWarningGold": {
+    "backfaceCull": false,
+    "baseColor": [
+      0.94,
+      0.74,
+      0.16
+    ],
+    "fallbackColor": [
+      0.94,
+      0.74,
+      0.16
+    ],
+    "highlightColor": [
+      1.0,
+      0.92,
+      0.48
+    ],
+    "rimColor": [
+      1.0,
+      1.0,
+      0.32
+    ],
+    "rimStrength": 0.18,
+    "shadowColor": [
+      0.48,
+      0.34,
+      0.05
+    ],
+    "shadowThreshold": 0.34,
+    "specularRoughness": 0.22,
+    "specularStrength": 0.0,
+    "type": "ng_toon"
+  },
   "Mat_Env_CanalWater": {
     "backfaceCull": false,
     "baseColor": [
@@ -1109,6 +1157,39 @@
       0.09
     ],
     "shadowThreshold": 0.35,
+    "specularRoughness": 0.22,
+    "specularStrength": 0.0,
+    "type": "ng_toon"
+  },
+  "Mat_Env_GiftPurple": {
+    "backfaceCull": false,
+    "baseColor": [
+      0.44,
+      0.18,
+      0.72
+    ],
+    "fallbackColor": [
+      0.44,
+      0.18,
+      0.72
+    ],
+    "highlightColor": [
+      0.74,
+      0.48,
+      0.96
+    ],
+    "rimColor": [
+      0.67,
+      0.345,
+      1.0
+    ],
+    "rimStrength": 0.22,
+    "shadowColor": [
+      0.18,
+      0.06,
+      0.36
+    ],
+    "shadowThreshold": 0.34,
     "specularRoughness": 0.22,
     "specularStrength": 0.0,
     "type": "ng_toon"

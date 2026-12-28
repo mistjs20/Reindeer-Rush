@@ -4,7 +4,13 @@ import { useAnimations, useGLTF } from '@react-three/drei'
 import * as THREE from 'three'
 import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js'
 import { ASSETS, DRACO_DECODER_PATH } from '../../config/assets'
-import { sampleRoadProfile, SHARED_ROAD_HALF_WIDTH } from '../../config/environments/biomes'
+import {
+  CANAL_HALF_WIDTH,
+  CANAL_WATER_Y,
+  getCanalRuntime,
+  sampleRoadProfile,
+  SHARED_ROAD_HALF_WIDTH,
+} from '../../config/environments/biomes'
 import { applyToonMaterials } from '../../utils/toonMaterial'
 
 // Exact lane spacing matched to the 3-lane road (9.75m total -> 3.25m per lane)
@@ -27,8 +33,10 @@ const HIT_RECOIL_DURATION = 0.62
 const JUMP_GRAVITY = -26.0
 const JUMP_V1 = 9.4
 const JUMP_V2 = 10.35
-const COYOTE_TIME = 0.08
-const JUMP_BUFFER_TIME = 0.11
+const COYOTE_TIME = 0.11
+const JUMP_BUFFER_TIME = 0.12
+const CANAL_SPLASH_Y = CANAL_WATER_Y + 0.22 // -0.73m relative to road bank
+const CANAL_WATER_RESCUE_VY = 10.6
 const JUMP_CLIP_SPEED = 1.48
 const DOUBLE_JUMP_CLIP_SPEED = 1.32
 
@@ -89,6 +97,8 @@ export function SantaModel({
   enableLaneControl = false,
   jumpSeq = 0,
   onJumpStateChange = null,
+  onBoatStateChange = null,
+  onSantaHit = null,
   hitSeq = 0,
   santaPhysicsRef = null,
   roadProfileRef = null,
@@ -244,10 +254,17 @@ export function SantaModel({
     jumpY: 0,
     velY: 0,
     jumpCount: 0,
+    grounded: true,
+    onBoat: false,
+    overWater: false,
+    supportY: 0,
+    activeBoatKey: null,
+    waterSplashCooldown: 0,
     coyoteTimer: 0,
     jumpBurstSeq: 0,
     doubleJumpBurstSeq: 0,
     lastReportedJumpCount: 0,
+    lastReportedOnBoat: false,
     roadSample: { y: 0, slope: 0, biomeId: 'city' },
   })
 
@@ -308,68 +325,174 @@ export function SantaModel({
         }
       }
 
-      // 4. Arcade Single-Jump (`Space` x1 -> 2.00m peak) & Mid-Air Double-Jump (`Space` x2 -> 3.8-4.58m peak!)
+      // 4. Arcade Single-Jump (`Space` x1 -> 1.70m peak, ~4.34m horizontal span) & Mid-Air Double-Jump (`Space` x2)
+      //    PLUS Horizontal River Canal Two-Hop Boat-Landing Physics!
+      //    Bank -> Space (Jump 1) -> Land on drifting glowing Gift Boat (resets jumpCount = 0 + buoyant dip & ripple!)
+      //    -> Space (Jump 2) -> Far Snow Bank!
       const legsAct = actions.Santa_Run_Legs || null
       const runAct = upperRunKey ? actions[upperRunKey] : null
 
-      if (p.jumpCount === 0) {
-        p.coyoteTimer = COYOTE_TIME
-      } else if (p.coyoteTimer > 0) {
-        p.coyoteTimer = Math.max(0, p.coyoteTimer - dt)
+      if (p.waterSplashCooldown > 0) {
+        p.waterSplashCooldown = Math.max(0, p.waterSplashCooldown - dt)
       }
 
-      if (jumpBufferRef.current > 0) {
-        jumpBufferRef.current = Math.max(0, jumpBufferRef.current - dt)
+      // Evaluate current ground / drifting boat / open river water support beneath Santa!
+      let activeCanal = null
+      let activeCanalRuntime = null
+      let matchedBoat = null
+      let overOpenWater = false
+      let supportY = 0
 
-        if (p.jumpCount === 0) {
-          // Single Jump from ground!
-          jumpBufferRef.current = 0
-          p.coyoteTimer = 0
-          p.jumpCount = 1
-          p.velY = JUMP_V1
-          p.jumpBurstSeq += 1
-
-          const jumpAct = actions.Santa_Jump || null
-          if (jumpAct) {
-            if (activeLaneClipRef.current) {
-              activeLaneClipRef.current.fadeOut(0.08)
-              activeLaneClipRef.current = null
+      const canals = roadProfileRef?.current?.canals
+      if (enableLaneControl && canals && canals.length > 0) {
+        for (let ci = 0; ci < canals.length; ci += 1) {
+          const cn = canals[ci]
+          const dzFromCenter = baseZ - cn.z
+          // Inside the 8.60m wide river channel (`-4.08 .. +4.08`, slight 0.22m bank forgiveness!)
+          if (Math.abs(dzFromCenter) < CANAL_HALF_WIDTH - 0.22) {
+            activeCanal = cn
+            activeCanalRuntime = getCanalRuntime(cn.id)
+            const boats = activeCanalRuntime?.liveBoats
+            if (boats) {
+              // Extra generous lateral landing tolerance (+0.18m) while already standing or descending onto boat
+              const padX = p.onBoat ? 0.24 : 0.16
+              const padZ = p.onBoat ? 0.22 : 0.14
+              for (let bi = 0; bi < boats.length; bi += 1) {
+                const b = boats[bi]
+                if (
+                  Math.abs(p.x - b.x) <= b.halfX + padX &&
+                  Math.abs(baseZ - b.z) <= b.halfZ + padZ
+                ) {
+                  matchedBoat = b
+                  break
+                }
+              }
             }
-            if (legsAct) legsAct.fadeOut(0.08)
-            if (runAct) runAct.fadeOut(0.08)
-            jumpAct.reset()
-            jumpAct.setLoop(THREE.LoopOnce, 1)
-            jumpAct.setEffectiveWeight(1)
-            jumpAct.setEffectiveTimeScale(timeScale * JUMP_CLIP_SPEED)
-            jumpAct.fadeIn(0.08).play()
-            activeJumpClipRef.current = jumpAct
-          }
-        } else if (p.jumpCount === 1) {
-          // Mid-air Double Jump boost to soar cleanly over the 2.65m tall steam train!
-          jumpBufferRef.current = 0
-          p.jumpCount = 2
-          p.velY = JUMP_V2
-          p.doubleJumpBurstSeq += 1
-
-          const djAct = actions.Santa_DoubleJump || actions.Santa_Jump || null
-          if (djAct) {
-            const prevJump = activeJumpClipRef.current
-            djAct.reset()
-            djAct.setLoop(THREE.LoopOnce, 1)
-            djAct.setEffectiveWeight(1)
-            djAct.setEffectiveTimeScale(timeScale * DOUBLE_JUMP_CLIP_SPEED)
-            djAct.play()
-            if (prevJump && prevJump !== djAct) {
-              prevJump.crossFadeTo(djAct, 0.08, false)
+            if (matchedBoat) {
+              supportY = matchedBoat.localDeckY
             } else {
-              djAct.fadeIn(0.07)
+              overOpenWater = true
+              supportY = CANAL_SPLASH_Y
             }
-            activeJumpClipRef.current = djAct
+            break
           }
         }
       }
 
-      if (p.jumpCount > 0 || p.jumpY > 0) {
+      p.overWater = overOpenWater
+      p.supportY = supportY
+
+      const enterJumpAnim = (isDouble) => {
+        const clipAct = isDouble
+          ? actions.Santa_DoubleJump || actions.Santa_Jump || null
+          : actions.Santa_Jump || null
+        if (!clipAct) return
+        if (isDouble) {
+          const prevJump = activeJumpClipRef.current
+          clipAct.reset()
+          clipAct.setLoop(THREE.LoopOnce, 1)
+          clipAct.setEffectiveWeight(1)
+          clipAct.setEffectiveTimeScale(timeScale * DOUBLE_JUMP_CLIP_SPEED)
+          clipAct.play()
+          if (prevJump && prevJump !== clipAct) {
+            prevJump.crossFadeTo(clipAct, 0.08, false)
+          } else {
+            clipAct.fadeIn(0.07)
+          }
+        } else {
+          if (activeLaneClipRef.current) {
+            activeLaneClipRef.current.fadeOut(0.08)
+            activeLaneClipRef.current = null
+          }
+          if (legsAct) legsAct.fadeOut(0.08)
+          if (runAct) runAct.fadeOut(0.08)
+          clipAct.reset()
+          clipAct.setLoop(THREE.LoopOnce, 1)
+          clipAct.setEffectiveWeight(1)
+          clipAct.setEffectiveTimeScale(timeScale * JUMP_CLIP_SPEED)
+          clipAct.fadeIn(0.08).play()
+        }
+        activeJumpClipRef.current = clipAct
+      }
+
+      const resumeRunAnim = () => {
+        const prevJump = activeJumpClipRef.current
+        if (prevJump) {
+          prevJump.fadeOut(0.11)
+          activeJumpClipRef.current = null
+        }
+        if (legsAct) {
+          legsAct.reset().setLoop(THREE.LoopRepeat, Infinity).setEffectiveWeight(1)
+          legsAct.setEffectiveTimeScale(timeScale)
+          legsAct.fadeIn(0.11).play()
+        }
+        if (runAct) {
+          runAct.reset().setLoop(THREE.LoopRepeat, Infinity).setEffectiveWeight(1)
+          runAct.setEffectiveTimeScale(timeScale)
+          runAct.fadeIn(0.11).play()
+        }
+      }
+
+      // If Santa was running on a solid bank or boat and stepped off onto open water,
+      // start falling cleanly while keeping a crisp COYOTE_TIME window for Space!
+      if (p.grounded) {
+        if (overOpenWater) {
+          p.grounded = false
+          p.onBoat = false
+          p.activeBoatKey = null
+          p.coyoteTimer = COYOTE_TIME
+        } else if (matchedBoat) {
+          p.jumpY = supportY
+          p.velY = 0
+          p.onBoat = true
+          p.coyoteTimer = COYOTE_TIME
+          const bKey = `${activeCanal.id}_${matchedBoat.id}`
+          if (p.activeBoatKey !== bKey) {
+            p.activeBoatKey = bKey
+            if (matchedBoat.triggerHop) matchedBoat.triggerHop(p.x, baseZ)
+          }
+        } else {
+          p.jumpY = 0
+          p.velY = 0
+          p.onBoat = false
+          p.activeBoatKey = null
+          p.coyoteTimer = COYOTE_TIME
+        }
+      } else if (p.coyoteTimer > 0) {
+        p.coyoteTimer = Math.max(0, p.coyoteTimer - dt)
+      }
+
+      // Handle buffered Space jump input (works from ground, from a drifting boat, during coyote time, or mid-air 2x jump!)
+      if (jumpBufferRef.current > 0) {
+        jumpBufferRef.current = Math.max(0, jumpBufferRef.current - dt)
+
+        if (p.grounded || (p.jumpCount === 0 && p.coyoteTimer > 0)) {
+          // Single Jump #1 (from bank OR fresh Hop #2 right off a glowing river boat!)
+          jumpBufferRef.current = 0
+          p.coyoteTimer = 0
+          p.grounded = false
+          p.onBoat = false
+          p.activeBoatKey = null
+          p.jumpCount = 1
+          p.velY = JUMP_V1
+          p.jumpBurstSeq += 1
+          enterJumpAnim(false)
+        } else if (p.jumpCount <= 1) {
+          // Mid-air Double Jump boost (clears the 2.04m commuter train or rescues a tight river jump!)
+          jumpBufferRef.current = 0
+          p.grounded = false
+          p.onBoat = false
+          p.activeBoatKey = null
+          p.jumpCount = 2
+          p.velY = JUMP_V2
+          p.doubleJumpBurstSeq += 1
+          enterJumpAnim(true)
+        }
+      }
+
+      // Step vertical jump / gravity & detect landing onto Bank, Drifting Boat, or Open River Water!
+      if (!p.grounded) {
+        const prevJumpY = p.jumpY
         p.velY += JUMP_GRAVITY * dt
         p.jumpY += p.velY * dt
 
@@ -382,33 +505,64 @@ export function SantaModel({
           }
         }
 
-        if (p.jumpY <= 0) {
+        if (matchedBoat) {
+          // Land solidly on top of the drifting glowing Gift Boat deck!
+          // Accepts clean downward touchdowns from above AND forgiving side-mantle catches (`prevJumpY >= supportY - 0.42`)
+          if (p.velY <= 0 && p.jumpY <= supportY + 0.06 && prevJumpY >= supportY - 0.45) {
+            p.jumpY = supportY
+            p.velY = 0
+            p.jumpCount = 0
+            p.grounded = true
+            p.onBoat = true
+            p.coyoteTimer = COYOTE_TIME
+            p.jumpBurstSeq += 1
+            const bKey = `${activeCanal.id}_${matchedBoat.id}`
+            p.activeBoatKey = bKey
+            if (matchedBoat.triggerHop) {
+              matchedBoat.triggerHop(p.x, baseZ)
+            }
+            resumeRunAnim()
+          }
+        } else if (overOpenWater) {
+          // Missed the boat / didn't jump: splash into the icy canal water & spring-recover cleanly!
+          if (p.jumpY <= CANAL_SPLASH_Y) {
+            p.jumpY = CANAL_SPLASH_Y + 0.04
+            p.velY = CANAL_WATER_RESCUE_VY
+            p.jumpCount = 1
+            p.grounded = false
+            p.onBoat = false
+            p.activeBoatKey = null
+            p.jumpBurstSeq += 1
+            if (activeCanalRuntime?.triggerSplash) {
+              activeCanalRuntime.triggerSplash(p.x, baseZ)
+            }
+            if (p.waterSplashCooldown <= 0) {
+              p.waterSplashCooldown = 0.85
+              if (onSantaHit) onSantaHit()
+            }
+            enterJumpAnim(false)
+          }
+        } else if (p.jumpY <= 0) {
+          // Solid road / far snow bank landing (includes forgiving bank-edge mantle!)
           p.jumpY = 0
           p.velY = 0
           p.jumpCount = 0
+          p.grounded = true
+          p.onBoat = false
+          p.activeBoatKey = null
+          p.coyoteTimer = COYOTE_TIME
           p.jumpBurstSeq += 1
-
-          const prevJump = activeJumpClipRef.current
-          if (prevJump) {
-            prevJump.fadeOut(0.12)
-            activeJumpClipRef.current = null
-          }
-          if (legsAct) {
-            legsAct.reset().setLoop(THREE.LoopRepeat, Infinity).setEffectiveWeight(1)
-            legsAct.setEffectiveTimeScale(timeScale)
-            legsAct.fadeIn(0.12).play()
-          }
-          if (runAct) {
-            runAct.reset().setLoop(THREE.LoopRepeat, Infinity).setEffectiveWeight(1)
-            runAct.setEffectiveTimeScale(timeScale)
-            runAct.fadeIn(0.12).play()
-          }
+          resumeRunAnim()
         }
       }
 
       if (onJumpStateChange && p.jumpCount !== p.lastReportedJumpCount) {
         p.lastReportedJumpCount = p.jumpCount
         onJumpStateChange(p.jumpCount)
+      }
+      if (onBoatStateChange && p.onBoat !== p.lastReportedOnBoat) {
+        p.lastReportedOnBoat = p.onBoat
+        onBoatStateChange(p.onBoat)
       }
 
       // 5. Hit stumble timer
@@ -449,6 +603,9 @@ export function SantaModel({
       out.laneIndex = targetLane
       out.jumpY = p.jumpY
       out.jumpCount = p.jumpCount
+      out.onBoat = p.onBoat
+      out.overWater = p.overWater
+      out.supportY = p.supportY
       out.jumpBurstSeq = p.jumpBurstSeq
       out.doubleJumpBurstSeq = p.doubleJumpBurstSeq
     }

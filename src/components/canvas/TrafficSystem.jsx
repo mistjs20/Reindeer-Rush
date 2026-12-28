@@ -3,7 +3,11 @@ import { useFrame } from '@react-three/fiber'
 import { useGLTF } from '@react-three/drei'
 import * as THREE from 'three'
 import { ASSETS, DRACO_DECODER_PATH } from '../../config/assets'
-import { sampleRoadProfile, SHARED_ROAD_HALF_WIDTH } from '../../config/environments/biomes'
+import {
+  CANAL_HALF_WIDTH,
+  sampleRoadProfile,
+  SHARED_ROAD_HALF_WIDTH,
+} from '../../config/environments/biomes'
 import {
   applyToonMaterials,
   getCharacterOutfitMaterials,
@@ -45,6 +49,7 @@ const BIOME_ALLOWED_VEHICLES = {
   metro: ['bike', 'taxi', 'keiTruck', 'keiVan'],
   river: ['taxi', 'keiTruck', 'keiVan', 'bike', 'cart'],
   crossing: [],
+  canal: [],
 }
 
 /**
@@ -470,6 +475,7 @@ export function TrafficSystem({
     const speed = Math.max(0.5, cartSpeed)
     const prof = roadProfileRef?.current
     const crossings = prof?.crossings
+    const canals = prof?.canals
 
     // Detect immediate HUD biome jumps (all 6 slots switched uniformly to a new biome!) and clear
     // any active vehicles that are not allowed in that biome so Shrine/Bamboo/City/Metro stay 100% pure!
@@ -508,17 +514,26 @@ export function TrafficSystem({
 
     spawnDistCountdownRef.current -= nominalClosing * dt
     if (spawnDistCountdownRef.current <= 0) {
-      let nearCrossing = targetBiomeId === 'crossing' || allowedKeys.length === 0
-      if (!nearCrossing && crossings) {
+      let nearHazard =
+        targetBiomeId === 'crossing' || targetBiomeId === 'canal' || allowedKeys.length === 0
+      if (!nearHazard && crossings) {
         for (let ci = 0; ci < crossings.length; ci += 1) {
           if (SPAWN_Z > crossings[ci].z - 14.0 && SPAWN_Z < crossings[ci].z + 18.0) {
-            nearCrossing = true
+            nearHazard = true
+            break
+          }
+        }
+      }
+      if (!nearHazard && canals) {
+        for (let ci = 0; ci < canals.length; ci += 1) {
+          if (SPAWN_Z > canals[ci].z - 18.0 && SPAWN_Z < canals[ci].z + 24.0) {
+            nearHazard = true
             break
           }
         }
       }
 
-      if (nearCrossing) {
+      if (nearHazard) {
         spawnDistCountdownRef.current = 4.0
       } else {
         const wave = pickWaveBlockedLanes(prevSafeLanesRef.current, targetBiomeId === 'shrine')
@@ -619,6 +634,26 @@ export function TrafficSystem({
         }
       }
 
+      // Brake & stop cleanly behind horizontal River Canal embankments (zero vehicles in the river,
+      // plus generous 5.6m clear snow landing plaza past the canal for Reindeer & Santa!)
+      if (canals && canals.length > 0) {
+        for (let ci = 0; ci < canals.length; ci += 1) {
+          const cn = canals[ci]
+          const stopZ = cn.z + CANAL_HALF_WIDTH + 5.6 + sp.halfLen
+          if (o.z >= cn.z + CANAL_HALF_WIDTH - 0.4) {
+            const distToStop = o.z - stopZ
+            if (distToStop < 9.5) {
+              const frac = THREE.MathUtils.clamp(distToStop / 9.5, 0, 1)
+              targetDriveSpeed = Math.min(targetDriveSpeed, o.baseDriveSpeed * frac * frac)
+              if (distToStop <= 0.35) {
+                targetDriveSpeed = 0
+              }
+              clampMinZ = Math.max(clampMinZ, stopZ)
+            }
+          }
+        }
+      }
+
       // Avoid tailgating a slower vehicle ahead in the same lane
       for (let j = 0; j < pool.length; j += 1) {
         if (j === i) continue
@@ -650,16 +685,27 @@ export function TrafficSystem({
         o.liveDriveSpeed = 0
       }
 
-      // Clear off-screen vehicles if a newly streamed crossing overlaps them
-      if (o.z > 14.0 && crossings && crossings.length > 0) {
-        let overlapsCrossing = false
-        for (let ci = 0; ci < crossings.length; ci += 1) {
-          if (Math.abs(o.z - crossings[ci].z) < 4.5 + sp.halfLen) {
-            overlapsCrossing = true
-            break
+      // Clear off-screen vehicles if a newly streamed railway crossing or horizontal canal overlaps them
+      if (o.z > 14.0 && ((crossings && crossings.length > 0) || (canals && canals.length > 0))) {
+        let overlapsHazard = false
+        if (crossings) {
+          for (let ci = 0; ci < crossings.length; ci += 1) {
+            if (Math.abs(o.z - crossings[ci].z) < 4.5 + sp.halfLen) {
+              overlapsHazard = true
+              break
+            }
           }
         }
-        if (overlapsCrossing) {
+        if (!overlapsHazard && canals) {
+          for (let ci = 0; ci < canals.length; ci += 1) {
+            const relZ = o.z - canals[ci].z
+            if (relZ > -(CANAL_HALF_WIDTH + 2.2 + sp.halfLen) && relZ < CANAL_HALF_WIDTH + 6.2 + sp.halfLen) {
+              overlapsHazard = true
+              break
+            }
+          }
+        }
+        if (overlapsHazard) {
           o.active = false
           grp.visible = false
           continue

@@ -4,11 +4,12 @@ import { OrbitControls } from '@react-three/drei'
 import { Bloom, EffectComposer, ToneMapping } from '@react-three/postprocessing'
 import { ToneMappingMode } from 'postprocessing'
 import * as THREE from 'three'
-import { createRoadProfile, sampleRoadProfile } from '../config/environments/biomes'
+import { CANAL_HALF_WIDTH, createRoadProfile, sampleRoadProfile } from '../config/environments/biomes'
 import { syncGlobalToonLighting } from '../utils/toonMaterial'
 import { AuroraSky } from '../components/canvas/AuroraSky'
 import { EnvironmentModel } from '../components/canvas/EnvironmentModel'
 import { EnvironmentIllumination } from '../components/canvas/EnvironmentIllumination'
+import { CanalBoatsSystem } from '../components/canvas/CanalBoatsSystem'
 import { MetroTrainSystem } from '../components/canvas/MetroTrainSystem'
 import { RailwayCrossingSystem } from '../components/canvas/RailwayCrossingSystem'
 import { FallingGiftsSystem } from '../components/canvas/FallingGiftsSystem'
@@ -413,6 +414,22 @@ function CameraRig({
         }
       }
 
+      const canals = roadProfileRef?.current?.canals
+      if (canals) {
+        for (let ci = 0; ci < canals.length; ci += 1) {
+          const cn = canals[ci]
+          const relZ = cn.z - cartZ
+          if (relZ > -11.0 && relZ < 14.0) {
+            const rampIn = Math.max(0, Math.min(1, (14.0 - relZ) / 4.2))
+            const rampOut = Math.max(0, Math.min(1, (relZ + 11.0) / 3.8))
+            const env = rampIn * rampIn * (3 - 2 * rampIn) * (rampOut * rampOut * (3 - 2 * rampOut))
+            targetCineDist = Math.max(targetCineDist, 1.75 * env)
+            targetCinePitch = Math.max(targetCinePitch, 6.5 * env)
+            targetCineTy = Math.max(targetCineTy, 0.3 * env)
+          }
+        }
+      }
+
       const santaJumpY = santaPhysicsRef?.current?.jumpY || 0
       if (santaJumpY > 1.75) {
         const jNorm = Math.min(1, (santaJumpY - 1.75) / 2.0)
@@ -627,6 +644,17 @@ function CharacterGroundShadows({
   useFrame(() => {
     const prof = roadProfileRef?.current
     const sm = sampleRef.current
+    const canals = prof?.canals
+
+    const overCanal = (zPos) => {
+      if (!canals || canals.length === 0) return false
+      for (let i = 0; i < canals.length; i += 1) {
+        if (Math.abs(zPos - canals[i].z) < CANAL_HALF_WIDTH - 0.14) {
+          return true
+        }
+      }
+      return false
+    }
 
     if (showSleigh) {
       const lp = lanePhysicsRef?.current
@@ -638,18 +666,20 @@ function CharacterGroundShadows({
       if (reindeerRef.current) {
         const rz = cartZ + 2.05
         const rSample = prof ? sampleRoadProfile(prof, rz, sm) : { y: 0, slope: 0 }
+        const hideOverWater = overCanal(rz)
         reindeerRef.current.position.set(cx, rSample.y + 0.016, rz)
         reindeerRef.current.rotation.set(Math.atan(-rSample.slope), 0, 0)
         reindeerRef.current.scale.set(0.95 * jumpShrink, 1, 1.48 * jumpShrink)
-        reindeerRef.current.material.uniforms.uOpacity.value = 0.44 * jumpFade
+        reindeerRef.current.material.uniforms.uOpacity.value = hideOverWater ? 0 : 0.44 * jumpFade
       }
       if (sleighRef.current) {
         const sz = cartZ - 0.45
         const sSample = prof ? sampleRoadProfile(prof, sz, sm) : { y: 0, slope: 0 }
+        const hideOverWater = overCanal(sz)
         sleighRef.current.position.set(cx, sSample.y + 0.016, sz)
         sleighRef.current.rotation.set(Math.atan(-sSample.slope), 0, 0)
         sleighRef.current.scale.set(0.92 * jumpShrink, 1, 1.52 * jumpShrink)
-        sleighRef.current.material.uniforms.uOpacity.value = 0.48 * jumpFade
+        sleighRef.current.material.uniforms.uOpacity.value = hideOverWater ? 0 : 0.48 * jumpFade
       }
     }
 
@@ -657,14 +687,16 @@ function CharacterGroundShadows({
       const sp = santaPhysicsRef?.current
       const sx = mode === 'santa' ? (sp ? sp.x : 0) : sp ? sp.x : -0.05
       const sz = mode === 'santa' ? 0 : sp ? sp.z : cartZ - 5.5
-      const sJumpY = sp ? Math.max(0, sp.jumpY || 0) : 0
-      const sFade = Math.max(0.12, 1.0 - sJumpY * 0.22)
-      const sShrink = Math.max(0.5, 1.0 - sJumpY * 0.12)
+      const supportY = sp && sp.onBoat ? sp.supportY || 0 : 0
+      const sJumpRel = sp ? Math.max(0, (sp.jumpY || 0) - supportY) : 0
+      const sFade = Math.max(0.12, 1.0 - sJumpRel * 0.22)
+      const sShrink = Math.max(0.5, 1.0 - sJumpRel * 0.12)
+      const hideOverWater = sp ? Boolean(sp.overWater) : overCanal(sz)
       const saSample = prof ? sampleRoadProfile(prof, sz, sm) : { y: 0, slope: 0 }
-      santaRef.current.position.set(sx, saSample.y + 0.016, sz)
-      santaRef.current.rotation.set(Math.atan(-saSample.slope), 0, 0)
+      santaRef.current.position.set(sx, saSample.y + supportY + 0.018, sz)
+      santaRef.current.rotation.set(sp?.onBoat ? 0 : Math.atan(-saSample.slope), 0, 0)
       santaRef.current.scale.set(0.58 * sShrink, 1, 0.58 * sShrink)
-      santaRef.current.material.uniforms.uOpacity.value = 0.48 * sFade
+      santaRef.current.material.uniforms.uOpacity.value = hideOverWater ? 0 : 0.48 * sFade
     }
   })
 
@@ -708,7 +740,9 @@ export function ModelShowcaseScene({
   santaHitSeq = 0,
   onCartAutoLaneChange = null,
   onSantaJumpCountChange = null,
+  onSantaOnBoatChange = null,
   onTrainWarningChange = null,
+  onRiverWarningChange = null,
   onSantaHit = null,
   onSantaDodged = null,
   cameraState = null,
@@ -738,6 +772,9 @@ export function ModelShowcaseScene({
     laneIndex: 0,
     jumpY: 0,
     jumpCount: 0,
+    onBoat: false,
+    overWater: false,
+    supportY: 0,
     jumpBurstSeq: 0,
     doubleJumpBurstSeq: 0,
   })
@@ -875,6 +912,17 @@ export function ModelShowcaseScene({
           onTrainWarningChange={mode === 'chase' ? onTrainWarningChange : null}
         />
 
+        {/* Horizontal Winter Canal Crossing with drifting glowing Christmas Gift Boats & snow-capped Ice Floes */}
+        <CanalBoatsSystem
+          roadProfileRef={roadProfileRef}
+          santaPhysicsRef={mode === 'chase' || mode === 'santa' ? santaPhysicsRef : null}
+          cartZ={activeCartZ}
+          playing={playing}
+          timeScale={timeScale}
+          glowIntensity={trainGlow}
+          onRiverWarningChange={mode === 'chase' || mode === 'santa' ? onRiverWarningChange : null}
+        />
+
         {mode === 'chase' && (
           <group>
             {/* Reindeer + Sleigh driving forward (+Z) with automatic obstacle-avoidance lane AI */}
@@ -906,6 +954,8 @@ export function ModelShowcaseScene({
               enableLaneControl
               jumpSeq={santaJumpSeq}
               onJumpStateChange={onSantaJumpCountChange}
+              onBoatStateChange={onSantaOnBoatChange}
+              onSantaHit={onSantaHit}
               hitSeq={santaHitSeq}
               santaPhysicsRef={santaPhysicsRef}
               roadProfileRef={roadProfileRef}
@@ -943,6 +993,8 @@ export function ModelShowcaseScene({
             enableLaneControl
             jumpSeq={santaJumpSeq}
             onJumpStateChange={onSantaJumpCountChange}
+            onBoatStateChange={onSantaOnBoatChange}
+            onSantaHit={onSantaHit}
             hitSeq={santaHitSeq}
             santaPhysicsRef={santaPhysicsRef}
             roadProfileRef={roadProfileRef}

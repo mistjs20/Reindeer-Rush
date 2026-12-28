@@ -110,7 +110,9 @@ function App() {
   const [santaLaneState, setSantaLaneState] = useState({ index: 0, dir: 0, seq: 0 })
   const [santaJumpSeq, setSantaJumpSeq] = useState(0)
   const [santaJumpCount, setSantaJumpCount] = useState(0)
+  const [santaOnBoat, setSantaOnBoat] = useState(false)
   const [trainWarning, setTrainWarning] = useState(false)
+  const [riverWarning, setRiverWarning] = useState(false)
   const [santaStats, setSantaStats] = useState({ dodged: 0, hits: 0, hitSeq: 0, hitFlash: false })
   const hitFlashTimerRef = useRef(null)
 
@@ -252,14 +254,14 @@ function App() {
 
   const handleActiveBiomeChange = useCallback((biomeId) => {
     setActiveBiome(biomeId)
-    if (biomeId !== 'crossing') {
+    if (biomeId !== 'crossing' && biomeId !== 'canal') {
       lastMainBiomeRef.current = biomeId
     }
   }, [])
 
   const handleSelectBiome = useCallback((biomeId) => {
     setActiveBiome(biomeId)
-    if (biomeId !== 'crossing') {
+    if (biomeId !== 'crossing' && biomeId !== 'canal') {
       lastMainBiomeRef.current = biomeId
     }
     setBiomeCommand((prev) => ({
@@ -271,7 +273,10 @@ function App() {
 
   const handleStreamNextBiome = useCallback(() => {
     setBiomeCommand((prev) => {
-      const baseBiome = activeBiome === 'crossing' ? lastMainBiomeRef.current : activeBiome
+      const baseBiome =
+        activeBiome === 'crossing' || activeBiome === 'canal'
+          ? lastMainBiomeRef.current
+          : activeBiome
       const nextId = pickRandomNextBiome(baseBiome)
       return {
         type: 'stream',
@@ -284,7 +289,10 @@ function App() {
 
   const handleStreamClosedTrain = useCallback(() => {
     setBiomeCommand((prev) => {
-      const baseBiome = activeBiome === 'crossing' ? lastMainBiomeRef.current : activeBiome
+      const baseBiome =
+        activeBiome === 'crossing' || activeBiome === 'canal'
+          ? lastMainBiomeRef.current
+          : activeBiome
       const nextId = pickRandomNextBiome(baseBiome)
       return {
         type: 'stream',
@@ -294,6 +302,14 @@ function App() {
       }
     })
   }, [activeBiome])
+
+  const handleStreamCanal = useCallback(() => {
+    setBiomeCommand((prev) => ({
+      type: 'streamCanal',
+      biome: 'canal',
+      seq: prev.seq + 1,
+    }))
+  }, [])
 
   const handleCameraReset = useCallback(() => {
     setLaneCameraEnabled(true)
@@ -348,7 +364,9 @@ function App() {
           santaHitSeq={santaStats.hitSeq}
           onCartAutoLaneChange={handleCartAutoLaneChange}
           onSantaJumpCountChange={setSantaJumpCount}
+          onSantaOnBoatChange={setSantaOnBoat}
           onTrainWarningChange={setTrainWarning}
+          onRiverWarningChange={setRiverWarning}
           onSantaHit={handleSantaHit}
           onSantaDodged={handleSantaDodged}
           cameraState={cameraState}
@@ -386,10 +404,13 @@ function App() {
         onSelectBiome={handleSelectBiome}
         onStreamNextBiome={handleStreamNextBiome}
         onStreamClosedTrain={handleStreamClosedTrain}
+        onStreamCanal={handleStreamCanal}
         santaLaneIndex={santaLaneState.index}
         cartLaneIndex={cartLaneState.index}
         santaJumpCount={santaJumpCount}
+        santaOnBoat={santaOnBoat}
         trainWarning={trainWarning}
+        riverWarning={riverWarning}
         santaStats={santaStats}
         onMoveSantaLaneUp={() => moveSantaLane(-1)}
         onMoveSantaLaneDown={() => moveSantaLane(1)}

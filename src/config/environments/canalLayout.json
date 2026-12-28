@@ -1,0 +1,675 @@
+{
+  "biome": "canal",
+  "tileLength": 28.0,
+  "roadHalfWidth": 4.875,
+  "slope": 0.0,
+  "prefabCount": 13,
+  "instanceCount": 35,
+  "instances": [
+    {
+      "name": "Canal_BankGifts_01",
+      "prefab": "Prefab_CanalBankGifts",
+      "locB": [
+        -10.2,
+        6.2,
+        0.14
+      ],
+      "rotB": [
+        0.0,
+        -0.0,
+        0.2618
+      ],
+      "scaleB": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "name": "Canal_Bench_01",
+      "prefab": "Prefab_CanalBench",
+      "locB": [
+        -8.6,
+        5.9,
+        0.14
+      ],
+      "rotB": [
+        0.0,
+        -0.0,
+        -1.5708
+      ],
+      "scaleB": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "name": "Canal_Bench_02",
+      "prefab": "Prefab_CanalBench",
+      "locB": [
+        -7.2,
+        -5.6,
+        0.14
+      ],
+      "rotB": [
+        0.0,
+        -0.0,
+        1.5708
+      ],
+      "scaleB": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "name": "Canal_ChristmasTree_01",
+      "prefab": "Prefab_CanalChristmasTree",
+      "locB": [
+        -11.2,
+        8.6,
+        0.14
+      ],
+      "rotB": [
+        0.0,
+        -0.0,
+        0.38397
+      ],
+      "scaleB": [
+        1.15,
+        1.15,
+        1.18
+      ]
+    },
+    {
+      "name": "Canal_Drift_01",
+      "prefab": "Prefab_SnowDrift",
+      "locB": [
+        -6.8,
+        10.5,
+        0.12
+      ],
+      "rotB": [
+        0.0,
+        -0.0,
+        0.31416
+      ],
+      "scaleB": [
+        1.15,
+        1.0,
+        0.9
+      ]
+    },
+    {
+      "name": "Canal_Drift_02",
+      "prefab": "Prefab_SnowDrift",
+      "locB": [
+        -12.4,
+        -10.4,
+        0.12
+      ],
+      "rotB": [
+        0.0,
+        0.0,
+        -0.41888
+      ],
+      "scaleB": [
+        1.25,
+        1.05,
+        0.95
+      ]
+    },
+    {
+      "name": "Canal_Drift_03",
+      "prefab": "Prefab_SnowDrift",
+      "locB": [
+        7.4,
+        8.8,
+        0.12
+      ],
+      "rotB": [
+        0.0,
+        -0.0,
+        0.55851
+      ],
+      "scaleB": [
+        1.1,
+        0.95,
+        0.85
+      ]
+    },
+    {
+      "name": "Canal_Drift_04",
+      "prefab": "Prefab_SnowDrift",
+      "locB": [
+        7.6,
+        -8.8,
+        0.12
+      ],
+      "rotB": [
+        0.0,
+        0.0,
+        -0.27925
+      ],
+      "scaleB": [
+        1.15,
+        0.95,
+        0.85
+      ]
+    },
+    {
+      "name": "Canal_Footbridge_01",
+      "prefab": "Prefab_CanalFootbridge",
+      "locB": [
+        -13.2,
+        0.0,
+        0.0
+      ],
+      "rotB": [
+        0.0,
+        -0.0,
+        0.0
+      ],
+      "scaleB": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "name": "Canal_Guardrail_01",
+      "prefab": "Prefab_CanalGuardrail",
+      "locB": [
+        -5.05,
+        -10.3,
+        0.14
+      ],
+      "rotB": [
+        0.0,
+        -0.0,
+        0.0
+      ],
+      "scaleB": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "name": "Canal_Guardrail_02",
+      "prefab": "Prefab_CanalGuardrail",
+      "locB": [
+        -5.05,
+        10.3,
+        0.14
+      ],
+      "rotB": [
+        0.0,
+        -0.0,
+        0.0
+      ],
+      "scaleB": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "name": "Canal_Guardrail_03",
+      "prefab": "Prefab_CanalGuardrail",
+      "locB": [
+        5.05,
+        -10.3,
+        0.14
+      ],
+      "rotB": [
+        0.0,
+        -0.0,
+        -3.14159
+      ],
+      "scaleB": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "name": "Canal_Guardrail_04",
+      "prefab": "Prefab_CanalGuardrail",
+      "locB": [
+        5.05,
+        10.3,
+        0.14
+      ],
+      "rotB": [
+        0.0,
+        -0.0,
+        -3.14159
+      ],
+      "scaleB": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "name": "Canal_LanternSpan_Far_01",
+      "prefab": "Prefab_CanalLanternSpan",
+      "locB": [
+        -6.25,
+        0.0,
+        0.14
+      ],
+      "rotB": [
+        0.0,
+        -0.0,
+        0.0
+      ],
+      "scaleB": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "name": "Canal_LanternSpan_Far_02",
+      "prefab": "Prefab_CanalLanternSpan",
+      "locB": [
+        -14.8,
+        0.0,
+        0.14
+      ],
+      "rotB": [
+        0.0,
+        -0.0,
+        0.0
+      ],
+      "scaleB": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "name": "Canal_LanternSpan_Near_01",
+      "prefab": "Prefab_CanalLanternSpan",
+      "locB": [
+        12.6,
+        0.0,
+        0.14
+      ],
+      "rotB": [
+        0.0,
+        -0.0,
+        -3.14159
+      ],
+      "scaleB": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "name": "Canal_Lantern_01",
+      "prefab": "Prefab_CanalLantern",
+      "locB": [
+        -6.2,
+        -5.6,
+        0.14
+      ],
+      "rotB": [
+        0.0,
+        -0.0,
+        0.34907
+      ],
+      "scaleB": [
+        1.1,
+        1.1,
+        1.1
+      ]
+    },
+    {
+      "name": "Canal_Lantern_02",
+      "prefab": "Prefab_CanalLantern",
+      "locB": [
+        -6.2,
+        5.6,
+        0.14
+      ],
+      "rotB": [
+        0.0,
+        0.0,
+        -0.34907
+      ],
+      "scaleB": [
+        1.1,
+        1.1,
+        1.1
+      ]
+    },
+    {
+      "name": "Canal_Lantern_03",
+      "prefab": "Prefab_CanalLantern",
+      "locB": [
+        6.2,
+        -5.6,
+        0.14
+      ],
+      "rotB": [
+        0.0,
+        -0.0,
+        2.79253
+      ],
+      "scaleB": [
+        1.1,
+        1.1,
+        1.1
+      ]
+    },
+    {
+      "name": "Canal_Lantern_04",
+      "prefab": "Prefab_CanalLantern",
+      "locB": [
+        6.2,
+        5.6,
+        0.14
+      ],
+      "rotB": [
+        0.0,
+        -0.0,
+        -2.79253
+      ],
+      "scaleB": [
+        1.1,
+        1.1,
+        1.1
+      ]
+    },
+    {
+      "name": "Canal_Pine_01",
+      "prefab": "Prefab_SnowPineLit",
+      "locB": [
+        -15.5,
+        9.6,
+        0.14
+      ],
+      "rotB": [
+        0.0,
+        -0.0,
+        0.43633
+      ],
+      "scaleB": [
+        1.24,
+        1.24,
+        1.24
+      ]
+    },
+    {
+      "name": "Canal_Pine_02",
+      "prefab": "Prefab_SnowPine",
+      "locB": [
+        -19.5,
+        7.2,
+        0.14
+      ],
+      "rotB": [
+        0.0,
+        -0.0,
+        1.91986
+      ],
+      "scaleB": [
+        1.32,
+        1.32,
+        1.32
+      ]
+    },
+    {
+      "name": "Canal_Pine_03",
+      "prefab": "Prefab_SnowPine",
+      "locB": [
+        -24.0,
+        10.4,
+        0.14
+      ],
+      "rotB": [
+        0.0,
+        -0.0,
+        0.83776
+      ],
+      "scaleB": [
+        1.38,
+        1.38,
+        1.38
+      ]
+    },
+    {
+      "name": "Canal_Pine_04",
+      "prefab": "Prefab_SnowPineLit",
+      "locB": [
+        -16.2,
+        -9.8,
+        0.14
+      ],
+      "rotB": [
+        0.0,
+        -0.0,
+        2.53073
+      ],
+      "scaleB": [
+        1.26,
+        1.26,
+        1.26
+      ]
+    },
+    {
+      "name": "Canal_Pine_05",
+      "prefab": "Prefab_SnowPine",
+      "locB": [
+        -20.4,
+        -7.4,
+        0.14
+      ],
+      "rotB": [
+        0.0,
+        -0.0,
+        1.22173
+      ],
+      "scaleB": [
+        1.34,
+        1.34,
+        1.34
+      ]
+    },
+    {
+      "name": "Canal_Pine_06",
+      "prefab": "Prefab_SnowPine",
+      "locB": [
+        -25.2,
+        -10.6,
+        0.14
+      ],
+      "rotB": [
+        0.0,
+        -0.0,
+        -2.87979
+      ],
+      "scaleB": [
+        1.4,
+        1.4,
+        1.4
+      ]
+    },
+    {
+      "name": "Canal_Pine_07",
+      "prefab": "Prefab_SnowPine",
+      "locB": [
+        -8.6,
+        12.2,
+        0.14
+      ],
+      "rotB": [
+        0.0,
+        -0.0,
+        1.39626
+      ],
+      "scaleB": [
+        1.14,
+        1.14,
+        1.14
+      ]
+    },
+    {
+      "name": "Canal_Pine_08",
+      "prefab": "Prefab_SnowPineLit",
+      "locB": [
+        -9.4,
+        -12.0,
+        0.14
+      ],
+      "rotB": [
+        0.0,
+        -0.0,
+        2.79253
+      ],
+      "scaleB": [
+        1.16,
+        1.16,
+        1.16
+      ]
+    },
+    {
+      "name": "Canal_Pine_09",
+      "prefab": "Prefab_SnowPineLit",
+      "locB": [
+        11.5,
+        10.2,
+        0.14
+      ],
+      "rotB": [
+        0.0,
+        -0.0,
+        0.69813
+      ],
+      "scaleB": [
+        1.18,
+        1.18,
+        1.18
+      ]
+    },
+    {
+      "name": "Canal_Pine_10",
+      "prefab": "Prefab_SnowPine",
+      "locB": [
+        15.2,
+        8.2,
+        0.14
+      ],
+      "rotB": [
+        0.0,
+        -0.0,
+        2.18166
+      ],
+      "scaleB": [
+        1.26,
+        1.26,
+        1.26
+      ]
+    },
+    {
+      "name": "Canal_Pine_11",
+      "prefab": "Prefab_SnowPine",
+      "locB": [
+        11.8,
+        -10.4,
+        0.14
+      ],
+      "rotB": [
+        0.0,
+        -0.0,
+        1.48353
+      ],
+      "scaleB": [
+        1.2,
+        1.2,
+        1.2
+      ]
+    },
+    {
+      "name": "Canal_Pine_12",
+      "prefab": "Prefab_SnowPineLit",
+      "locB": [
+        15.6,
+        -8.4,
+        0.14
+      ],
+      "rotB": [
+        0.0,
+        -0.0,
+        -2.61799
+      ],
+      "scaleB": [
+        1.28,
+        1.28,
+        1.28
+      ]
+    },
+    {
+      "name": "Canal_RamenStall_01",
+      "prefab": "Prefab_CanalRamenStall",
+      "locB": [
+        -8.6,
+        -7.8,
+        0.14
+      ],
+      "rotB": [
+        0.0,
+        -0.0,
+        0.31416
+      ],
+      "scaleB": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "name": "Canal_RoadTile_01",
+      "prefab": "Prefab_CanalRoadTile",
+      "locB": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "rotB": [
+        0.0,
+        -0.0,
+        0.0
+      ],
+      "scaleB": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "name": "Canal_Vending_01",
+      "prefab": "Prefab_CanalVending",
+      "locB": [
+        -8.0,
+        8.5,
+        0.14
+      ],
+      "rotB": [
+        0.0,
+        0.0,
+        -0.48869
+      ],
+      "scaleB": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    }
+  ]
+}

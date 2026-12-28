@@ -23,13 +23,17 @@ const LEAN_DAMPING = 7.8
 const LANE_CLIP_SPEED = 1.48
 
 // Automatic staggered lead-lag hurdle jump synced 1:1 with Blender `Sleigh_Jump`!
-// - Reindeer launch FIRST (`u = 0.00..0.88`, peak 2.88m) right before the gate while sleigh stays grounded
-//   until `u = 0.12`, then sleigh lifts nose-up (`u = 0.12..1.00`, peak 2.92m) to clear the ~2.04m train!
-// - Reindeer land FIRST (`u = 0.88`) and sleigh runners touch down smoothly at `u = 1.00`.
+// - Railway Crossing: launches right before the gate (span 9.2m, peak ~2.9m) to clear the ~2.04m train.
+// - Horizontal River Canal: launches right before the 8.60m river bank edge (span 13.6m, peak ~2.55m)
+//   so the flying Reindeer & Sleigh soar effortlessly across the entire wide river in one majestic leap!
 const CART_JUMP_TRIGGER_Z = 5.25
 const CART_JUMP_SPAN_Z = 9.2
 const CART_JUMP_PEAK_R = 2.88
 const CART_JUMP_PEAK_S = 2.92
+const CANAL_JUMP_TRIGGER_Z = 7.45
+const CANAL_JUMP_SPAN_Z = 13.6
+const CANAL_JUMP_PEAK_R = 2.52
+const CANAL_JUMP_PEAK_S = 2.58
 const CART_JUMP_SLEIGH_DELAY = 0.12
 const CART_JUMP_ACTIVE_SPAN = 1.0 - CART_JUMP_SLEIGH_DELAY
 const SLEIGH_JUMP_CLIP_DURATION = 1.5
@@ -204,9 +208,13 @@ export function ReindeerSleighModel({
     pitchSmooth: 0,
     jumping: false,
     jumpDist: 0,
+    jumpSpanZ: CART_JUMP_SPAN_Z,
+    jumpPeakR: CART_JUMP_PEAK_R,
+    jumpPeakS: CART_JUMP_PEAK_S,
     jumpY: 0,
     jumpVelY: 0,
     lastJumpedCrossingId: -1,
+    lastJumpedCanalId: -1,
     jumpLandSeq: 0,
     frontSample: { y: 0, slope: 0, biomeId: 'city' },
     rearSample: { y: 0, slope: 0, biomeId: 'city' },
@@ -262,45 +270,78 @@ export function ReindeerSleighModel({
       const targetYaw = THREE.MathUtils.clamp(Math.atan2(p.velX, speedRef) * 0.18, -0.22, 0.22)
       p.yawSmooth += (targetYaw - p.yawSmooth) * Math.min(1, dt * 14.0)
 
-      // 4. Automatic Flying-Reindeer Jump over CLOSED ground-level railway crossings!
+      // 4. Automatic Flying-Reindeer Jump over CLOSED railway crossings AND wide horizontal River Canals!
       const speed = Math.max(1.5, cartSpeed)
       const driveKey = actions[actionName] ? actionName : names[0]
       const driveAct = driveKey ? actions[driveKey] : null
 
-      if (enableLaneControl && !p.jumping && roadProfileRef?.current?.crossings) {
-        const crossings = roadProfileRef.current.crossings
-        for (let ci = 0; ci < crossings.length; ci += 1) {
-          const c = crossings[ci]
-          if (!c.closed || c.id === p.lastJumpedCrossingId) continue
-          const dzAhead = c.z - baseZ
-          if (dzAhead <= CART_JUMP_TRIGGER_Z && dzAhead > 0.25) {
-            p.jumping = true
-            p.lastJumpedCrossingId = c.id
-            // Account for exact overshoot past trigger so peak always locks dead-center over the train!
-            p.jumpDist = Math.max(0, CART_JUMP_TRIGGER_Z - dzAhead)
-            p.jumpY = 0
-            p.jumpVelY = 0
+      const startFlyingLeap = (initialDist, spanZ, peakR, peakS) => {
+        p.jumping = true
+        p.jumpDist = Math.max(0, initialDist)
+        p.jumpSpanZ = spanZ
+        p.jumpPeakR = peakR
+        p.jumpPeakS = peakS
+        p.jumpY = 0
+        p.jumpVelY = 0
 
-            const jumpAct = actions.Sleigh_Jump || null
-            if (jumpAct) {
-              const prevLane = activeLaneClipRef.current
-              if (prevLane) {
-                prevLane.fadeOut(0.08)
-                activeLaneClipRef.current = null
-              }
-              const estDur = CART_JUMP_SPAN_Z / Math.max(2.5, speed)
-              const clipDur = jumpAct.getClip().duration || SLEIGH_JUMP_CLIP_DURATION
-              jumpAct.reset()
-              jumpAct.setLoop(THREE.LoopOnce, 1)
-              jumpAct.setEffectiveWeight(1)
-              jumpAct.setEffectiveTimeScale((timeScale * clipDur) / estDur)
-              jumpAct.play()
-              if (driveAct) {
-                driveAct.crossFadeTo(jumpAct, 0.06, false)
-              }
-              activeJumpClipRef.current = jumpAct
+        const jumpAct = actions.Sleigh_Jump || null
+        if (jumpAct) {
+          const prevLane = activeLaneClipRef.current
+          if (prevLane) {
+            prevLane.fadeOut(0.08)
+            activeLaneClipRef.current = null
+          }
+          const estDur = spanZ / Math.max(2.5, speed)
+          const clipDur = jumpAct.getClip().duration || SLEIGH_JUMP_CLIP_DURATION
+          jumpAct.reset()
+          jumpAct.setLoop(THREE.LoopOnce, 1)
+          jumpAct.setEffectiveWeight(1)
+          jumpAct.setEffectiveTimeScale((timeScale * clipDur) / estDur)
+          jumpAct.play()
+          if (driveAct) {
+            driveAct.crossFadeTo(jumpAct, 0.06, false)
+          }
+          activeJumpClipRef.current = jumpAct
+        }
+      }
+
+      if (enableLaneControl && !p.jumping && roadProfileRef?.current) {
+        const crossings = roadProfileRef.current.crossings
+        if (crossings) {
+          for (let ci = 0; ci < crossings.length; ci += 1) {
+            const c = crossings[ci]
+            if (!c.closed || c.id === p.lastJumpedCrossingId) continue
+            const dzAhead = c.z - baseZ
+            if (dzAhead <= CART_JUMP_TRIGGER_Z && dzAhead > 0.25) {
+              p.lastJumpedCrossingId = c.id
+              startFlyingLeap(
+                CART_JUMP_TRIGGER_Z - dzAhead,
+                CART_JUMP_SPAN_Z,
+                CART_JUMP_PEAK_R,
+                CART_JUMP_PEAK_S,
+              )
+              break
             }
-            break
+          }
+        }
+
+        const canals = roadProfileRef.current.canals
+        if (!p.jumping && canals) {
+          for (let ci = 0; ci < canals.length; ci += 1) {
+            const cn = canals[ci]
+            if (cn.id === p.lastJumpedCanalId) continue
+            const dzAhead = cn.z - baseZ
+            // Launch cleanly right as the reindeer hooves reach the approaching stone embankment!
+            if (dzAhead <= CANAL_JUMP_TRIGGER_Z && dzAhead > -2.5) {
+              p.lastJumpedCanalId = cn.id
+              startFlyingLeap(
+                CANAL_JUMP_TRIGGER_Z - dzAhead,
+                CANAL_JUMP_SPAN_Z,
+                CANAL_JUMP_PEAK_R,
+                CANAL_JUMP_PEAK_S,
+              )
+              break
+            }
           }
         }
       }
@@ -308,20 +349,20 @@ export function ReindeerSleighModel({
       if (p.jumping) {
         const prevY = p.jumpY
         p.jumpDist += speed * dt
-        const u = Math.min(1, p.jumpDist / CART_JUMP_SPAN_Z)
+        const u = Math.min(1, p.jumpDist / p.jumpSpanZ)
         // Average of Reindeer (front) & Sleigh (rear) staggered hurdle arcs — Blender `Sleigh_Jump`
         // adds exact `±(yR - yS)/2` relative offsets so Reindeer leap & land first, Sleigh trails naturally!
         const uR = Math.min(1, Math.max(0, u / CART_JUMP_ACTIVE_SPAN))
         const uS = Math.min(1, Math.max(0, (u - CART_JUMP_SLEIGH_DELAY) / CART_JUMP_ACTIVE_SPAN))
-        const yR = CART_JUMP_PEAK_R * hurdleArc(uR)
-        const yS = CART_JUMP_PEAK_S * hurdleArc(uS)
+        const yR = p.jumpPeakR * hurdleArc(uR)
+        const yS = p.jumpPeakS * hurdleArc(uS)
         p.jumpY = 0.5 * (yR + yS)
         p.jumpVelY = dt > 1e-5 ? (p.jumpY - prevY) / dt : 0
 
         // Keep `Sleigh_Jump` clip playback synced dynamically even if user drags Cart Speed mid-air!
         const jumpAct = activeJumpClipRef.current
         if (jumpAct) {
-          const estDur = CART_JUMP_SPAN_Z / Math.max(2.5, speed)
+          const estDur = p.jumpSpanZ / Math.max(2.5, speed)
           const clipDur = jumpAct.getClip().duration || SLEIGH_JUMP_CLIP_DURATION
           if (jumpAct.time >= clipDur - 0.03) {
             jumpAct.setEffectiveTimeScale(0)

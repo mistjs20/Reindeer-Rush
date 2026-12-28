@@ -34,6 +34,8 @@ const ROAD_BASE_PREFABS = new Set([
   'Prefab_MetroPedRail',
   'Prefab_CrossingRoadTile',
   'Prefab_CrossingGuardrail',
+  'Prefab_CanalRoadTile',
+  'Prefab_CanalGuardrail',
 ])
 
 const TRAFFIC_AND_POLE_PREFABS = new Set([
@@ -44,6 +46,7 @@ const TRAFFIC_AND_POLE_PREFABS = new Set([
   'Prefab_BambooFairySpan',
   'Prefab_MetroPoleLights',
   'Prefab_CrossingPole',
+  'Prefab_CanalLanternSpan',
 ])
 
 function getMetroViaductVariant(prefabName) {
@@ -205,6 +208,7 @@ export function EnvironmentModel({
   const metroGltf = useGLTF(BIOME_MAP.metro.modelUrl, DRACO_DECODER_PATH)
   const bambooGltf = useGLTF(BIOME_MAP.bamboo.modelUrl, DRACO_DECODER_PATH)
   const riverGltf = useGLTF(BIOME_MAP.river.modelUrl, DRACO_DECODER_PATH)
+  const canalGltf = useGLTF(BIOME_MAP.canal.modelUrl, DRACO_DECODER_PATH)
   const shrineGltf = useGLTF(BIOME_MAP.shrine.modelUrl, DRACO_DECODER_PATH)
   const crossingGltf = useGLTF(BIOME_MAP.crossing.modelUrl, DRACO_DECODER_PATH)
 
@@ -216,6 +220,7 @@ export function EnvironmentModel({
       ...buildBiomePrefabs(metroGltf.scene, BIOME_MAP.metro.layout),
       ...buildBiomePrefabs(bambooGltf.scene, BIOME_MAP.bamboo.layout),
       ...buildBiomePrefabs(riverGltf.scene, BIOME_MAP.river.layout),
+      ...buildBiomePrefabs(canalGltf.scene, BIOME_MAP.canal.layout),
       ...buildBiomePrefabs(shrineGltf.scene, BIOME_MAP.shrine.layout),
       ...buildBiomePrefabs(crossingGltf.scene, BIOME_MAP.crossing.layout),
     ]
@@ -224,6 +229,7 @@ export function EnvironmentModel({
     metroGltf.scene,
     bambooGltf.scene,
     riverGltf.scene,
+    canalGltf.scene,
     shrineGltf.scene,
     crossingGltf.scene,
   ])
@@ -237,6 +243,7 @@ export function EnvironmentModel({
     slotIds: Array.from({ length: TILE_SLOT_COUNT }, (_, i) => i + 1),
     nextTileId: TILE_SLOT_COUNT + 1,
     crossingsBySeamId: new Map(),
+    canalsByTileId: new Map(),
     slotMetroModes: Array.from({ length: TILE_SLOT_COUNT }, () => 'none'),
     prevRecycledBiome: 'city',
     relYBack: new Float32Array(TILE_SLOT_COUNT),
@@ -285,6 +292,7 @@ export function EnvironmentModel({
       metro: [],
       bamboo: [],
       river: [],
+      canal: [],
       shrine: [],
       crossing: [],
     }
@@ -361,16 +369,60 @@ export function EnvironmentModel({
     const st = streamRef.current
 
     if (biomeCommand.type === 'immediate') {
-      for (let k = 0; k < TILE_SLOT_COUNT; k += 1) {
-        st.slots[k] = targetId
-        st.slotIds[k] = st.nextTileId
-        st.nextTileId += 1
-      }
       st.crossingsBySeamId.clear()
+      st.canalsByTileId.clear()
+      for (let k = 0; k < TILE_SLOT_COUNT; k += 1) {
+        const tid = st.nextTileId
+        st.nextTileId += 1
+        st.slots[k] = targetId
+        st.slotIds[k] = tid
+        if (targetId === 'canal') {
+          st.canalsByTileId.set(tid, {
+            id: tid,
+            z: 0,
+            y: 0,
+            flowDir: k % 2 === 0 ? 1 : -1,
+            boats: [],
+          })
+        }
+      }
       st.prevRecycledBiome = targetId
       st.spawningBiome = targetId
       st.pendingNextBiome = null
       st.tilesRemaining = randomRunLength(targetId)
+      syncBiomeInstances()
+    } else if (biomeCommand.type === 'streamCanal') {
+      // Queue a dramatic Horizontal River Canal Crossing cleanly off-screen ahead (`slot 3` or `4`)
+      // followed by a cozy winter biome on the far bank!
+      const slot3Z = 0.5 * tileLength - st.scrollOffset
+      const needMetroExit = st.slots[2] === 'metro'
+      const boundarySlot = needMetroExit || slot3Z < 10.5 ? 4 : 3
+      if (boundarySlot === 4) {
+        st.slots[3] = st.slots[2]
+      }
+      const canalId = st.nextTileId
+      st.nextTileId += 1
+      st.slots[boundarySlot] = 'canal'
+      st.slotIds[boundarySlot] = canalId
+      st.canalsByTileId.set(canalId, {
+        id: canalId,
+        z: 0,
+        y: 0,
+        flowDir: Math.random() < 0.5 ? 1 : -1,
+        boats: [],
+      })
+
+      const afterBiome = targetId === 'canal' ? pickRandomNextBiome('canal') : targetId
+      let placedAfter = 0
+      for (let k = boundarySlot + 1; k < TILE_SLOT_COUNT; k += 1) {
+        st.slots[k] = afterBiome
+        st.slotIds[k] = st.nextTileId
+        st.nextTileId += 1
+        placedAfter += 1
+      }
+      st.spawningBiome = afterBiome
+      st.pendingNextBiome = null
+      st.tilesRemaining = Math.max(1, randomRunLength(afterBiome) - placedAfter)
       syncBiomeInstances()
     } else if (biomeCommand.type === 'stream') {
       // Queue a dedicated spacious 28m flat `crossing` transition tile strictly off-screen ahead
@@ -432,6 +484,7 @@ export function EnvironmentModel({
         st.prevRecycledBiome = st.slots[0]
         const retiredId = st.slotIds[0]
         st.crossingsBySeamId.delete(retiredId)
+        st.canalsByTileId.delete(retiredId)
         for (let k = 0; k < TILE_SLOT_COUNT - 1; k += 1) {
           st.slots[k] = st.slots[k + 1]
           st.slotIds[k] = st.slotIds[k + 1]
@@ -563,6 +616,29 @@ export function EnvironmentModel({
         c.z = 0.5 * (seg.zBack + seg.zFront)
         c.y = 0.5 * (seg.yBack + seg.yFront)
         activeCrossings.push(c)
+      }
+
+      // Update live world (z, y) centered dead-middle on every active `canal` horizontal river tile
+      const activeCanals = prof.canals
+      activeCanals.length = 0
+      for (let k = 0; k < TILE_SLOT_COUNT; k += 1) {
+        if (st.slots[k] !== 'canal') continue
+        const tileId = st.slotIds[k]
+        let cn = st.canalsByTileId.get(tileId)
+        if (!cn) {
+          cn = {
+            id: tileId,
+            z: 0,
+            y: 0,
+            flowDir: Math.random() < 0.5 ? 1 : -1,
+            boats: [],
+          }
+          st.canalsByTileId.set(tileId, cn)
+        }
+        const seg = prof.segments[k]
+        cn.z = 0.5 * (seg.zBack + seg.zFront)
+        cn.y = 0.5 * (seg.yBack + seg.yFront)
+        activeCanals.push(cn)
       }
     }
 

@@ -85,6 +85,30 @@ const PREFAB_LIGHT_SPECS = {
     category: 'buildings',
     pools: [{ localB: [1.1, -0.5, 0.04], radius: 2.6, color: '#ffae48', opacity: 0.28 }],
   },
+  // --- Horizontal Canal Crossing Landmarks (Steaming Ramen Stall, Cyan Vending, Tree, Lanterns & Spans) ---
+  Prefab_CanalRamenStall: {
+    category: 'buildings',
+    pools: [{ localB: [1.15, 0.0, 0.04], radius: 2.8, color: '#ffa842', opacity: 0.3 }],
+  },
+  Prefab_CanalVending: {
+    category: 'buildings',
+    pools: [{ localB: [0.78, 0.0, 0.04], radius: 2.1, color: '#42dcff', opacity: 0.34 }],
+  },
+  Prefab_CanalChristmasTree: {
+    category: 'buildings',
+    pools: [{ localB: [0.0, 0.0, 0.04], radius: 2.6, color: '#ffd066', opacity: 0.28 }],
+  },
+  Prefab_CanalLantern: {
+    category: 'buildings',
+    pools: [{ localB: [0.0, 0.0, 0.04], radius: 1.55, color: '#ff9e3b', opacity: 0.32 }],
+  },
+  Prefab_CanalLanternSpan: {
+    category: 'traffic',
+    cones: [
+      { localB: [0.0, -4.74, 4.02], height: 3.6, radius: 1.4, color: '#ff5c38', opacity: 0.13 },
+      { localB: [0.0, 4.74, 4.02], height: 3.6, radius: 1.4, color: '#ff5c38', opacity: 0.13 },
+    ],
+  },
   Prefab_Vending_Cyan: {
     category: 'buildings',
     pools: [{ localB: [0.75, 0.0, 0.04], radius: 1.85, color: '#42dcff', opacity: 0.3 }],

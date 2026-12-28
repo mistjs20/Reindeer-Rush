@@ -167,10 +167,13 @@ export function ShowcaseHUD({
   onSelectBiome,
   onStreamNextBiome,
   onStreamClosedTrain,
+  onStreamCanal,
   santaLaneIndex = 0,
   cartLaneIndex = 0,
   santaJumpCount = 0,
+  santaOnBoat = false,
   trainWarning = false,
+  riverWarning = false,
   santaStats = null,
   onMoveSantaLaneUp,
   onMoveSantaLaneDown,
@@ -452,9 +455,19 @@ export function ShowcaseHUD({
                 type="button"
                 className={`hud-btn hud-btn-xs ${trainWarning || activeBiome === 'crossing' ? 'hud-btn-active' : ''}`}
                 onClick={onStreamClosedTrain}
-                title="Stream a spacious 28m CLOSED railway crossing clearing & passing steam train before the next biome"
+                title="Stream a spacious 28m CLOSED railway crossing clearing & passing commuter train before the next biome"
               >
                 {activeBiome === 'crossing' ? 'Crossing' : 'Train →'}
+              </button>
+            )}
+            {onStreamCanal && (
+              <button
+                type="button"
+                className={`hud-btn hud-btn-xs ${riverWarning || activeBiome === 'canal' ? 'hud-btn-active' : ''}`}
+                onClick={onStreamCanal}
+                title="Stream a wide horizontal winter river canal with drifting glowing Christmas gift boats right ahead"
+              >
+                {activeBiome === 'canal' ? 'Canal' : 'Canal →'}
               </button>
             )}
           </div>
@@ -477,6 +490,14 @@ export function ShowcaseHUD({
                 Train! Space ×2
               </span>
             )}
+            {(mode === 'chase' || mode === 'santa') && riverWarning && (
+              <span
+                className={santaOnBoat ? 'hud-boat-alert' : 'hud-river-alert'}
+                role="status"
+              >
+                {santaOnBoat ? 'On Boat! Space →' : 'River! Jump → Boat → Jump'}
+              </span>
+            )}
             {mode === 'chase' && santaStats && (
               <span className={`hud-lane-stats ${santaStats.hitFlash ? 'hud-hit-flash' : ''}`}>
                 {santaStats.hitFlash ? 'HIT!' : `Dodged: ${santaStats.dodged} · Hits: ${santaStats.hits}`}
@@ -487,12 +508,18 @@ export function ShowcaseHUD({
             {onSantaJump && (
               <button
                 type="button"
-                className={`hud-btn hud-btn-xs ${santaJumpCount > 0 ? 'hud-btn-primary' : ''}`}
+                className={`hud-btn hud-btn-xs ${santaJumpCount > 0 || santaOnBoat ? 'hud-btn-primary' : ''}`}
                 disabled={santaJumpCount >= 2}
                 onClick={onSantaJump}
-                title="Jump (Space) — Press Space again in mid-air to Double Jump over the steam train!"
+                title="Jump (Space) — Single Jump onto drifting river boats or Double Jump in mid-air over the train!"
               >
-                {santaJumpCount === 1 ? '2× Jump!' : santaJumpCount >= 2 ? 'Airborne' : 'Jump'}
+                {santaOnBoat
+                  ? 'Boat Hop!'
+                  : santaJumpCount === 1
+                    ? '2× Jump!'
+                    : santaJumpCount >= 2
+                      ? 'Airborne'
+                      : 'Jump'}
               </button>
             )}
             <button
