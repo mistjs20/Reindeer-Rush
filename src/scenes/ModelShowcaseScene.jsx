@@ -527,7 +527,7 @@ export function ModelShowcaseScene({
     <>
       {/* Cozy midnight winter sky & atmospheric fog matching the reference art */}
       <color attach="background" args={['#0d142a']} />
-      <fog attach="fog" args={['#0d142a', 26, 74]} />
+      <fog attach="fog" args={['#0d142a', 24, 68]} />
 
       {/* Dreamy emerald & magenta Aurora Borealis glowing softly in the sky over the Torii Shrine */}
       <AuroraSky roadProfileRef={roadProfileRef} playing={playing} timeScale={timeScale} />

@@ -264,7 +264,7 @@ function App() {
       <Canvas
         shadows
         dpr={[1, 2]}
-        camera={{ position: DEFAULT_POS, fov: DEFAULT_FOV, near: 0.1, far: 140 }}
+        camera={{ position: DEFAULT_POS, fov: DEFAULT_FOV, near: 0.1, far: 180 }}
         gl={{
           antialias: true,
           toneMapping: THREE.ACESFilmicToneMapping,

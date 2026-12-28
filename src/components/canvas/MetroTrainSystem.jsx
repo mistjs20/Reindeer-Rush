@@ -147,14 +147,14 @@ export function MetroTrainSystem({
           st.nextDir = -dir
           st.dir = dir
           st.trackSpeed = dir < 0 ? 19.5 + Math.random() * 4.0 : 22.0 + Math.random() * 4.0
-          // Start cleanly just inside the approaching viaduct horizon (or curved exit tail!)
-          const minZ = Math.max(prof.metroRunMinZ, -52)
-          const maxZ = Math.min(prof.metroRunMaxZ, 58)
-          if (maxZ - minZ < 24) {
+          // Start cleanly deep inside the approaching viaduct horizon / extended curved tail!
+          const minZ = Math.max(prof.metroRunMinZ + 4.0, -78)
+          const maxZ = Math.min(prof.metroRunMaxZ - 4.0, 82)
+          if (maxZ - minZ < 28) {
             st.cooldown = 0.4
             return
           }
-          st.leadZ = dir < 0 ? maxZ - 2.0 : minZ + 2.0
+          st.leadZ = dir < 0 ? maxZ : minZ
           st.active = true
         }
       }
@@ -201,8 +201,8 @@ export function MetroTrainSystem({
       const inBounds =
         cz >= prof.metroRunMinZ - 8 &&
         cz <= prof.metroRunMaxZ + 8 &&
-        st.sA.tailT <= 1.38 &&
-        st.sB.tailT <= 1.38
+        st.sA.tailT <= 4.3 &&
+        st.sB.tailT <= 4.3
       carObj.visible = inBounds
       if (inBounds) anyCarVisible = true
 

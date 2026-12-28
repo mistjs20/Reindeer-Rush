@@ -32,8 +32,8 @@ export const BIOMES = [
     tileLength: metroLayout.tileLength || 28.0,
     roadHalfWidth: metroLayout.roadHalfWidth || 4.875,
     hasAurora: false,
-    minRunTiles: 2,
-    maxRunTiles: 3,
+    minRunTiles: 3,
+    maxRunTiles: 4,
   },
   {
     id: 'bamboo',
@@ -83,25 +83,30 @@ export const TILE_SLOT_COUNT = 6
 // Exact elevated Metro viaduct constants (mirrored identically in `scripts/build-metro-blend.py`!)
 export const METRO_TRACK_BASE_X = -8.4
 export const METRO_TRACK_RAIL_Y = 4.8
-export const METRO_CURVE_SWEEP_X = -16.5
-export const METRO_CURVE_TAIL_T = 1.42
+export const METRO_CURVE_T0 = 0.22
+export const METRO_CURVE_T1 = 1.35
+export const METRO_CURVE_SWEEP_X = -12.5
+export const METRO_CURVE_TAIL_T = 4.4
 
 /**
- * Exact C1-continuous track sweep profile mirrored identically from Blender:
- * - t <= 0:     0 (exact straight seam, tangent = 0)
- * - 0 < t <= 1: t^2 * (1.5 - 0.5 * t) (smooth outward curve across 28m tile)
- * - t > 1:      1.0 + 1.5 * (t - 1.0) (clean tangent tail into winter night fog)
+ * Exact delayed C1-continuous track sweep profile mirrored identically from Blender:
+ * - t <= T0:       0 (stays straight over Metro shops, exact C1 join)
+ * - T0 < t <= T1:  smooth cubic bend reaching graceful 30.7° angle
+ * - t > T1:        clean straight tangent tail extending ~135m deep beyond full fog
  */
 export function metroCurveSweepF(t) {
-  if (t <= 0) return 0
-  if (t <= 1) return t * t * (1.5 - 0.5 * t)
-  return 1.0 + 1.5 * (t - 1.0)
+  if (t <= METRO_CURVE_T0) return 0
+  const u = (t - METRO_CURVE_T0) / (METRO_CURVE_T1 - METRO_CURVE_T0)
+  if (u <= 1) return u * u * (1.5 - 0.5 * u)
+  return 1.0 + 1.5 * (u - 1.0)
 }
 
 export function metroCurveSweepDf(t) {
-  if (t <= 0) return 0
-  if (t <= 1) return 3.0 * t - 1.5 * t * t
-  return 1.5
+  if (t <= METRO_CURVE_T0) return 0
+  const span = METRO_CURVE_T1 - METRO_CURVE_T0
+  const u = (t - METRO_CURVE_T0) / span
+  if (u <= 1) return (3.0 * u - 1.5 * u * u) / span
+  return 1.5 / span
 }
 
 /**

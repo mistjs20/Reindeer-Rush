@@ -162,12 +162,12 @@ function randomRunLength(biomeId) {
  * - Middle Metro tiles use `straight`
  * - Exiting Metro into any other biome uses `curveExit` (viaduct curves smoothly AWAY to -X)
  */
-function computeSlotMetroModes(slots) {
+function computeSlotMetroModes(slots, prevRecycledBiome, nextHorizonBiome) {
   const modes = Array.from({ length: TILE_SLOT_COUNT }, () => 'none')
   for (let k = 0; k < TILE_SLOT_COUNT; k += 1) {
     if (slots[k] !== 'metro') continue
-    const prevIsMetro = k === 0 ? true : slots[k - 1] === 'metro'
-    const nextIsMetro = k === TILE_SLOT_COUNT - 1 ? true : slots[k + 1] === 'metro'
+    const prevIsMetro = (k === 0 ? prevRecycledBiome : slots[k - 1]) === 'metro'
+    const nextIsMetro = (k === TILE_SLOT_COUNT - 1 ? nextHorizonBiome : slots[k + 1]) === 'metro'
     if (!nextIsMetro) {
       modes[k] = 'curveExit'
     } else if (!prevIsMetro) {
@@ -223,6 +223,7 @@ export function EnvironmentModel({
   const streamRef = useRef({
     slots: Array.from({ length: TILE_SLOT_COUNT }, () => 'city'),
     slotMetroModes: Array.from({ length: TILE_SLOT_COUNT }, () => 'none'),
+    prevRecycledBiome: 'city',
     relYBack: new Float32Array(TILE_SLOT_COUNT),
     relYFront: new Float32Array(TILE_SLOT_COUNT),
     relYCenter: new Float32Array(TILE_SLOT_COUNT),
@@ -239,7 +240,15 @@ export function EnvironmentModel({
     const slots = st.slots
 
     // 1. Compute dynamic Metro viaduct curve-enter / straight / curve-exit mode per slot
-    st.slotMetroModes = computeSlotMetroModes(slots)
+    //    using exact remembered `prevRecycledBiome` (zero snap when CurveEnter moves to slot 0!)
+    //    and predicted next horizon biome (zero pop when CurveExit enters at slot 5!).
+    const nextHorizonBiome =
+      autoCycleBiomes && st.tilesRemaining <= 1
+        ? st.spawningBiome === 'metro'
+          ? 'city'
+          : st.spawningBiome
+        : st.spawningBiome
+    st.slotMetroModes = computeSlotMetroModes(slots, st.prevRecycledBiome, nextHorizonBiome)
 
     // 2. Chain exact continuous elevation from rear tile (slot 0) to horizon tile (slot 5)
     let yCursor = 0
@@ -320,7 +329,7 @@ export function EnvironmentModel({
       }
       mesh.instanceMatrix.needsUpdate = true
     }
-  }, [allBatches, showBuildings, showTrafficLights, tileLength])
+  }, [allBatches, autoCycleBiomes, showBuildings, showTrafficLights, tileLength])
 
   useEffect(() => {
     syncBiomeInstances()
@@ -338,6 +347,7 @@ export function EnvironmentModel({
       for (let k = 0; k < TILE_SLOT_COUNT; k += 1) {
         st.slots[k] = targetId
       }
+      st.prevRecycledBiome = targetId
       st.spawningBiome = targetId
       st.tilesRemaining = randomRunLength(targetId)
       syncBiomeInstances()
@@ -378,6 +388,7 @@ export function EnvironmentModel({
       let recycled = false
       while (st.scrollOffset >= tileLength) {
         st.scrollOffset -= tileLength
+        st.prevRecycledBiome = st.slots[0]
         for (let k = 0; k < TILE_SLOT_COUNT - 1; k += 1) {
           st.slots[k] = st.slots[k + 1]
         }
