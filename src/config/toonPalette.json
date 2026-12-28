@@ -3746,6 +3746,39 @@
     ],
     "type": "color_ramp"
   },
+  "Mat_Grinch_Gums": {
+    "backfaceCull": false,
+    "baseColor": [
+      0.56,
+      0.14,
+      0.2
+    ],
+    "fallbackColor": [
+      0.56,
+      0.14,
+      0.2
+    ],
+    "highlightColor": [
+      0.74,
+      0.28,
+      0.34
+    ],
+    "rimColor": [
+      0.62,
+      0.2,
+      0.26
+    ],
+    "rimStrength": 0.08,
+    "shadowColor": [
+      0.28,
+      0.055,
+      0.095
+    ],
+    "shadowThreshold": 0.36,
+    "specularRoughness": 0.24,
+    "specularStrength": 0.1,
+    "type": "ng_toon"
+  },
   "Mat_Grinch_Hands": {
     "backfaceCull": false,
     "fallbackColor": [
@@ -3914,33 +3947,33 @@
   "Mat_Grinch_MouthInterior": {
     "backfaceCull": false,
     "baseColor": [
-      0.24,
-      0.032,
-      0.058
+      0.11,
+      0.018,
+      0.028
     ],
     "fallbackColor": [
-      0.24,
-      0.032,
-      0.058
+      0.11,
+      0.018,
+      0.028
     ],
     "highlightColor": [
-      0.28,
-      0.045,
-      0.075
+      0.16,
+      0.03,
+      0.044
     ],
     "rimColor": [
-      0.2,
-      0.028,
-      0.048
+      0.08,
+      0.014,
+      0.022
     ],
-    "rimStrength": 0.0,
+    "rimStrength": 0.04,
     "shadowColor": [
-      0.14,
-      0.016,
-      0.032
+      0.032,
+      0.005,
+      0.01
     ],
-    "shadowThreshold": 0.45,
-    "specularRoughness": 0.25,
+    "shadowThreshold": 0.42,
+    "specularRoughness": 0.35,
     "specularStrength": 0.0,
     "type": "ng_toon"
   },
@@ -4001,34 +4034,67 @@
   "Mat_Grinch_Teeth": {
     "backfaceCull": false,
     "baseColor": [
-      0.94,
-      0.92,
-      0.78
+      0.975,
+      0.975,
+      0.955
     ],
     "fallbackColor": [
-      0.94,
-      0.92,
-      0.78
+      0.975,
+      0.975,
+      0.955
     ],
     "highlightColor": [
       1.0,
-      0.99,
-      0.94
+      1.0,
+      1.0
     ],
     "rimColor": [
+      0.94,
       0.96,
-      0.95,
-      0.86
+      1.0
     ],
-    "rimStrength": 0.12,
+    "rimStrength": 0.14,
     "shadowColor": [
-      0.62,
-      0.62,
-      0.48
+      0.66,
+      0.7,
+      0.76
     ],
-    "shadowThreshold": 0.36,
-    "specularRoughness": 0.22,
-    "specularStrength": 0.14,
+    "shadowThreshold": 0.3,
+    "specularRoughness": 0.18,
+    "specularStrength": 0.22,
+    "type": "ng_toon"
+  },
+  "Mat_Grinch_Tongue": {
+    "backfaceCull": false,
+    "baseColor": [
+      0.94,
+      0.3,
+      0.38
+    ],
+    "fallbackColor": [
+      0.94,
+      0.3,
+      0.38
+    ],
+    "highlightColor": [
+      1.0,
+      0.58,
+      0.62
+    ],
+    "rimColor": [
+      0.98,
+      0.48,
+      0.54
+    ],
+    "rimStrength": 0.18,
+    "shadowColor": [
+      0.54,
+      0.11,
+      0.19
+    ],
+    "shadowThreshold": 0.3,
+    "specularRoughness": 0.18,
+    "specularStrength": 0.24,
     "type": "ng_toon"
   },
   "Mat_Harness_Leather": {
