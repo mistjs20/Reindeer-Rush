@@ -148,15 +148,17 @@ function solveTwoBoneArmIK(
 }
 
 /**
- * Standalone animated Grinch model (`grinch.glb`) with the Paranoid expression
- * permanently baked into the mesh (zero morph target overhead).
+ * Standalone animated Grinch model (`grinch.glb`) with a sculpted grouchy
+ * mischievous Dr. Seuss facial rig (`Brow_L/R`, `Eyelid_Top/Bot_L/R`,
+ * `Smile_L/R`, `Smile_Lower`, `Eye_L/R`) playing a seamless 5s endless loop of
+ * widening crooked grins, asymmetric brow cocks, sly glances, and natural eye blinks.
  * Centered at origin with feet on `y = 0`, facing `+Z`.
  *
  * When mounted inside `<ReindeerSleighModel>` with `lanePhysicsRef`, keeps
- * Grinch's pelvis planted on the wooden bench and applies organic spinal/chest/
+ * Grinch's pelvis planted on the wooden bench, applies organic spinal/chest/
  * shoulder/head centrifugal lean paired with real-time 2-bone analytical arm IK
- * so both hands stay locked cleanly onto `Sleigh_Front_GrabBar` while his elbows
- * flex and extend naturally during lane changes.
+ * so both hands stay locked cleanly onto `Sleigh_Front_GrabBar`, and adds a
+ * subtle reactive cheeky grin boost whenever he swerves between lanes.
  */
 export function GrinchModel({
   actionName = 'Grinch_SleighRide',
@@ -268,7 +270,7 @@ export function GrinchModel({
     s.tmpQuat.setFromEuler(s.tmpEuler)
     rig.Clavicle_R.quaternion.multiply(s.tmpQuat).normalize()
 
-    // Neck & Head counter-stabilize toward horizon while glancing anxiously into the turn
+    // Neck & Head counter-stabilize toward horizon while glancing slyly into the turn
     s.tmpEuler.set(0, velNorm * 6.0 * DEG_TO_RAD, g * 5.0 * DEG_TO_RAD, 'XYZ')
     s.tmpQuat.setFromEuler(s.tmpEuler)
     rig.Neck.quaternion.multiply(s.tmpQuat).normalize()
@@ -276,6 +278,26 @@ export function GrinchModel({
     s.tmpEuler.set(absG * 2.0 * DEG_TO_RAD, velNorm * 11.0 * DEG_TO_RAD, g * 4.0 * DEG_TO_RAD, 'XYZ')
     s.tmpQuat.setFromEuler(s.tmpEuler)
     rig.Head.quaternion.multiply(s.tmpQuat).normalize()
+
+    // Subtle reactive cheeky smirk & brow boost whenever Grinch swerves away from traffic!
+    const dodgeBoost = Math.min(1, absG * 0.85)
+    if (dodgeBoost > 0.02) {
+      if (rig.Smile_L) {
+        s.tmpEuler.set(0, 0, dodgeBoost * 4.5 * DEG_TO_RAD, 'XYZ')
+        s.tmpQuat.setFromEuler(s.tmpEuler)
+        rig.Smile_L.quaternion.multiply(s.tmpQuat).normalize()
+      }
+      if (rig.Smile_R) {
+        s.tmpEuler.set(0, 0, -dodgeBoost * 3.5 * DEG_TO_RAD, 'XYZ')
+        s.tmpQuat.setFromEuler(s.tmpEuler)
+        rig.Smile_R.quaternion.multiply(s.tmpQuat).normalize()
+      }
+      if (rig.Brow_L) {
+        s.tmpEuler.set(0, 0, dodgeBoost * 3.5 * DEG_TO_RAD, 'XYZ')
+        s.tmpQuat.setFromEuler(s.tmpEuler)
+        rig.Brow_L.quaternion.multiply(s.tmpQuat).normalize()
+      }
+    }
 
     // Propagate updated spinal/shoulder transforms before solving arm IK
     rig.Pelvis.updateMatrixWorld(true)

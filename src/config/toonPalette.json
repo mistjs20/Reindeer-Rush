@@ -3998,37 +3998,37 @@
     ],
     "type": "color_ramp"
   },
-  "Mat_Grinch_Tongue": {
+  "Mat_Grinch_Teeth": {
     "backfaceCull": false,
     "baseColor": [
-      0.9,
-      0.3,
-      0.38
+      0.94,
+      0.92,
+      0.78
     ],
     "fallbackColor": [
-      0.9,
-      0.3,
-      0.38
+      0.94,
+      0.92,
+      0.78
     ],
     "highlightColor": [
-      0.98,
-      0.5,
-      0.56
+      1.0,
+      0.99,
+      0.94
     ],
     "rimColor": [
-      0.94,
-      0.44,
-      0.5
+      0.96,
+      0.95,
+      0.86
     ],
     "rimStrength": 0.12,
     "shadowColor": [
       0.62,
-      0.16,
-      0.24
+      0.62,
+      0.48
     ],
-    "shadowThreshold": 0.32,
-    "specularRoughness": 0.25,
-    "specularStrength": 0.06,
+    "shadowThreshold": 0.36,
+    "specularRoughness": 0.22,
+    "specularStrength": 0.14,
     "type": "ng_toon"
   },
   "Mat_Harness_Leather": {
