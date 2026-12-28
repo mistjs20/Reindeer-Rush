@@ -267,6 +267,8 @@ export function EnvironmentIllumination({
   roadProfileRef = null,
   showBuildings = true,
   showTrafficLights = true,
+  coneIntensity = 1.0,
+  poolIntensity = 1.0,
 }) {
   const biomeLights = useMemo(() => buildBiomeLightEntries(), [])
 
@@ -365,6 +367,7 @@ export function EnvironmentIllumination({
       const cones = entry.cones
       for (let i = 0; i < cones.length && cIdx < maxCones; i += 1) {
         const c = cones[i]
+        if (coneIntensity <= 0.005) continue
         if (c.category === 'buildings' && !showBuildings) continue
         if (c.category === 'traffic' && !showTrafficLights) continue
 
@@ -373,13 +376,14 @@ export function EnvironmentIllumination({
         dummy.scale.set(c.radius, c.height, c.radius)
         dummy.updateMatrix()
         coneMesh.setMatrixAt(cIdx, dummy.matrix)
-        coneColorAttr.setXYZW(cIdx, c.r, c.g, c.b, c.a)
+        coneColorAttr.setXYZW(cIdx, c.r, c.g, c.b, Math.min(0.85, c.a * coneIntensity))
         cIdx += 1
       }
 
       const pools = entry.pools
       for (let i = 0; i < pools.length && pIdx < maxPools; i += 1) {
         const p = pools[i]
+        if (poolIntensity <= 0.005) continue
         if (p.category === 'buildings' && !showBuildings) continue
         if (p.category === 'traffic' && !showTrafficLights) continue
 
@@ -390,7 +394,7 @@ export function EnvironmentIllumination({
         dummy.scale.set(p.radius, 1, p.radius)
         dummy.updateMatrix()
         poolMesh.setMatrixAt(pIdx, dummy.matrix)
-        poolColorAttr.setXYZW(pIdx, p.r, p.g, p.b, p.a)
+        poolColorAttr.setXYZW(pIdx, p.r, p.g, p.b, Math.min(0.95, p.a * poolIntensity))
         pIdx += 1
       }
     }

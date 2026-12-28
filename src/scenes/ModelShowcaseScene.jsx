@@ -5,6 +5,7 @@ import { Bloom, EffectComposer, ToneMapping } from '@react-three/postprocessing'
 import { ToneMappingMode } from 'postprocessing'
 import * as THREE from 'three'
 import { createRoadProfile, sampleRoadProfile } from '../config/environments/biomes'
+import { syncGlobalToonLighting } from '../utils/toonMaterial'
 import { AuroraSky } from '../components/canvas/AuroraSky'
 import { EnvironmentModel } from '../components/canvas/EnvironmentModel'
 import { EnvironmentIllumination } from '../components/canvas/EnvironmentIllumination'
@@ -748,20 +749,54 @@ export function ModelShowcaseScene({
   const activeCartZ = mode === 'chase' ? cartZ : 0
   const lightPos = lightState?.pos || [-14.0, 15.25, 17.25]
   const lightIntensity = lightState?.intensity ?? 1.2
+  const ambientIntensity = lightState?.ambientIntensity ?? 0.88
+  const worldLight = lightState?.worldLight ?? 1.0
+  const skyDarkness = lightState?.skyDarkness ?? 1.0
+  const fogNear = lightState?.fogNear ?? 24
+  const fogFar = lightState?.fogFar ?? 68
+  const emissiveScale = lightState?.emissiveScale ?? 1.0
+  const lampCones = lightState?.lampCones ?? 1.0
+  const roadPools = lightState?.roadPools ?? 1.0
+  const carBeams = lightState?.carBeams ?? 1.0
+  const trainGlow = lightState?.trainGlow ?? 1.0
+  const localBounce = lightState?.localBounce ?? 1.0
+  const bloomIntensity = lightState?.bloomIntensity ?? 0.62
+  const bloomRadius = lightState?.bloomRadius ?? 0.72
+  const bloomThreshold = lightState?.bloomThreshold ?? 1.0
+  const bloomSmoothing = lightState?.bloomSmoothing ?? 0.22
   const antlerShadow = lightState?.antlerShadow ?? false
   const sunShadow = lightState?.sunShadow ?? false
 
+  // Sync live world-darkness, emissive gain, local bounce & car-beam uniforms directly on GPU
+  useEffect(() => {
+    syncGlobalToonLighting({
+      worldLight,
+      localBounce,
+      emissiveScale,
+      carBeams,
+    })
+  }, [worldLight, localBounce, emissiveScale, carBeams])
+
+  // Compute live scaled midnight sky & fog hex color (`#0d142a` scaled smoothly by `skyDarkness`)
+  const skyColor = useMemo(() => {
+    const s = Math.max(0.05, Math.min(1.6, skyDarkness))
+    const r = Math.min(255, Math.round(13 * s))
+    const g = Math.min(255, Math.round(20 * s))
+    const b = Math.min(255, Math.round(42 * s))
+    return `rgb(${r}, ${g}, ${b})`
+  }, [skyDarkness])
+
   return (
     <>
-      {/* Cozy midnight winter sky & atmospheric fog matching the reference art */}
-      <color attach="background" args={['#0d142a']} />
-      <fog attach="fog" args={['#0d142a', 24, 68]} />
+      {/* Cozy midnight winter sky & atmospheric fog dynamically darkened by Sky Dark slider */}
+      <color attach="background" args={[skyColor]} />
+      <fog attach="fog" args={[skyColor, fogNear, Math.max(fogNear + 8, fogFar)]} />
 
       {/* Dreamy emerald & magenta Aurora Borealis glowing softly in the sky over the Torii Shrine */}
       <AuroraSky roadProfileRef={roadProfileRef} playing={playing} timeScale={timeScale} />
 
       {/* Nighttime highlight light (moonlight/streetlamp edge highlight without harsh sun cast shadows) */}
-      <hemisphereLight args={['#94b8f2', '#263454', 0.88]} />
+      <hemisphereLight args={['#94b8f2', '#263454', ambientIntensity]} />
       <directionalLight
         castShadow={sunShadow}
         position={lightPos}
@@ -810,9 +845,11 @@ export function ModelShowcaseScene({
           roadProfileRef={roadProfileRef}
           showBuildings={showBuildings}
           showTrafficLights={showTrafficLights}
+          coneIntensity={lampCones}
+          poolIntensity={roadPools}
         />
 
-        {/* Articulated 4-car Christmas Metro Train gliding overhead along straight & curved viaduct tracks */}
+        {/* Articulated 6-car Christmas Metro Train gliding overhead along straight & curved viaduct tracks */}
         <MetroTrainSystem
           roadProfileRef={roadProfileRef}
           playing={playing}
@@ -820,9 +857,10 @@ export function ModelShowcaseScene({
           cartSpeed={cartSpeed}
           timeScale={timeScale}
           visible={showBuildings}
+          trainGlowIntensity={trainGlow}
         />
 
-        {/* Ground-level Japanese winter Railway Crossing & passing vintage Steam Train at biome transitions */}
+        {/* Ground-level Japanese winter Railway Crossing & passing 6-car Commuter Train at biome transitions */}
         <RailwayCrossingSystem
           roadProfileRef={roadProfileRef}
           santaPhysicsRef={mode === 'chase' ? santaPhysicsRef : null}
@@ -831,6 +869,7 @@ export function ModelShowcaseScene({
           cartSpeed={cartSpeed}
           timeScale={timeScale}
           enabled={mode === 'chase' || mode === 'sleigh'}
+          trainGlowIntensity={trainGlow}
           onSantaHit={mode === 'chase' ? onSantaHit : null}
           onSantaDodged={mode === 'chase' ? onSantaDodged : null}
           onTrainWarningChange={mode === 'chase' ? onTrainWarningChange : null}
@@ -976,15 +1015,15 @@ export function ModelShowcaseScene({
         cartSpeed={cartSpeed}
       />
 
-      {/* Selective Kawase Mipmap HDR Bloom targeting ONLY genuine light sources (> 1.0 luminance) */}
+      {/* Selective Kawase Mipmap HDR Bloom targeting ONLY genuine light sources (> threshold luminance) */}
       {bloomEnabled && (
         <EffectComposer multisampling={4} frameBufferType={THREE.HalfFloatType}>
           <Bloom
             mipmapBlur
-            luminanceThreshold={1.0}
-            luminanceSmoothing={0.22}
-            intensity={0.62}
-            radius={0.72}
+            luminanceThreshold={bloomThreshold}
+            luminanceSmoothing={bloomSmoothing}
+            intensity={bloomIntensity}
+            radius={bloomRadius}
           />
           <ToneMapping mode={ToneMappingMode.ACES_FILMIC} />
         </EffectComposer>

@@ -48,6 +48,7 @@ void main() {
 `
 
 const CROSSING_BEAM_FRAG = /* glsl */ `
+uniform float uIntensity;
 varying vec2 vUv;
 varying float vCamDist;
 void main() {
@@ -56,11 +57,12 @@ void main() {
   float cone = smoothstep(0.0, 0.55, edgeX) * pow(beam, 1.55);
   float fogFade = 1.0 - smoothstep(24.0, 64.0, vCamDist);
   vec3 col = mix(vec3(0.98, 0.65, 0.22), vec3(1.48, 1.34, 0.96), smoothstep(0.42, 1.0, beam));
-  gl_FragColor = vec4(col, cone * 0.56 * fogFade);
+  gl_FragColor = vec4(col, cone * 0.56 * fogFade * clamp(uIntensity, 0.0, 2.5));
 }
 `
 
 const CROSSING_WINDOW_SPILL_FRAG = /* glsl */ `
+uniform float uIntensity;
 varying vec2 vUv;
 varying float vCamDist;
 void main() {
@@ -70,7 +72,7 @@ void main() {
   float glow = pow(clamp(ex, 0.0, 1.0), 1.45) * smoothstep(0.0, 0.24, ez);
   float fogFade = 1.0 - smoothstep(24.0, 64.0, vCamDist);
   vec3 col = vec3(1.22, 0.82, 0.34);
-  gl_FragColor = vec4(col, glow * 0.30 * fogFade);
+  gl_FragColor = vec4(col, glow * 0.30 * fogFade * clamp(uIntensity, 0.0, 2.5));
 }
 `
 
@@ -93,6 +95,7 @@ export function RailwayCrossingSystem({
   cartSpeed = 6.0,
   timeScale = 1.0,
   enabled = true,
+  trainGlowIntensity = 1.0,
   onSantaHit = null,
   onSantaDodged = null,
   onTrainWarningChange = null,
@@ -148,6 +151,7 @@ export function RailwayCrossingSystem({
     sg.rotateX(-Math.PI / 2)
 
     const bm = new THREE.ShaderMaterial({
+      uniforms: { uIntensity: { value: 1.0 } },
       vertexShader: CROSSING_BEAM_VERT,
       fragmentShader: CROSSING_BEAM_FRAG,
       transparent: true,
@@ -158,10 +162,14 @@ export function RailwayCrossingSystem({
     })
 
     const sm = new THREE.ShaderMaterial({
+      uniforms: { uIntensity: { value: 1.0 } },
       vertexShader: CROSSING_BEAM_VERT,
       fragmentShader: CROSSING_WINDOW_SPILL_FRAG,
       transparent: true,
       depthWrite: false,
+      polygonOffset: true,
+      polygonOffsetFactor: -1,
+      polygonOffsetUnits: -1,
       blending: THREE.AdditiveBlending,
       side: THREE.DoubleSide,
       toneMapped: false,
@@ -198,6 +206,18 @@ export function RailwayCrossingSystem({
   // Shared live dynamic local illumination for the nearest active crossing train & flashing Fumikiri lamps
   const trainGlowLightRef = useRef(null)
   const signalGlowLightRef = useRef(null)
+  const sampleBeamRef = useRef(null)
+  const sampleSpillRef = useRef(null)
+
+  useEffect(() => {
+    const val = Math.max(0, trainGlowIntensity)
+    if (sampleBeamRef.current?.material?.uniforms?.uIntensity) {
+      sampleBeamRef.current.material.uniforms.uIntensity.value = val
+    }
+    if (sampleSpillRef.current?.material?.uniforms?.uIntensity) {
+      sampleSpillRef.current.material.uniforms.uIntensity.value = val
+    }
+  }, [trainGlowIntensity])
 
   const blinkClockRef = useRef(0)
   const lastWarningRef = useRef(false)
@@ -391,7 +411,7 @@ export function RailwayCrossingSystem({
     if (trainGlowLightRef.current) {
       if (trainLightPos && trainLightIntensity > 0.02) {
         trainGlowLightRef.current.position.set(trainLightPos[0], trainLightPos[1], trainLightPos[2])
-        trainGlowLightRef.current.intensity = trainLightIntensity
+        trainGlowLightRef.current.intensity = trainLightIntensity * trainGlowIntensity
       } else {
         trainGlowLightRef.current.intensity = 0
       }
@@ -400,7 +420,7 @@ export function RailwayCrossingSystem({
     if (signalGlowLightRef.current) {
       if (signalLightPos && signalLightIntensity > 0.02) {
         signalGlowLightRef.current.position.set(signalLightPos[0], signalLightPos[1], signalLightPos[2])
-        signalGlowLightRef.current.intensity = signalLightIntensity
+        signalGlowLightRef.current.intensity = signalLightIntensity * trainGlowIntensity
       } else {
         signalGlowLightRef.current.intensity = 0
       }
@@ -491,6 +511,7 @@ export function RailwayCrossingSystem({
               >
                 <primitive object={carModel} />
                 <mesh
+                  ref={sIdx === 0 && ci === 0 ? sampleSpillRef : null}
                   geometry={spillGeo}
                   material={spillMat}
                   position={[0, 0.04, 0]}
@@ -499,6 +520,7 @@ export function RailwayCrossingSystem({
                 />
                 {ci === 0 && (
                   <mesh
+                    ref={sIdx === 0 ? sampleBeamRef : null}
                     geometry={beamGeo}
                     material={beamMat}
                     position={[0, 0.14, 7.8]}

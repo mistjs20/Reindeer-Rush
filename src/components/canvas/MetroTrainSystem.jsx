@@ -24,6 +24,7 @@ void main() {
 `
 
 const BEAM_FRAG = /* glsl */ `
+uniform float uIntensity;
 varying vec2 vUv;
 varying float vCamDist;
 void main() {
@@ -33,11 +34,12 @@ void main() {
   float cone = smoothstep(0.0, 0.55, edgeX) * pow(beam, 1.55);
   float fogFade = 1.0 - smoothstep(24.0, 64.0, vCamDist);
   vec3 col = mix(vec3(0.98, 0.65, 0.22), vec3(1.45, 1.32, 0.96), smoothstep(0.42, 1.0, beam));
-  gl_FragColor = vec4(col, cone * 0.58 * fogFade);
+  gl_FragColor = vec4(col, cone * 0.58 * fogFade * clamp(uIntensity, 0.0, 2.5));
 }
 `
 
 const WINDOW_SPILL_FRAG = /* glsl */ `
+uniform float uIntensity;
 varying vec2 vUv;
 varying float vCamDist;
 void main() {
@@ -47,7 +49,7 @@ void main() {
   float glow = pow(clamp(ex, 0.0, 1.0), 1.45) * smoothstep(0.0, 0.24, ez);
   float fogFade = 1.0 - smoothstep(24.0, 64.0, vCamDist);
   vec3 col = vec3(1.18, 0.80, 0.34);
-  gl_FragColor = vec4(col, glow * 0.24 * fogFade);
+  gl_FragColor = vec4(col, glow * 0.24 * fogFade * clamp(uIntensity, 0.0, 2.5));
 }
 `
 
@@ -79,6 +81,7 @@ export function MetroTrainSystem({
   cartSpeed = 6.0,
   timeScale = 1.0,
   visible = true,
+  trainGlowIntensity = 1.0,
 }) {
   const { scene } = useGLTF(ASSETS.models.metroTrain, DRACO_DECODER_PATH)
 
@@ -127,6 +130,7 @@ export function MetroTrainSystem({
     sg.rotateX(-Math.PI / 2)
 
     const bm = new THREE.ShaderMaterial({
+      uniforms: { uIntensity: { value: 1.0 } },
       vertexShader: BEAM_VERT,
       fragmentShader: BEAM_FRAG,
       transparent: true,
@@ -137,6 +141,7 @@ export function MetroTrainSystem({
     })
 
     const sm = new THREE.ShaderMaterial({
+      uniforms: { uIntensity: { value: 1.0 } },
       vertexShader: BEAM_VERT,
       fragmentShader: WINDOW_SPILL_FRAG,
       transparent: true,
@@ -163,6 +168,21 @@ export function MetroTrainSystem({
   const gangwayRefs = useRef(Array.from({ length: GANGWAY_COUNT }, () => null))
   const frontBeamRef = useRef(null)
   const rearBeamRef = useRef(null)
+  const spillMeshRefs = useRef(Array.from({ length: CAR_COUNT }, () => null))
+
+  useEffect(() => {
+    const val = Math.max(0, trainGlowIntensity)
+    if (frontBeamRef.current?.material?.uniforms?.uIntensity) {
+      frontBeamRef.current.material.uniforms.uIntensity.value = val
+    }
+    if (rearBeamRef.current?.material?.uniforms?.uIntensity) {
+      rearBeamRef.current.material.uniforms.uIntensity.value = val
+    }
+    const firstSpill = spillMeshRefs.current[0]
+    if (firstSpill?.material?.uniforms?.uIntensity) {
+      firstSpill.material.uniforms.uIntensity.value = val
+    }
+  }, [trainGlowIntensity])
 
   const stateRef = useRef({
     active: false,
@@ -326,6 +346,9 @@ export function MetroTrainSystem({
         >
           <primitive object={model} />
           <mesh
+            ref={(el) => {
+              spillMeshRefs.current[idx] = el
+            }}
             geometry={spillGeo}
             material={spillMat}
             position={[0, 0.12, 0]}

@@ -9,6 +9,97 @@ const MODES = [
   { id: 'sleigh', label: 'Reindeer + Cart' },
 ]
 
+const LIGHT_PRESETS = [
+  {
+    id: 'default',
+    label: 'Default',
+    patch: {
+      worldLight: 1.0,
+      skyDarkness: 1.0,
+      ambientIntensity: 0.88,
+      fogNear: 24,
+      fogFar: 68,
+      intensity: 1.2,
+      emissiveScale: 1.0,
+      lampCones: 1.0,
+      roadPools: 1.0,
+      carBeams: 1.0,
+      trainGlow: 1.0,
+      localBounce: 1.0,
+      bloomIntensity: 0.62,
+      bloomRadius: 0.72,
+      bloomThreshold: 1.0,
+      bloomSmoothing: 0.22,
+    },
+  },
+  {
+    id: 'deepNight',
+    label: 'Deep Night',
+    patch: {
+      worldLight: 0.46,
+      skyDarkness: 0.35,
+      ambientIntensity: 0.52,
+      fogNear: 22,
+      fogFar: 66,
+      intensity: 0.95,
+      emissiveScale: 1.38,
+      lampCones: 1.35,
+      roadPools: 1.4,
+      carBeams: 1.35,
+      trainGlow: 1.35,
+      localBounce: 1.55,
+      bloomIntensity: 0.92,
+      bloomRadius: 0.78,
+      bloomThreshold: 0.95,
+      bloomSmoothing: 0.26,
+    },
+  },
+  {
+    id: 'cinematic',
+    label: 'Cinematic',
+    patch: {
+      worldLight: 0.64,
+      skyDarkness: 0.58,
+      ambientIntensity: 0.68,
+      fogNear: 24,
+      fogFar: 70,
+      intensity: 1.1,
+      emissiveScale: 1.24,
+      lampCones: 1.45,
+      roadPools: 1.25,
+      carBeams: 1.25,
+      trainGlow: 1.25,
+      localBounce: 1.3,
+      bloomIntensity: 0.82,
+      bloomRadius: 0.76,
+      bloomThreshold: 0.98,
+      bloomSmoothing: 0.24,
+    },
+  },
+  {
+    id: 'neonGlow',
+    label: 'Neon Glow',
+    patch: {
+      worldLight: 0.38,
+      skyDarkness: 0.24,
+      ambientIntensity: 0.44,
+      fogNear: 20,
+      fogFar: 64,
+      intensity: 0.88,
+      emissiveScale: 1.65,
+      lampCones: 1.55,
+      roadPools: 1.65,
+      carBeams: 1.55,
+      trainGlow: 1.5,
+      localBounce: 1.75,
+      bloomIntensity: 1.18,
+      bloomRadius: 0.82,
+      bloomThreshold: 0.88,
+      bloomSmoothing: 0.3,
+    },
+  },
+]
+
 function clamp(v, min, max) {
   return Math.max(min, Math.min(max, v))
 }
@@ -123,7 +214,23 @@ export function ShowcaseHUD({
   const distSummary = `santaDistance: ${santaDistance.toFixed(2)} | cartZ: ${cartZ.toFixed(2)} | santaZ: ${santaZ.toFixed(2)}`
 
   const lightSummary = lightState
-    ? `lightPos: [${lightState.pos.map((v) => v.toFixed(2)).join(', ')}] | intensity: ${lightState.intensity.toFixed(2)} | sunShadow: ${lightState.sunShadow} | antlerShadow: ${lightState.antlerShadow}`
+    ? [
+        `worldLight: ${(lightState.worldLight ?? 1).toFixed(2)}`,
+        `skyDark: ${(lightState.skyDarkness ?? 1).toFixed(2)}`,
+        `ambient: ${(lightState.ambientIntensity ?? 0.88).toFixed(2)}`,
+        `fog: [${lightState.fogNear ?? 24}, ${lightState.fogFar ?? 68}]`,
+        `emissive: ${(lightState.emissiveScale ?? 1).toFixed(2)}`,
+        `cones: ${(lightState.lampCones ?? 1).toFixed(2)}`,
+        `pools: ${(lightState.roadPools ?? 1).toFixed(2)}`,
+        `carBeams: ${(lightState.carBeams ?? 1).toFixed(2)}`,
+        `trainGlow: ${(lightState.trainGlow ?? 1).toFixed(2)}`,
+        `bounce: ${(lightState.localBounce ?? 1).toFixed(2)}`,
+        `bloom: ${bloomEnabled ? 'ON' : 'OFF'} (int ${(lightState.bloomIntensity ?? 0.62).toFixed(2)}, rad ${(lightState.bloomRadius ?? 0.72).toFixed(2)}, thr ${(lightState.bloomThreshold ?? 1).toFixed(2)}, sm ${(lightState.bloomSmoothing ?? 0.22).toFixed(2)})`,
+        `keyPos: [${lightState.pos.map((v) => v.toFixed(2)).join(', ')}]`,
+        `keyPower: ${lightState.intensity.toFixed(2)}`,
+        `sunShadow: ${lightState.sunShadow}`,
+        `antlerShadow: ${lightState.antlerShadow}`,
+      ].join(' | ')
     : ''
 
   const handleCopyCamera = () => {
@@ -512,28 +619,10 @@ export function ShowcaseHUD({
       )}
 
       {lightOpen && lightState && onLightChange && (
-        <section className="cam-panel" aria-label="Light Adjust">
+        <section className="cam-panel" aria-label="Light & Atmosphere Studio">
           <div className="cam-panel-header">
-            <span className="cam-panel-title">Light Adjust</span>
+            <span className="cam-panel-title">Light &amp; World Studio</span>
             <div className="hud-header-actions">
-              <button
-                type="button"
-                className={`hud-btn hud-btn-xs ${lightState.sunShadow ? 'hud-btn-active' : ''}`}
-                onClick={() => onLightChange({ sunShadow: !lightState.sunShadow })}
-                title="Toggle directional cast shadows across the road and scene"
-              >
-                Sun Shadow: {lightState.sunShadow ? 'ON' : 'OFF'}
-              </button>
-              {lightState.sunShadow && (
-                <button
-                  type="button"
-                  className={`hud-btn hud-btn-xs ${lightState.antlerShadow ? 'hud-btn-active' : ''}`}
-                  onClick={() => onLightChange({ antlerShadow: !lightState.antlerShadow })}
-                  title="Toggle whether reindeer antlers cast shadows onto the reindeer body"
-                >
-                  Antlers: {lightState.antlerShadow ? 'ON' : 'OFF'}
-                </button>
-              )}
               <button type="button" className="hud-btn hud-btn-xs" onClick={handleCopyLight}>
                 {lightCopied ? 'Copied!' : 'Copy'}
               </button>
@@ -543,8 +632,219 @@ export function ShowcaseHUD({
             </div>
           </div>
 
+          <div className="hud-modes" role="group" aria-label="Lighting Presets">
+            {LIGHT_PRESETS.map((preset) => (
+              <button
+                key={preset.id}
+                type="button"
+                className="hud-btn hud-btn-xs hud-btn-primary"
+                onClick={() => onLightChange(preset.patch)}
+              >
+                {preset.label}
+              </button>
+            ))}
+          </div>
+
+          <span className="light-section-label">World Darkness &amp; Fog</span>
           <StepSlider
-            label="Light X"
+            label="World Light"
+            value={lightState.worldLight ?? 1.0}
+            displayValue={`${Math.round((lightState.worldLight ?? 1.0) * 100)}%`}
+            min={0.15}
+            max={1.35}
+            step={0.02}
+            buttonStep={0.05}
+            onChange={(worldLight) => onLightChange({ worldLight })}
+          />
+          <StepSlider
+            label="Sky Dark"
+            value={lightState.skyDarkness ?? 1.0}
+            displayValue={`${Math.round((lightState.skyDarkness ?? 1.0) * 100)}%`}
+            min={0.05}
+            max={1.4}
+            step={0.02}
+            buttonStep={0.05}
+            onChange={(skyDarkness) => onLightChange({ skyDarkness })}
+          />
+          <StepSlider
+            label="Ambient"
+            value={lightState.ambientIntensity ?? 0.88}
+            displayValue={(lightState.ambientIntensity ?? 0.88).toFixed(2)}
+            min={0.0}
+            max={1.6}
+            step={0.02}
+            buttonStep={0.05}
+            onChange={(ambientIntensity) => onLightChange({ ambientIntensity })}
+          />
+          <StepSlider
+            label="Fog Near"
+            value={lightState.fogNear ?? 24}
+            displayValue={`${Math.round(lightState.fogNear ?? 24)}m`}
+            min={8}
+            max={50}
+            step={1}
+            buttonStep={2}
+            onChange={(fogNear) => onLightChange({ fogNear })}
+          />
+          <StepSlider
+            label="Fog Far"
+            value={lightState.fogFar ?? 68}
+            displayValue={`${Math.round(lightState.fogFar ?? 68)}m`}
+            min={38}
+            max={110}
+            step={1}
+            buttonStep={4}
+            onChange={(fogFar) => onLightChange({ fogFar })}
+          />
+
+          <span className="light-section-label">Light Sources &amp; Glow</span>
+          <StepSlider
+            label="Emissives"
+            value={lightState.emissiveScale ?? 1.0}
+            displayValue={`${(lightState.emissiveScale ?? 1.0).toFixed(2)}x`}
+            min={0.2}
+            max={2.5}
+            step={0.05}
+            buttonStep={0.1}
+            onChange={(emissiveScale) => onLightChange({ emissiveScale })}
+          />
+          <StepSlider
+            label="Lamp Cones"
+            value={lightState.lampCones ?? 1.0}
+            displayValue={`${(lightState.lampCones ?? 1.0).toFixed(2)}x`}
+            min={0.0}
+            max={2.5}
+            step={0.05}
+            buttonStep={0.1}
+            onChange={(lampCones) => onLightChange({ lampCones })}
+          />
+          <StepSlider
+            label="Road Pools"
+            value={lightState.roadPools ?? 1.0}
+            displayValue={`${(lightState.roadPools ?? 1.0).toFixed(2)}x`}
+            min={0.0}
+            max={2.5}
+            step={0.05}
+            buttonStep={0.1}
+            onChange={(roadPools) => onLightChange({ roadPools })}
+          />
+          <StepSlider
+            label="Car Beams"
+            value={lightState.carBeams ?? 1.0}
+            displayValue={`${(lightState.carBeams ?? 1.0).toFixed(2)}x`}
+            min={0.0}
+            max={2.5}
+            step={0.05}
+            buttonStep={0.1}
+            onChange={(carBeams) => onLightChange({ carBeams })}
+          />
+          <StepSlider
+            label="Train Glow"
+            value={lightState.trainGlow ?? 1.0}
+            displayValue={`${(lightState.trainGlow ?? 1.0).toFixed(2)}x`}
+            min={0.0}
+            max={2.5}
+            step={0.05}
+            buttonStep={0.1}
+            onChange={(trainGlow) => onLightChange({ trainGlow })}
+          />
+          <StepSlider
+            label="Bounce"
+            value={lightState.localBounce ?? 1.0}
+            displayValue={`${(lightState.localBounce ?? 1.0).toFixed(2)}x`}
+            min={0.0}
+            max={2.5}
+            step={0.05}
+            buttonStep={0.1}
+            onChange={(localBounce) => onLightChange({ localBounce })}
+          />
+
+          <div className="light-section-row">
+            <span className="light-section-label">Bloom Filter</span>
+            {onToggleBloom && (
+              <button
+                type="button"
+                className={`hud-btn hud-btn-xs ${bloomEnabled ? 'hud-btn-active' : ''}`}
+                onClick={onToggleBloom}
+              >
+                Bloom: {bloomEnabled ? 'ON' : 'OFF'}
+              </button>
+            )}
+          </div>
+          <StepSlider
+            label="Bloom Int"
+            value={lightState.bloomIntensity ?? 0.62}
+            displayValue={(lightState.bloomIntensity ?? 0.62).toFixed(2)}
+            min={0.0}
+            max={2.2}
+            step={0.04}
+            buttonStep={0.1}
+            onChange={(bloomIntensity) => onLightChange({ bloomIntensity })}
+          />
+          <StepSlider
+            label="Radius"
+            value={lightState.bloomRadius ?? 0.72}
+            displayValue={(lightState.bloomRadius ?? 0.72).toFixed(2)}
+            min={0.2}
+            max={1.0}
+            step={0.02}
+            buttonStep={0.05}
+            onChange={(bloomRadius) => onLightChange({ bloomRadius })}
+          />
+          <StepSlider
+            label="Threshold"
+            value={lightState.bloomThreshold ?? 1.0}
+            displayValue={(lightState.bloomThreshold ?? 1.0).toFixed(2)}
+            min={0.5}
+            max={1.6}
+            step={0.02}
+            buttonStep={0.05}
+            onChange={(bloomThreshold) => onLightChange({ bloomThreshold })}
+          />
+          <StepSlider
+            label="Smooth"
+            value={lightState.bloomSmoothing ?? 0.22}
+            displayValue={(lightState.bloomSmoothing ?? 0.22).toFixed(2)}
+            min={0.0}
+            max={0.8}
+            step={0.02}
+            buttonStep={0.05}
+            onChange={(bloomSmoothing) => onLightChange({ bloomSmoothing })}
+          />
+
+          <div className="light-section-row">
+            <span className="light-section-label">Key Light &amp; Shadows</span>
+            <div className="hud-header-actions">
+              <button
+                type="button"
+                className={`hud-btn hud-btn-xs ${lightState.sunShadow ? 'hud-btn-active' : ''}`}
+                onClick={() => onLightChange({ sunShadow: !lightState.sunShadow })}
+              >
+                Shadow: {lightState.sunShadow ? 'ON' : 'OFF'}
+              </button>
+              {lightState.sunShadow && (
+                <button
+                  type="button"
+                  className={`hud-btn hud-btn-xs ${lightState.antlerShadow ? 'hud-btn-active' : ''}`}
+                  onClick={() => onLightChange({ antlerShadow: !lightState.antlerShadow })}
+                >
+                  Antlers: {lightState.antlerShadow ? 'ON' : 'OFF'}
+                </button>
+              )}
+            </div>
+          </div>
+          <StepSlider
+            label="Key Power"
+            value={lightState.intensity}
+            displayValue={lightState.intensity.toFixed(2)}
+            min={0.0}
+            max={2.2}
+            step={0.02}
+            buttonStep={0.05}
+            onChange={(intensity) => onLightChange({ intensity })}
+          />
+          <StepSlider
+            label="Key X"
             value={lightState.pos[0]}
             displayValue={lightState.pos[0].toFixed(2)}
             min={-20.0}
@@ -554,7 +854,7 @@ export function ShowcaseHUD({
             onChange={(v) => updateLightAxis(0, v)}
           />
           <StepSlider
-            label="Light Y"
+            label="Key Y"
             value={lightState.pos[1]}
             displayValue={lightState.pos[1].toFixed(2)}
             min={1.0}
@@ -564,7 +864,7 @@ export function ShowcaseHUD({
             onChange={(v) => updateLightAxis(1, v)}
           />
           <StepSlider
-            label="Light Z"
+            label="Key Z"
             value={lightState.pos[2]}
             displayValue={lightState.pos[2].toFixed(2)}
             min={-20.0}
@@ -573,18 +873,8 @@ export function ShowcaseHUD({
             buttonStep={0.5}
             onChange={(v) => updateLightAxis(2, v)}
           />
-          <StepSlider
-            label="Power"
-            value={lightState.intensity}
-            displayValue={lightState.intensity.toFixed(2)}
-            min={0.4}
-            max={2.2}
-            step={0.02}
-            buttonStep={0.05}
-            onChange={(intensity) => onLightChange({ intensity })}
-          />
 
-          <code className="cam-readout" title="Share this line to lock the default light">
+          <code className="cam-readout" title="Click Copy and share this line to lock your favorite lighting!">
             {lightSummary}
           </code>
         </section>

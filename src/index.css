@@ -302,9 +302,32 @@ body,
 
 .cam-row {
   display: grid;
-  grid-template-columns: 48px 22px 1fr 22px 44px;
+  grid-template-columns: 72px 22px 1fr 22px 46px;
   align-items: center;
   gap: 6px;
+}
+
+.light-section-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 6px;
+  padding-top: 6px;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.light-section-label {
+  display: block;
+  margin-top: 6px;
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: #fde68a;
+}
+
+.light-section-row .light-section-label {
+  margin-top: 0;
 }
 
 .cam-label {

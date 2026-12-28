@@ -5,6 +5,23 @@ const RAMP_WIDTH = 512
 
 const materialCache = new Map()
 const rampTextureCache = new Map()
+const emissiveRegistry = []
+
+// Live real-time lighting uniforms shared by ALL non-emissive toon shaders (zero shader recompiles!)
+// - `uWorldLight`: dims/brightens all world surfaces (road, snow, buildings, trees, characters)
+//   into deep realistic midnight contrast while keeping every light source blazing!
+// - `uLocalBounce`: scales warm golden / crimson local point-light bounce onto nearby surfaces!
+const GLOBAL_LIGHT_UNIFORMS = {
+  uWorldLight: { value: 1.0 },
+  uLocalBounce: { value: 1.0 },
+}
+
+const LIVE_LIGHT_CTRL = {
+  worldLight: 1.0,
+  localBounce: 1.0,
+  emissiveScale: 1.0,
+  carBeams: 1.0,
+}
 
 function linearColor(rgb) {
   return new THREE.Color().setRGB(rgb[0], rgb[1], rgb[2], THREE.LinearSRGBColorSpace)
@@ -156,10 +173,15 @@ varying vec3 vRestBlenderPos;`,
       )
   }
 
+  shader.uniforms.uWorldLight = GLOBAL_LIGHT_UNIFORMS.uWorldLight
+  shader.uniforms.uLocalBounce = GLOBAL_LIGHT_UNIFORMS.uLocalBounce
+
   shader.fragmentShader = shader.fragmentShader
     .replace(
       '#include <common>',
       `#include <common>
+uniform float uWorldLight;
+uniform float uLocalBounce;
 ${needsRestPos ? 'varying vec3 vRestBlenderPos;' : ''}
 ${extraUniformDecls}`,
     )
@@ -226,8 +248,12 @@ float rrCastShadow = 1.0;`,
   rrRimFacing = 1.0 - pow( clamp( dot( geometryNormal, geometryViewDir ), 0.0, 1.0 ), 0.5 );
   vec3 rrFinalColor = vec3( 1.0 );
   ${evalColorGlsl}
-  // Blend subtle warm/crimson local bounce illumination while capping below bloom threshold (0.94)
-  rrFinalColor = min( rrFinalColor + reflectedLight.directSpecular * 0.42, vec3( 0.94 ) );
+  // Smoothly dim world surfaces into deep midnight indigo as uWorldLight drops (< 1.0)
+  // so every glowing window, lamp, headlight, and lantern pops realistically!
+  vec3 rrNightTint = mix( vec3( 0.70, 0.78, 1.0 ), vec3( 1.0 ), clamp( uWorldLight, 0.0, 1.0 ) );
+  vec3 rrWorldLit = rrFinalColor * uWorldLight * rrNightTint;
+  // Local colored point-light bounce stays full-strength even in deep midnight darkness!
+  rrFinalColor = min( rrWorldLit + reflectedLight.directSpecular * 0.42 * uLocalBounce, vec3( 0.94 ) );
   reflectedLight.directDiffuse = rrFinalColor;
   reflectedLight.indirectDiffuse = vec3( 0.0 );
   reflectedLight.directSpecular = vec3( 0.0 );
@@ -644,12 +670,14 @@ export function getToonMaterial(name) {
       })
       break
     case 'emissive': {
-      const hdrCol = linearColor(entry.color).multiplyScalar(getEmissiveHdrGain(name, entry))
+      const baseHdrColor = linearColor(entry.color).multiplyScalar(getEmissiveHdrGain(name, entry))
+      const liveHdrColor = baseHdrColor.clone().multiplyScalar(LIVE_LIGHT_CTRL.emissiveScale)
       mat = new THREE.MeshBasicMaterial({
-        color: hdrCol,
+        color: liveHdrColor,
         side: THREE.FrontSide,
         toneMapped: false,
       })
+      emissiveRegistry.push({ mat, baseHdrColor })
       break
     }
     case 'ng_toon':
@@ -796,6 +824,7 @@ export function getVehicleLightBeamMaterials() {
       uniforms: {
         uColorCore: { value: new THREE.Color('#fff1b3') },
         uColorOuter: { value: new THREE.Color('#f7a93b') },
+        uIntensity: { value: LIVE_LIGHT_CTRL.carBeams },
       },
       vertexShader: /* glsl */ `
         varying vec2 vUv;
@@ -810,6 +839,7 @@ export function getVehicleLightBeamMaterials() {
       fragmentShader: /* glsl */ `
         uniform vec3 uColorCore;
         uniform vec3 uColorOuter;
+        uniform float uIntensity;
         varying vec2 vUv;
         varying float vCamDist;
         void main() {
@@ -818,8 +848,8 @@ export function getVehicleLightBeamMaterials() {
           float edge = abs( vUv.x - 0.5 ) * 2.0;
           float lateral = pow( clamp( 1.0 - edge, 0.0, 1.0 ), 1.45 );
           float fogFade = 1.0 - smoothstep( 24.0, 64.0, vCamDist );
-          float alpha = axial * lateral * 0.50 * fogFade;
-          vec3 col = mix( uColorOuter, uColorCore * 1.45, clamp( ( 1.0 - vUv.y ) * lateral * 1.35, 0.0, 1.0 ) );
+          float alpha = axial * lateral * 0.50 * fogFade * clamp( uIntensity, 0.0, 2.5 );
+          vec3 col = mix( uColorOuter, uColorCore * ( 1.0 + 0.45 * clamp( uIntensity, 0.0, 2.0 ) ), clamp( ( 1.0 - vUv.y ) * lateral * 1.35, 0.0, 1.0 ) );
           gl_FragColor = vec4( col, alpha );
         }
       `,
@@ -836,6 +866,7 @@ export function getVehicleLightBeamMaterials() {
     vehicleTaillightGlowMatCache = new THREE.ShaderMaterial({
       uniforms: {
         uColor: { value: new THREE.Color('#ff2924') },
+        uIntensity: { value: LIVE_LIGHT_CTRL.carBeams },
       },
       vertexShader: /* glsl */ `
         varying vec2 vUv;
@@ -849,14 +880,15 @@ export function getVehicleLightBeamMaterials() {
       `,
       fragmentShader: /* glsl */ `
         uniform vec3 uColor;
+        uniform float uIntensity;
         varying vec2 vUv;
         varying float vCamDist;
         void main() {
           vec2 d = ( vUv - 0.5 ) * 2.0;
           float r = length( d );
           float fogFade = 1.0 - smoothstep( 24.0, 64.0, vCamDist );
-          float alpha = pow( clamp( 1.0 - r, 0.0, 1.0 ), 2.1 ) * 0.46 * fogFade;
-          gl_FragColor = vec4( uColor * 1.35, alpha );
+          float alpha = pow( clamp( 1.0 - r, 0.0, 1.0 ), 2.1 ) * 0.46 * fogFade * clamp( uIntensity, 0.0, 2.5 );
+          gl_FragColor = vec4( uColor * ( 0.9 + 0.45 * clamp( uIntensity, 0.0, 2.0 ) ), alpha );
         }
       `,
       transparent: true,
@@ -874,6 +906,37 @@ export function getVehicleLightBeamMaterials() {
   return {
     headlightBeamMat: vehicleHeadlightBeamMatCache,
     taillightGlowMat: vehicleTaillightGlowMatCache,
+  }
+}
+
+/**
+ * Push live HUD lighting & world-darkness slider values directly into all cached toon,
+ * emissive, and vehicle-beam materials with ZERO shader recompiles or allocations!
+ */
+export function syncGlobalToonLighting({
+  worldLight = 1.0,
+  localBounce = 1.0,
+  emissiveScale = 1.0,
+  carBeams = 1.0,
+} = {}) {
+  LIVE_LIGHT_CTRL.worldLight = worldLight
+  LIVE_LIGHT_CTRL.localBounce = localBounce
+  LIVE_LIGHT_CTRL.emissiveScale = emissiveScale
+  LIVE_LIGHT_CTRL.carBeams = carBeams
+
+  GLOBAL_LIGHT_UNIFORMS.uWorldLight.value = worldLight
+  GLOBAL_LIGHT_UNIFORMS.uLocalBounce.value = localBounce
+
+  for (let i = 0; i < emissiveRegistry.length; i += 1) {
+    const entry = emissiveRegistry[i]
+    entry.mat.color.copy(entry.baseHdrColor).multiplyScalar(emissiveScale)
+  }
+
+  if (vehicleHeadlightBeamMatCache) {
+    vehicleHeadlightBeamMatCache.uniforms.uIntensity.value = carBeams
+  }
+  if (vehicleTaillightGlowMatCache) {
+    vehicleTaillightGlowMatCache.uniforms.uIntensity.value = carBeams
   }
 }
 
