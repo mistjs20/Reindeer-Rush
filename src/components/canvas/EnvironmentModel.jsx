@@ -21,7 +21,7 @@ const SLOT_OFFSET_INDEX = [-2, -1, 0, 1, 2, 3]
 const Q_B2G = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), -Math.PI / 2)
 const Q_B2G_INV = Q_B2G.clone().invert()
 
-const LAZY_BIOME_IDS = ['metro', 'bamboo', 'river', 'canal', 'shrine', 'crossing']
+const LAZY_BIOME_IDS = ['metro', 'bamboo', 'river', 'canal', 'park', 'shrine', 'crossing']
 
 const ROAD_BASE_PREFABS = new Set([
   'Prefab_RoadTile',
@@ -38,6 +38,8 @@ const ROAD_BASE_PREFABS = new Set([
   'Prefab_CrossingGuardrail',
   'Prefab_CanalRoadTile',
   'Prefab_CanalGuardrail',
+  'Prefab_ParkRoadTile',
+  'Prefab_ParkWoodenFence',
 ])
 
 const TRAFFIC_AND_POLE_PREFABS = new Set([
@@ -49,6 +51,7 @@ const TRAFFIC_AND_POLE_PREFABS = new Set([
   'Prefab_MetroPoleLights',
   'Prefab_CrossingPole',
   'Prefab_CanalLanternSpan',
+  'Prefab_ParkVintageLamp',
 ])
 
 function getMetroViaductVariant(prefabName) {
@@ -379,6 +382,7 @@ export function EnvironmentModel({
       bamboo: [],
       river: [],
       canal: [],
+      park: [],
       shrine: [],
       crossing: [],
     }

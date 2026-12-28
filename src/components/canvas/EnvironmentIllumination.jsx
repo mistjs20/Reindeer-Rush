@@ -109,6 +109,21 @@ const PREFAB_LIGHT_SPECS = {
       { localB: [0.0, 4.74, 4.02], height: 3.6, radius: 1.4, color: '#ff5c38', opacity: 0.13 },
     ],
   },
+  // --- Winter Neighborhood Park Landmarks (Vintage Hanging Lamps, Stone Toro Lanterns & Fairy Pines) ---
+  Prefab_ParkVintageLamp: {
+    category: 'traffic',
+    cones: [{ localB: [0.76, 0.0, 3.68], height: 3.8, radius: 1.95, color: '#ffc462', opacity: 0.2 }],
+    pools: [{ localB: [0.76, 0.0, -0.11], radius: 2.85, color: '#ffb54a', opacity: 0.28 }],
+  },
+  Prefab_ParkStoneLantern: {
+    category: 'buildings',
+    cones: [{ localB: [0.0, 0.0, 1.16], height: 1.2, radius: 0.95, color: '#ffa842', opacity: 0.16 }],
+    pools: [{ localB: [0.0, 0.0, 0.04], radius: 1.95, color: '#ff9c38', opacity: 0.34 }],
+  },
+  Prefab_ParkFairyPine: {
+    category: 'buildings',
+    pools: [{ localB: [0.0, 0.0, 0.04], radius: 2.25, color: '#ffd068', opacity: 0.2 }],
+  },
   Prefab_Vending_Cyan: {
     category: 'buildings',
     pools: [{ localB: [0.75, 0.0, 0.04], radius: 1.85, color: '#42dcff', opacity: 0.3 }],

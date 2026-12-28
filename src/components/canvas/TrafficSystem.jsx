@@ -49,6 +49,7 @@ const BIOME_ALLOWED_VEHICLES = {
   bamboo: ['cart', 'bike'],
   metro: ['bike', 'taxi', 'keiTruck', 'keiVan'],
   river: ['taxi', 'keiTruck', 'keiVan', 'bike', 'cart'],
+  park: ['cart'],
   crossing: [],
   canal: [],
 }

@@ -3,6 +3,7 @@ import cityLayout from './cityLayout.json'
 import bambooLayout from './bambooLayout.json'
 import riverLayout from './riverLayout.json'
 import canalLayout from './canalLayout.json'
+import parkLayout from './parkLayout.json'
 import shrineLayout from './shrineLayout.json'
 import metroLayout from './metroLayout.json'
 import crossingLayout from './crossingLayout.json'
@@ -72,6 +73,18 @@ export const BIOMES = [
     hasAurora: false,
     minRunTiles: 1,
     maxRunTiles: 1,
+  },
+  {
+    id: 'park',
+    label: 'Park',
+    modelUrl: ASSETS.environments.park,
+    layout: parkLayout,
+    slope: parkLayout.slope || 0.0,
+    tileLength: parkLayout.tileLength || 28.0,
+    roadHalfWidth: parkLayout.roadHalfWidth || 4.875,
+    hasAurora: false,
+    minRunTiles: 2,
+    maxRunTiles: 3,
   },
   {
     id: 'shrine',

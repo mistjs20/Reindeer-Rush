@@ -40,6 +40,7 @@ export const ASSETS = {
     bamboo: getAssetUrl('models/environments/bamboo.glb'),
     river: getAssetUrl('models/environments/river.glb'),
     canal: getAssetUrl('models/environments/canal.glb'),
+    park: getAssetUrl('models/environments/park.glb'),
     shrine: getAssetUrl('models/environments/shrine.glb'),
     metro: getAssetUrl('models/environments/metro.glb'),
     crossing: getAssetUrl('models/environments/crossing.glb'),

@@ -607,6 +607,8 @@ const EMISSIVE_HDR_GAINS = {
   Mat_Env_GlowTrafficGreen: 2.45,
   Mat_Veh_AmberLight: 2.4,
   Mat_Env_GlowFairy: 2.38,
+  Mat_Env_GlowFairyPink: 2.35,
+  Mat_Env_GlowFairyCyan: 2.35,
   Mat_Veh_TaxiSignGlow: 2.3,
 
   // Warm paper chochin & stone garden lanterns
