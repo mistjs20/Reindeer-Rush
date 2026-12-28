@@ -3,6 +3,7 @@ import { useFrame } from '@react-three/fiber'
 import { useGLTF } from '@react-three/drei'
 import * as THREE from 'three'
 import { ASSETS, DRACO_DECODER_PATH } from '../../config/assets'
+import { sampleRoadProfile } from '../../config/environments/biomes'
 import {
   getGiftPaletteIndex,
   getInstancedGiftToonMaterial,
@@ -88,6 +89,7 @@ export function FallingGiftsSystem({
   anchorRef,
   lanePhysicsRef = null,
   santaPhysicsRef = null,
+  roadProfileRef = null,
   cartSpeed = 6.0,
   playing = true,
   timeScale = 1.0,
@@ -224,6 +226,7 @@ export function FallingGiftsSystem({
         bowPos: new THREE.Vector3(),
         mat4: new THREE.Matrix4(),
         idQuat: new THREE.Quaternion(),
+        roadSample: { y: 0, slope: 0, biomeId: 'city' },
       }
     }
 
@@ -480,8 +483,12 @@ export function FallingGiftsSystem({
         slot.rot.y += slot.angVel.y * dt
         slot.rot.z += slot.angVel.z * dt
 
-        if (slot.pos.y <= GROUND_HALF_HEIGHT) {
-          slot.pos.y = GROUND_HALF_HEIGHT
+        const roadY = roadProfileRef?.current
+          ? sampleRoadProfile(roadProfileRef.current, slot.pos.z, s.roadSample).y
+          : 0
+        const floorY = roadY + GROUND_HALF_HEIGHT
+        if (slot.pos.y <= floorY) {
+          slot.pos.y = floorY
           const impactVy = Math.abs(slot.vel.y)
 
           if (slot.bounces === 0) {
@@ -509,7 +516,10 @@ export function FallingGiftsSystem({
       } else if (slot.phase === 'settled') {
         slot.vel.copy(slot.backDir).multiplyScalar(speed)
         slot.pos.addScaledVector(slot.vel, dt)
-        slot.pos.y = GROUND_HALF_HEIGHT
+        const settledRoadY = roadProfileRef?.current
+          ? sampleRoadProfile(roadProfileRef.current, slot.pos.z, s.roadSample).y
+          : 0
+        slot.pos.y = settledRoadY + GROUND_HALF_HEIGHT
 
         const settleLerp = Math.min(1, dt * 11.0)
         slot.rot.x += (slot.targetFlatX - slot.rot.x) * settleLerp
@@ -574,10 +584,14 @@ export function FallingGiftsSystem({
           freePuff.maxAge = 0.34 + Math.random() * 0.14
           freePuff.baseScale = 0.85 + Math.min(0.6, Math.abs(phys.velX) * 0.08) + Math.random() * 0.35
           freePuff.backDir.set(0, 0, -1)
+          const pz = (phys.z || 0.6) - 0.55 + (Math.random() - 0.5) * 0.75
+          const pyRoad = roadProfileRef?.current
+            ? sampleRoadProfile(roadProfileRef.current, pz, s.roadSample).y
+            : 0
           freePuff.pos.set(
             phys.x + runnerSide + outwardSign * 0.14 + (Math.random() - 0.5) * 0.12,
-            0.07,
-            (phys.z || 0.6) - 0.55 + (Math.random() - 0.5) * 0.75,
+            pyRoad + 0.07,
+            pz,
           )
           freePuff.vel.set(
             outwardSign * (1.2 + Math.abs(phys.velX) * 0.32) + (Math.random() - 0.5) * 0.4,
@@ -602,10 +616,14 @@ export function FallingGiftsSystem({
           freePuff.maxAge = 0.30 + Math.random() * 0.12
           freePuff.baseScale = 0.72 + Math.random() * 0.35
           freePuff.backDir.set(0, 0, -1)
+          const spz = sPhys.z - 0.12 + (Math.random() - 0.5) * 0.16
+          const spyRoad = roadProfileRef?.current
+            ? sampleRoadProfile(roadProfileRef.current, spz, s.roadSample).y
+            : 0
           freePuff.pos.set(
             sPhys.x + pushSign * 0.22 + (Math.random() - 0.5) * 0.12,
-            0.06,
-            sPhys.z - 0.12 + (Math.random() - 0.5) * 0.16,
+            spyRoad + 0.06,
+            spz,
           )
           freePuff.vel.set(
             pushSign * (1.4 + Math.abs(sPhys.velX) * 0.22),

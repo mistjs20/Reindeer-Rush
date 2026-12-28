@@ -1,0 +1,1264 @@
+{
+  "biome": "bamboo",
+  "tileLength": 28.0,
+  "roadHalfWidth": 4.875,
+  "slope": 0.0,
+  "prefabCount": 11,
+  "instanceCount": 66,
+  "instances": [
+    {
+      "name": "Bamboo_Boulder_01",
+      "prefab": "Prefab_GardenBoulder",
+      "locB": [
+        -6.65,
+        -13.2,
+        0.14
+      ],
+      "rotB": [
+        0.0,
+        -0.0,
+        0.41888
+      ],
+      "scaleB": [
+        1.05,
+        1.05,
+        1.0
+      ]
+    },
+    {
+      "name": "Bamboo_Boulder_02",
+      "prefab": "Prefab_GardenBoulder",
+      "locB": [
+        -6.75,
+        12.6,
+        0.14
+      ],
+      "rotB": [
+        0.0,
+        0.0,
+        -0.69813
+      ],
+      "scaleB": [
+        0.95,
+        1.0,
+        0.92
+      ]
+    },
+    {
+      "name": "Bamboo_Boulder_03",
+      "prefab": "Prefab_GardenBoulder",
+      "locB": [
+        6.9,
+        0.8,
+        0.14
+      ],
+      "rotB": [
+        0.0,
+        -0.0,
+        2.53073
+      ],
+      "scaleB": [
+        0.88,
+        0.92,
+        0.82
+      ]
+    },
+    {
+      "name": "Bamboo_Drift_01",
+      "prefab": "Prefab_SnowDrift",
+      "locB": [
+        -5.9,
+        -7.2,
+        0.12
+      ],
+      "rotB": [
+        0.0,
+        -0.0,
+        0.31416
+      ],
+      "scaleB": [
+        0.95,
+        0.9,
+        0.85
+      ]
+    },
+    {
+      "name": "Bamboo_Drift_02",
+      "prefab": "Prefab_SnowDrift",
+      "locB": [
+        -6.0,
+        5.4,
+        0.12
+      ],
+      "rotB": [
+        0.0,
+        0.0,
+        -0.41888
+      ],
+      "scaleB": [
+        1.02,
+        0.92,
+        0.85
+      ]
+    },
+    {
+      "name": "Bamboo_Drift_03",
+      "prefab": "Prefab_SnowDrift",
+      "locB": [
+        6.2,
+        -9.8,
+        0.12
+      ],
+      "rotB": [
+        0.0,
+        -0.0,
+        0.5236
+      ],
+      "scaleB": [
+        0.92,
+        0.86,
+        0.78
+      ]
+    },
+    {
+      "name": "Bamboo_Drift_04",
+      "prefab": "Prefab_SnowDrift",
+      "locB": [
+        6.0,
+        3.2,
+        0.12
+      ],
+      "rotB": [
+        0.0,
+        0.0,
+        -0.2618
+      ],
+      "scaleB": [
+        0.98,
+        0.88,
+        0.8
+      ]
+    },
+    {
+      "name": "Bamboo_Edge_01",
+      "prefab": "Prefab_BambooCluster_Edge",
+      "locB": [
+        -6.15,
+        -6.2,
+        0.14
+      ],
+      "rotB": [
+        0.0,
+        -0.0,
+        0.61087
+      ],
+      "scaleB": [
+        0.92,
+        0.92,
+        0.92
+      ]
+    },
+    {
+      "name": "Bamboo_Edge_02",
+      "prefab": "Prefab_BambooCluster_Edge",
+      "locB": [
+        -6.2,
+        1.6,
+        0.14
+      ],
+      "rotB": [
+        0.0,
+        -0.0,
+        2.00713
+      ],
+      "scaleB": [
+        0.94,
+        0.94,
+        0.94
+      ]
+    },
+    {
+      "name": "Bamboo_Edge_03",
+      "prefab": "Prefab_BambooCluster_Edge",
+      "locB": [
+        -6.1,
+        9.2,
+        0.14
+      ],
+      "rotB": [
+        0.0,
+        -0.0,
+        -2.79253
+      ],
+      "scaleB": [
+        0.9,
+        0.9,
+        0.9
+      ]
+    },
+    {
+      "name": "Bamboo_Edge_04",
+      "prefab": "Prefab_BambooCluster_Edge",
+      "locB": [
+        12.8,
+        -11.5,
+        0.14
+      ],
+      "rotB": [
+        0.0,
+        -0.0,
+        0.73304
+      ],
+      "scaleB": [
+        1.08,
+        1.08,
+        1.08
+      ]
+    },
+    {
+      "name": "Bamboo_Edge_05",
+      "prefab": "Prefab_BambooCluster_Edge",
+      "locB": [
+        13.2,
+        -4.5,
+        0.14
+      ],
+      "rotB": [
+        0.0,
+        -0.0,
+        2.26893
+      ],
+      "scaleB": [
+        1.12,
+        1.12,
+        1.12
+      ]
+    },
+    {
+      "name": "Bamboo_Edge_06",
+      "prefab": "Prefab_BambooCluster_Edge",
+      "locB": [
+        12.6,
+        2.8,
+        0.14
+      ],
+      "rotB": [
+        0.0,
+        -0.0,
+        -2.61799
+      ],
+      "scaleB": [
+        1.06,
+        1.06,
+        1.06
+      ]
+    },
+    {
+      "name": "Bamboo_Edge_07",
+      "prefab": "Prefab_BambooCluster_Edge",
+      "locB": [
+        13.0,
+        10.2,
+        0.14
+      ],
+      "rotB": [
+        0.0,
+        -0.0,
+        1.309
+      ],
+      "scaleB": [
+        1.1,
+        1.1,
+        1.1
+      ]
+    },
+    {
+      "name": "Bamboo_FairySpan_01",
+      "prefab": "Prefab_BambooFairySpan",
+      "locB": [
+        -6.85,
+        -10.5,
+        0.14
+      ],
+      "rotB": [
+        0.0,
+        -0.0,
+        0.0
+      ],
+      "scaleB": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "name": "Bamboo_FairySpan_02",
+      "prefab": "Prefab_BambooFairySpan",
+      "locB": [
+        -6.85,
+        -3.5,
+        0.14
+      ],
+      "rotB": [
+        0.0,
+        -0.0,
+        0.0
+      ],
+      "scaleB": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "name": "Bamboo_FairySpan_03",
+      "prefab": "Prefab_BambooFairySpan",
+      "locB": [
+        -6.85,
+        3.5,
+        0.14
+      ],
+      "rotB": [
+        0.0,
+        -0.0,
+        0.0
+      ],
+      "scaleB": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "name": "Bamboo_FairySpan_04",
+      "prefab": "Prefab_BambooFairySpan",
+      "locB": [
+        -6.85,
+        10.5,
+        0.14
+      ],
+      "rotB": [
+        0.0,
+        -0.0,
+        0.0
+      ],
+      "scaleB": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "name": "Bamboo_Fence_Far_01",
+      "prefab": "Prefab_BambooFence",
+      "locB": [
+        -5.12,
+        -12.0,
+        0.14
+      ],
+      "rotB": [
+        0.0,
+        -0.0,
+        0.0
+      ],
+      "scaleB": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "name": "Bamboo_Fence_Far_02",
+      "prefab": "Prefab_BambooFence",
+      "locB": [
+        -5.12,
+        -8.3,
+        0.14
+      ],
+      "rotB": [
+        0.0,
+        -0.0,
+        0.0
+      ],
+      "scaleB": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "name": "Bamboo_Fence_Far_03",
+      "prefab": "Prefab_BambooFence",
+      "locB": [
+        -5.12,
+        -4.6,
+        0.14
+      ],
+      "rotB": [
+        0.0,
+        -0.0,
+        0.0
+      ],
+      "scaleB": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "name": "Bamboo_Fence_Far_04",
+      "prefab": "Prefab_BambooFence",
+      "locB": [
+        -5.12,
+        2.2,
+        0.14
+      ],
+      "rotB": [
+        0.0,
+        -0.0,
+        0.0
+      ],
+      "scaleB": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "name": "Bamboo_Fence_Far_05",
+      "prefab": "Prefab_BambooFence",
+      "locB": [
+        -5.12,
+        5.9,
+        0.14
+      ],
+      "rotB": [
+        0.0,
+        -0.0,
+        0.0
+      ],
+      "scaleB": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "name": "Bamboo_Fence_Far_06",
+      "prefab": "Prefab_BambooFence",
+      "locB": [
+        -5.12,
+        9.6,
+        0.14
+      ],
+      "rotB": [
+        0.0,
+        -0.0,
+        0.0
+      ],
+      "scaleB": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "name": "Bamboo_Fence_Far_07",
+      "prefab": "Prefab_BambooFence",
+      "locB": [
+        -5.12,
+        12.6,
+        0.14
+      ],
+      "rotB": [
+        0.0,
+        -0.0,
+        0.0
+      ],
+      "scaleB": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "name": "Bamboo_Fence_Near_01",
+      "prefab": "Prefab_BambooFence",
+      "locB": [
+        5.12,
+        -11.8,
+        0.14
+      ],
+      "rotB": [
+        0.0,
+        -0.0,
+        -3.14159
+      ],
+      "scaleB": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "name": "Bamboo_Fence_Near_02",
+      "prefab": "Prefab_BambooFence",
+      "locB": [
+        5.12,
+        -8.1,
+        0.14
+      ],
+      "rotB": [
+        0.0,
+        -0.0,
+        -3.14159
+      ],
+      "scaleB": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "name": "Bamboo_Fence_Near_03",
+      "prefab": "Prefab_BambooFence",
+      "locB": [
+        5.12,
+        -1.2,
+        0.14
+      ],
+      "rotB": [
+        0.0,
+        -0.0,
+        -3.14159
+      ],
+      "scaleB": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "name": "Bamboo_Fence_Near_04",
+      "prefab": "Prefab_BambooFence",
+      "locB": [
+        5.12,
+        2.5,
+        0.14
+      ],
+      "rotB": [
+        0.0,
+        -0.0,
+        -3.14159
+      ],
+      "scaleB": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "name": "Bamboo_Fence_Near_05",
+      "prefab": "Prefab_BambooFence",
+      "locB": [
+        5.12,
+        9.4,
+        0.14
+      ],
+      "rotB": [
+        0.0,
+        -0.0,
+        -3.14159
+      ],
+      "scaleB": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "name": "Bamboo_Fence_Near_06",
+      "prefab": "Prefab_BambooFence",
+      "locB": [
+        5.12,
+        12.6,
+        0.14
+      ],
+      "rotB": [
+        0.0,
+        -0.0,
+        -3.14159
+      ],
+      "scaleB": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "name": "Bamboo_Lantern_Far_01",
+      "prefab": "Prefab_StoneGardenLantern",
+      "locB": [
+        -6.1,
+        -10.0,
+        0.14
+      ],
+      "rotB": [
+        0.0,
+        -0.0,
+        0.20944
+      ],
+      "scaleB": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "name": "Bamboo_Lantern_Far_02",
+      "prefab": "Prefab_StoneGardenLantern",
+      "locB": [
+        -6.1,
+        4.0,
+        0.14
+      ],
+      "rotB": [
+        0.0,
+        0.0,
+        -0.17453
+      ],
+      "scaleB": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "name": "Bamboo_Lantern_Near_01",
+      "prefab": "Prefab_StoneGardenLantern",
+      "locB": [
+        6.15,
+        -3.0,
+        0.14
+      ],
+      "rotB": [
+        0.0,
+        -0.0,
+        3.00197
+      ],
+      "scaleB": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "name": "Bamboo_Lantern_Near_02",
+      "prefab": "Prefab_StoneGardenLantern",
+      "locB": [
+        6.15,
+        11.0,
+        0.14
+      ],
+      "rotB": [
+        0.0,
+        -0.0,
+        -2.96706
+      ],
+      "scaleB": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "name": "Bamboo_LowLantern_01",
+      "prefab": "Prefab_LowGardenLantern",
+      "locB": [
+        -5.75,
+        -1.6,
+        0.14
+      ],
+      "rotB": [
+        0.0,
+        -0.0,
+        0.31416
+      ],
+      "scaleB": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "name": "Bamboo_LowLantern_02",
+      "prefab": "Prefab_LowGardenLantern",
+      "locB": [
+        5.75,
+        5.4,
+        0.14
+      ],
+      "rotB": [
+        0.0,
+        0.0,
+        -0.38397
+      ],
+      "scaleB": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "name": "Bamboo_Pine_01",
+      "prefab": "Prefab_SnowPine",
+      "locB": [
+        -8.8,
+        -13.6,
+        0.14
+      ],
+      "rotB": [
+        0.0,
+        -0.0,
+        0.43633
+      ],
+      "scaleB": [
+        0.88,
+        0.88,
+        0.88
+      ]
+    },
+    {
+      "name": "Bamboo_Pine_02",
+      "prefab": "Prefab_SnowPine",
+      "locB": [
+        -8.6,
+        0.4,
+        0.14
+      ],
+      "rotB": [
+        0.0,
+        -0.0,
+        1.65806
+      ],
+      "scaleB": [
+        0.82,
+        0.82,
+        0.82
+      ]
+    },
+    {
+      "name": "Bamboo_Pine_03",
+      "prefab": "Prefab_SnowPine",
+      "locB": [
+        -9.0,
+        13.4,
+        0.14
+      ],
+      "rotB": [
+        0.0,
+        -0.0,
+        2.87979
+      ],
+      "scaleB": [
+        0.92,
+        0.92,
+        0.92
+      ]
+    },
+    {
+      "name": "Bamboo_Pine_04",
+      "prefab": "Prefab_SnowPine",
+      "locB": [
+        11.4,
+        -8.8,
+        0.14
+      ],
+      "rotB": [
+        0.0,
+        -0.0,
+        0.7854
+      ],
+      "scaleB": [
+        0.96,
+        0.96,
+        0.96
+      ]
+    },
+    {
+      "name": "Bamboo_Pine_05",
+      "prefab": "Prefab_SnowPine",
+      "locB": [
+        11.6,
+        6.2,
+        0.14
+      ],
+      "rotB": [
+        0.0,
+        -0.0,
+        2.26893
+      ],
+      "scaleB": [
+        0.94,
+        0.94,
+        0.94
+      ]
+    },
+    {
+      "name": "Bamboo_RoadTile_01",
+      "prefab": "Prefab_BambooRoadTile",
+      "locB": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "rotB": [
+        0.0,
+        -0.0,
+        0.0
+      ],
+      "scaleB": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "name": "Bamboo_Snowball_01",
+      "prefab": "Prefab_GiantSnowball",
+      "locB": [
+        -5.85,
+        -1.6,
+        0.14
+      ],
+      "rotB": [
+        0.0,
+        -0.0,
+        0.0
+      ],
+      "scaleB": [
+        1.15,
+        1.15,
+        1.15
+      ]
+    },
+    {
+      "name": "Bamboo_Snowball_02",
+      "prefab": "Prefab_GiantSnowball",
+      "locB": [
+        -5.75,
+        0.2,
+        0.14
+      ],
+      "rotB": [
+        0.0,
+        -0.0,
+        0.0
+      ],
+      "scaleB": [
+        0.92,
+        0.92,
+        0.92
+      ]
+    },
+    {
+      "name": "Bamboo_Snowball_03",
+      "prefab": "Prefab_GiantSnowball",
+      "locB": [
+        -5.95,
+        7.6,
+        0.14
+      ],
+      "rotB": [
+        0.0,
+        -0.0,
+        0.0
+      ],
+      "scaleB": [
+        1.05,
+        1.05,
+        1.05
+      ]
+    },
+    {
+      "name": "Bamboo_Snowball_04",
+      "prefab": "Prefab_GiantSnowball",
+      "locB": [
+        6.15,
+        -5.2,
+        0.14
+      ],
+      "rotB": [
+        0.0,
+        -0.0,
+        0.0
+      ],
+      "scaleB": [
+        1.12,
+        1.12,
+        1.12
+      ]
+    },
+    {
+      "name": "Bamboo_Snowball_05",
+      "prefab": "Prefab_GiantSnowball",
+      "locB": [
+        6.0,
+        6.2,
+        0.14
+      ],
+      "rotB": [
+        0.0,
+        -0.0,
+        0.0
+      ],
+      "scaleB": [
+        0.96,
+        0.96,
+        0.96
+      ]
+    },
+    {
+      "name": "Bamboo_Tall_Far_01",
+      "prefab": "Prefab_BambooCluster_Tall",
+      "locB": [
+        -7.3,
+        -12.2,
+        0.14
+      ],
+      "rotB": [
+        0.0,
+        -0.0,
+        0.20944
+      ],
+      "scaleB": [
+        1.04,
+        1.04,
+        1.04
+      ]
+    },
+    {
+      "name": "Bamboo_Tall_Far_02",
+      "prefab": "Prefab_BambooCluster_Tall",
+      "locB": [
+        -7.1,
+        -8.4,
+        0.14
+      ],
+      "rotB": [
+        0.0,
+        -0.0,
+        1.36136
+      ],
+      "scaleB": [
+        0.98,
+        0.98,
+        0.98
+      ]
+    },
+    {
+      "name": "Bamboo_Tall_Far_03",
+      "prefab": "Prefab_BambooCluster_Tall",
+      "locB": [
+        -7.4,
+        -4.5,
+        0.14
+      ],
+      "rotB": [
+        0.0,
+        -0.0,
+        2.53073
+      ],
+      "scaleB": [
+        1.06,
+        1.06,
+        1.06
+      ]
+    },
+    {
+      "name": "Bamboo_Tall_Far_04",
+      "prefab": "Prefab_BambooCluster_Tall",
+      "locB": [
+        -7.2,
+        -0.6,
+        0.14
+      ],
+      "rotB": [
+        0.0,
+        -0.0,
+        0.43633
+      ],
+      "scaleB": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "name": "Bamboo_Tall_Far_05",
+      "prefab": "Prefab_BambooCluster_Tall",
+      "locB": [
+        -7.5,
+        3.3,
+        0.14
+      ],
+      "rotB": [
+        0.0,
+        -0.0,
+        1.88496
+      ],
+      "scaleB": [
+        1.05,
+        1.05,
+        1.05
+      ]
+    },
+    {
+      "name": "Bamboo_Tall_Far_06",
+      "prefab": "Prefab_BambooCluster_Tall",
+      "locB": [
+        -7.1,
+        7.2,
+        0.14
+      ],
+      "rotB": [
+        0.0,
+        -0.0,
+        -2.93215
+      ],
+      "scaleB": [
+        0.96,
+        0.96,
+        0.96
+      ]
+    },
+    {
+      "name": "Bamboo_Tall_Far_07",
+      "prefab": "Prefab_BambooCluster_Tall",
+      "locB": [
+        -7.3,
+        11.4,
+        0.14
+      ],
+      "rotB": [
+        0.0,
+        -0.0,
+        0.94248
+      ],
+      "scaleB": [
+        1.04,
+        1.04,
+        1.04
+      ]
+    },
+    {
+      "name": "Bamboo_Tall_Far_08",
+      "prefab": "Prefab_BambooCluster_Tall",
+      "locB": [
+        -10.4,
+        -13.2,
+        0.14
+      ],
+      "rotB": [
+        0.0,
+        -0.0,
+        0.76794
+      ],
+      "scaleB": [
+        1.12,
+        1.12,
+        1.12
+      ]
+    },
+    {
+      "name": "Bamboo_Tall_Far_09",
+      "prefab": "Prefab_BambooCluster_Tall",
+      "locB": [
+        -10.8,
+        -9.2,
+        0.14
+      ],
+      "rotB": [
+        0.0,
+        -0.0,
+        2.0944
+      ],
+      "scaleB": [
+        1.18,
+        1.18,
+        1.18
+      ]
+    },
+    {
+      "name": "Bamboo_Tall_Far_10",
+      "prefab": "Prefab_BambooCluster_Tall",
+      "locB": [
+        -10.2,
+        -5.0,
+        0.14
+      ],
+      "rotB": [
+        0.0,
+        -0.0,
+        -2.61799
+      ],
+      "scaleB": [
+        1.1,
+        1.1,
+        1.1
+      ]
+    },
+    {
+      "name": "Bamboo_Tall_Far_11",
+      "prefab": "Prefab_BambooCluster_Tall",
+      "locB": [
+        -10.6,
+        -0.8,
+        0.14
+      ],
+      "rotB": [
+        0.0,
+        -0.0,
+        1.43117
+      ],
+      "scaleB": [
+        1.16,
+        1.16,
+        1.16
+      ]
+    },
+    {
+      "name": "Bamboo_Tall_Far_12",
+      "prefab": "Prefab_BambooCluster_Tall",
+      "locB": [
+        -10.3,
+        3.6,
+        0.14
+      ],
+      "rotB": [
+        0.0,
+        -0.0,
+        2.87979
+      ],
+      "scaleB": [
+        1.12,
+        1.12,
+        1.12
+      ]
+    },
+    {
+      "name": "Bamboo_Tall_Far_13",
+      "prefab": "Prefab_BambooCluster_Tall",
+      "locB": [
+        -10.9,
+        7.8,
+        0.14
+      ],
+      "rotB": [
+        0.0,
+        -0.0,
+        0.5236
+      ],
+      "scaleB": [
+        1.2,
+        1.2,
+        1.2
+      ]
+    },
+    {
+      "name": "Bamboo_Tall_Far_14",
+      "prefab": "Prefab_BambooCluster_Tall",
+      "locB": [
+        -10.4,
+        12.0,
+        0.14
+      ],
+      "rotB": [
+        0.0,
+        -0.0,
+        2.44346
+      ],
+      "scaleB": [
+        1.14,
+        1.14,
+        1.14
+      ]
+    },
+    {
+      "name": "Bamboo_Tall_Far_15",
+      "prefab": "Prefab_BambooCluster_Tall",
+      "locB": [
+        -14.2,
+        -10.5,
+        0.14
+      ],
+      "rotB": [
+        0.0,
+        -0.0,
+        1.13446
+      ],
+      "scaleB": [
+        1.22,
+        1.22,
+        1.22
+      ]
+    },
+    {
+      "name": "Bamboo_Tall_Far_16",
+      "prefab": "Prefab_BambooCluster_Tall",
+      "locB": [
+        -14.5,
+        -2.5,
+        0.14
+      ],
+      "rotB": [
+        0.0,
+        -0.0,
+        2.61799
+      ],
+      "scaleB": [
+        1.25,
+        1.25,
+        1.25
+      ]
+    },
+    {
+      "name": "Bamboo_Tall_Far_17",
+      "prefab": "Prefab_BambooCluster_Tall",
+      "locB": [
+        -14.0,
+        5.5,
+        0.14
+      ],
+      "rotB": [
+        0.0,
+        -0.0,
+        0.38397
+      ],
+      "scaleB": [
+        1.2,
+        1.2,
+        1.2
+      ]
+    },
+    {
+      "name": "Bamboo_Tall_Far_18",
+      "prefab": "Prefab_BambooCluster_Tall",
+      "locB": [
+        -14.4,
+        12.8,
+        0.14
+      ],
+      "rotB": [
+        0.0,
+        -0.0,
+        1.91986
+      ],
+      "scaleB": [
+        1.24,
+        1.24,
+        1.24
+      ]
+    }
+  ]
+}

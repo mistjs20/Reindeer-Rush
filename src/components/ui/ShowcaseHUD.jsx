@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { BIOMES } from '../../config/environments/biomes'
 
 const MODES = [
   { id: 'chase', label: 'Chase (Mounted)' },
@@ -67,6 +68,11 @@ export function ShowcaseHUD({
   onToggleBuildings,
   showTrafficLights,
   onToggleTrafficLights,
+  activeBiome = 'city',
+  autoCycleBiomes = true,
+  onToggleAutoCycleBiomes,
+  onSelectBiome,
+  onStreamNextBiome,
   santaLaneIndex = 0,
   cartLaneIndex = 0,
   santaStats = null,
@@ -282,6 +288,46 @@ export function ShowcaseHUD({
           </button>
         )}
       </div>
+
+      {onSelectBiome && (
+        <div className="hud-lane-row" role="group" aria-label="Environment Biomes">
+          <div className="hud-modes">
+            {BIOMES.map((b) => (
+              <button
+                key={b.id}
+                type="button"
+                className={`hud-btn hud-btn-xs ${activeBiome === b.id ? 'hud-btn-active' : ''}`}
+                onClick={() => onSelectBiome(b.id)}
+                title={`Preview ${b.label} environment`}
+              >
+                {b.label}
+              </button>
+            ))}
+          </div>
+          <div className="hud-header-actions">
+            {onToggleAutoCycleBiomes && (
+              <button
+                type="button"
+                className={`hud-btn hud-btn-xs ${autoCycleBiomes ? 'hud-btn-primary' : ''}`}
+                onClick={onToggleAutoCycleBiomes}
+                title="Automatically transition to a random biome every 2–3 road tiles"
+              >
+                Auto: {autoCycleBiomes ? 'ON' : 'OFF'}
+              </button>
+            )}
+            {onStreamNextBiome && (
+              <button
+                type="button"
+                className="hud-btn hud-btn-xs"
+                onClick={onStreamNextBiome}
+                title="Stream a random next biome seamlessly right ahead on the road"
+              >
+                Next →
+              </button>
+            )}
+          </div>
+        </div>
+      )}
 
       {(mode === 'chase' || mode === 'santa') && onMoveSantaLaneUp && onMoveSantaLaneDown && (
         <div className="hud-lane-row" role="group" aria-label="Santa Lane">

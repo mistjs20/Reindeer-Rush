@@ -4,12 +4,12 @@ import { useAnimations, useGLTF } from '@react-three/drei'
 import * as THREE from 'three'
 import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js'
 import { ASSETS, DRACO_DECODER_PATH } from '../../config/assets'
-import environmentLayout from '../../config/environmentLayout.json'
+import { sampleRoadProfile, SHARED_ROAD_HALF_WIDTH } from '../../config/environments/biomes'
 import { applyToonMaterials } from '../../utils/toonMaterial'
 import { SleighGiftsInstanced } from './SleighGiftsInstanced'
 
 // Exact lane spacing matched to the 3-lane road (9.75m total -> 3.25m per lane)
-const LANE_WIDTH = ((environmentLayout.roadHalfWidth || 4.875) * 2) / 3
+const LANE_WIDTH = (SHARED_ROAD_HALF_WIDTH * 2) / 3
 
 // Lateral lane-change spring (snappy ~0.52s crossing across 3.25m with smooth runner catch)
 const POS_STIFFNESS = 76.0
@@ -38,6 +38,7 @@ export function ReindeerSleighModel({
   enableLaneControl = false,
   antlerCastShadow = true,
   lanePhysicsRef = null,
+  roadProfileRef = null,
   onDropAnchorReady = null,
   position = [0, 0, 0],
   children,
@@ -174,6 +175,9 @@ export function ReindeerSleighModel({
     leanG: 0,
     leanVel: 0,
     yawSmooth: 0,
+    pitchSmooth: 0,
+    frontSample: { y: 0, slope: 0, biomeId: 'city' },
+    rearSample: { y: 0, slope: 0, biomeId: 'city' },
   })
 
   useFrame((_, rawDelta) => {
@@ -246,8 +250,22 @@ export function ReindeerSleighModel({
       }
     }
 
-    grp.position.set(p.x, baseY, baseZ)
-    grp.rotation.set(0, p.yawSmooth, 0)
+    // Sample continuous road elevation across the reindeer-to-sleigh wheelbase so the team
+    // smoothly crests onto and rides flush down the 6° Shrine stone steps!
+    let roadY = 0
+    let targetPitchX = 0
+    if (roadProfileRef?.current) {
+      const fS = sampleRoadProfile(roadProfileRef.current, baseZ + 2.4, p.frontSample)
+      const rS = sampleRoadProfile(roadProfileRef.current, baseZ - 1.4, p.rearSample)
+      roadY = 0.5 * (fS.y + rS.y)
+      // Positive X rotation tips +Z nose downward onto the downhill staircase
+      targetPitchX = Math.atan2(rS.y - fS.y, 3.8)
+    }
+    const pitchStep = Math.min(1, Math.min(rawDelta, 0.05) * 10.0)
+    p.pitchSmooth += (targetPitchX - p.pitchSmooth) * pitchStep
+
+    grp.position.set(p.x, baseY + roadY, baseZ)
+    grp.rotation.set(p.pitchSmooth, p.yawSmooth, 0)
 
     if (lanePhysicsRef) {
       const out = lanePhysicsRef.current

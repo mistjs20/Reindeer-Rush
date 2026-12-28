@@ -1,0 +1,884 @@
+{
+  "biome": "river",
+  "tileLength": 28.0,
+  "roadHalfWidth": 4.875,
+  "slope": 0.0,
+  "prefabCount": 11,
+  "instanceCount": 46,
+  "instances": [
+    {
+      "name": "River_Bench_Far_01",
+      "prefab": "Prefab_ParkBench",
+      "locB": [
+        -16.6,
+        1.6,
+        0.38
+      ],
+      "rotB": [
+        0.0,
+        -0.0,
+        0.06981
+      ],
+      "scaleB": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "name": "River_Bench_Far_02",
+      "prefab": "Prefab_ParkBench",
+      "locB": [
+        -16.6,
+        -2.8,
+        0.38
+      ],
+      "rotB": [
+        0.0,
+        0.0,
+        -0.10472
+      ],
+      "scaleB": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "name": "River_Boat_Far_01",
+      "prefab": "Prefab_RiverBoat",
+      "locB": [
+        -10.4,
+        -9.2,
+        -0.68
+      ],
+      "rotB": [
+        0.0,
+        -0.0,
+        0.31416
+      ],
+      "scaleB": [
+        1.18,
+        1.18,
+        1.18
+      ]
+    },
+    {
+      "name": "River_Boat_Far_02",
+      "prefab": "Prefab_RiverBoat",
+      "locB": [
+        -11.6,
+        1.2,
+        -0.68
+      ],
+      "rotB": [
+        0.0,
+        -0.0,
+        -2.86234
+      ],
+      "scaleB": [
+        1.12,
+        1.12,
+        1.12
+      ]
+    },
+    {
+      "name": "River_Boat_Far_03",
+      "prefab": "Prefab_RiverBoat",
+      "locB": [
+        -9.8,
+        10.6,
+        -0.68
+      ],
+      "rotB": [
+        0.0,
+        -0.0,
+        0.20944
+      ],
+      "scaleB": [
+        1.1,
+        1.1,
+        1.1
+      ]
+    },
+    {
+      "name": "River_Boat_Near_01",
+      "prefab": "Prefab_RiverBoat",
+      "locB": [
+        8.3,
+        -2.2,
+        -0.68
+      ],
+      "rotB": [
+        0.0,
+        0.0,
+        -0.24435
+      ],
+      "scaleB": [
+        1.02,
+        1.02,
+        1.02
+      ]
+    },
+    {
+      "name": "River_BridgeTile_01",
+      "prefab": "Prefab_RiverBridgeTile",
+      "locB": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "rotB": [
+        0.0,
+        -0.0,
+        0.0
+      ],
+      "scaleB": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "name": "River_ChristmasTree_01",
+      "prefab": "Prefab_ChristmasTree",
+      "locB": [
+        -18.2,
+        9.2,
+        0.38
+      ],
+      "rotB": [
+        0.0,
+        -0.0,
+        0.31416
+      ],
+      "scaleB": [
+        1.18,
+        1.18,
+        1.22
+      ]
+    },
+    {
+      "name": "River_Drift_01",
+      "prefab": "Prefab_SnowDrift",
+      "locB": [
+        -17.2,
+        12.2,
+        0.36
+      ],
+      "rotB": [
+        0.0,
+        -0.0,
+        0.2618
+      ],
+      "scaleB": [
+        1.15,
+        1.05,
+        0.9
+      ]
+    },
+    {
+      "name": "River_Drift_02",
+      "prefab": "Prefab_SnowDrift",
+      "locB": [
+        -17.4,
+        -12.6,
+        0.36
+      ],
+      "rotB": [
+        0.0,
+        0.0,
+        -0.34907
+      ],
+      "scaleB": [
+        1.1,
+        0.95,
+        0.85
+      ]
+    },
+    {
+      "name": "River_Drift_03",
+      "prefab": "Prefab_SnowDrift",
+      "locB": [
+        12.6,
+        -5.8,
+        0.36
+      ],
+      "rotB": [
+        0.0,
+        -0.0,
+        0.48869
+      ],
+      "scaleB": [
+        1.0,
+        0.92,
+        0.82
+      ]
+    },
+    {
+      "name": "River_Drift_04",
+      "prefab": "Prefab_SnowDrift",
+      "locB": [
+        12.8,
+        7.6,
+        0.36
+      ],
+      "rotB": [
+        0.0,
+        0.0,
+        -0.31416
+      ],
+      "scaleB": [
+        1.05,
+        0.96,
+        0.85
+      ]
+    },
+    {
+      "name": "River_IceFloe_01",
+      "prefab": "Prefab_IceFloe",
+      "locB": [
+        -8.8,
+        -3.6,
+        -0.68
+      ],
+      "rotB": [
+        0.0,
+        -0.0,
+        0.38397
+      ],
+      "scaleB": [
+        1.18,
+        1.18,
+        1.18
+      ]
+    },
+    {
+      "name": "River_IceFloe_02",
+      "prefab": "Prefab_IceFloe",
+      "locB": [
+        -13.2,
+        -11.4,
+        -0.68
+      ],
+      "rotB": [
+        0.0,
+        -0.0,
+        1.29154
+      ],
+      "scaleB": [
+        1.05,
+        1.05,
+        1.05
+      ]
+    },
+    {
+      "name": "River_IceFloe_03",
+      "prefab": "Prefab_IceFloe",
+      "locB": [
+        -12.6,
+        6.4,
+        -0.68
+      ],
+      "rotB": [
+        0.0,
+        -0.0,
+        2.44346
+      ],
+      "scaleB": [
+        1.12,
+        1.12,
+        1.12
+      ]
+    },
+    {
+      "name": "River_IceFloe_04",
+      "prefab": "Prefab_IceFloe",
+      "locB": [
+        -8.6,
+        5.2,
+        -0.68
+      ],
+      "rotB": [
+        0.0,
+        -0.0,
+        0.87266
+      ],
+      "scaleB": [
+        0.92,
+        0.92,
+        0.92
+      ]
+    },
+    {
+      "name": "River_IceFloe_05",
+      "prefab": "Prefab_IceFloe",
+      "locB": [
+        -13.4,
+        -1.8,
+        -0.68
+      ],
+      "rotB": [
+        0.0,
+        -0.0,
+        3.05433
+      ],
+      "scaleB": [
+        0.96,
+        0.96,
+        0.96
+      ]
+    },
+    {
+      "name": "River_IceFloe_06",
+      "prefab": "Prefab_IceFloe",
+      "locB": [
+        7.5,
+        -10.8,
+        -0.68
+      ],
+      "rotB": [
+        0.0,
+        -0.0,
+        0.61087
+      ],
+      "scaleB": [
+        0.98,
+        0.98,
+        0.98
+      ]
+    },
+    {
+      "name": "River_IceFloe_07",
+      "prefab": "Prefab_IceFloe",
+      "locB": [
+        8.8,
+        6.2,
+        -0.68
+      ],
+      "rotB": [
+        0.0,
+        -0.0,
+        2.05949
+      ],
+      "scaleB": [
+        1.1,
+        1.1,
+        1.1
+      ]
+    },
+    {
+      "name": "River_LanternArch_01",
+      "prefab": "Prefab_RiverLanternArch",
+      "locB": [
+        0.0,
+        -7.0,
+        0.38
+      ],
+      "rotB": [
+        0.0,
+        -0.0,
+        0.0
+      ],
+      "scaleB": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "name": "River_LanternArch_02",
+      "prefab": "Prefab_RiverLanternArch",
+      "locB": [
+        0.0,
+        7.0,
+        0.38
+      ],
+      "rotB": [
+        0.0,
+        -0.0,
+        0.0
+      ],
+      "scaleB": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "name": "River_Pine_01",
+      "prefab": "Prefab_SnowPine",
+      "locB": [
+        -21.2,
+        -12.4,
+        0.38
+      ],
+      "rotB": [
+        0.0,
+        -0.0,
+        0.5236
+      ],
+      "scaleB": [
+        1.24,
+        1.24,
+        1.24
+      ]
+    },
+    {
+      "name": "River_Pine_02",
+      "prefab": "Prefab_SnowPine",
+      "locB": [
+        -21.6,
+        -4.6,
+        0.38
+      ],
+      "rotB": [
+        0.0,
+        -0.0,
+        1.91986
+      ],
+      "scaleB": [
+        1.3,
+        1.3,
+        1.3
+      ]
+    },
+    {
+      "name": "River_Pine_03",
+      "prefab": "Prefab_SnowPine",
+      "locB": [
+        -20.8,
+        1.6,
+        0.38
+      ],
+      "rotB": [
+        0.0,
+        -0.0,
+        1.13446
+      ],
+      "scaleB": [
+        1.2,
+        1.2,
+        1.2
+      ]
+    },
+    {
+      "name": "River_Pine_04",
+      "prefab": "Prefab_SnowPine",
+      "locB": [
+        -21.4,
+        12.6,
+        0.38
+      ],
+      "rotB": [
+        0.0,
+        -0.0,
+        2.70526
+      ],
+      "scaleB": [
+        1.28,
+        1.28,
+        1.28
+      ]
+    },
+    {
+      "name": "River_Pine_05",
+      "prefab": "Prefab_SnowPine",
+      "locB": [
+        14.8,
+        -9.5,
+        0.38
+      ],
+      "rotB": [
+        0.0,
+        -0.0,
+        0.73304
+      ],
+      "scaleB": [
+        1.1,
+        1.1,
+        1.1
+      ]
+    },
+    {
+      "name": "River_Pine_06",
+      "prefab": "Prefab_SnowPine",
+      "locB": [
+        15.2,
+        2.4,
+        0.38
+      ],
+      "rotB": [
+        0.0,
+        -0.0,
+        2.23402
+      ],
+      "scaleB": [
+        1.08,
+        1.08,
+        1.08
+      ]
+    },
+    {
+      "name": "River_Pine_07",
+      "prefab": "Prefab_SnowPine",
+      "locB": [
+        14.6,
+        11.4,
+        0.38
+      ],
+      "rotB": [
+        0.0,
+        -0.0,
+        -2.79253
+      ],
+      "scaleB": [
+        1.12,
+        1.12,
+        1.12
+      ]
+    },
+    {
+      "name": "River_Rail_Far_01",
+      "prefab": "Prefab_BridgeRailing",
+      "locB": [
+        -5.02,
+        -12.25,
+        0.08
+      ],
+      "rotB": [
+        0.0,
+        -0.0,
+        0.0
+      ],
+      "scaleB": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "name": "River_Rail_Far_02",
+      "prefab": "Prefab_BridgeRailing",
+      "locB": [
+        -5.02,
+        -8.75,
+        0.08
+      ],
+      "rotB": [
+        0.0,
+        -0.0,
+        0.0
+      ],
+      "scaleB": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "name": "River_Rail_Far_03",
+      "prefab": "Prefab_BridgeRailing",
+      "locB": [
+        -5.02,
+        -5.25,
+        0.08
+      ],
+      "rotB": [
+        0.0,
+        -0.0,
+        0.0
+      ],
+      "scaleB": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "name": "River_Rail_Far_04",
+      "prefab": "Prefab_BridgeRailing",
+      "locB": [
+        -5.02,
+        -1.75,
+        0.08
+      ],
+      "rotB": [
+        0.0,
+        -0.0,
+        0.0
+      ],
+      "scaleB": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "name": "River_Rail_Far_05",
+      "prefab": "Prefab_BridgeRailing",
+      "locB": [
+        -5.02,
+        1.75,
+        0.08
+      ],
+      "rotB": [
+        0.0,
+        -0.0,
+        0.0
+      ],
+      "scaleB": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "name": "River_Rail_Far_06",
+      "prefab": "Prefab_BridgeRailing",
+      "locB": [
+        -5.02,
+        5.25,
+        0.08
+      ],
+      "rotB": [
+        0.0,
+        -0.0,
+        0.0
+      ],
+      "scaleB": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "name": "River_Rail_Far_07",
+      "prefab": "Prefab_BridgeRailing",
+      "locB": [
+        -5.02,
+        8.75,
+        0.08
+      ],
+      "rotB": [
+        0.0,
+        -0.0,
+        0.0
+      ],
+      "scaleB": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "name": "River_Rail_Far_08",
+      "prefab": "Prefab_BridgeRailing",
+      "locB": [
+        -5.02,
+        12.25,
+        0.08
+      ],
+      "rotB": [
+        0.0,
+        -0.0,
+        0.0
+      ],
+      "scaleB": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "name": "River_Rail_Near_01",
+      "prefab": "Prefab_BridgeRailing",
+      "locB": [
+        5.02,
+        -12.25,
+        0.08
+      ],
+      "rotB": [
+        0.0,
+        -0.0,
+        -3.14159
+      ],
+      "scaleB": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "name": "River_Rail_Near_02",
+      "prefab": "Prefab_BridgeRailing",
+      "locB": [
+        5.02,
+        -8.75,
+        0.08
+      ],
+      "rotB": [
+        0.0,
+        -0.0,
+        -3.14159
+      ],
+      "scaleB": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "name": "River_Rail_Near_03",
+      "prefab": "Prefab_BridgeRailing",
+      "locB": [
+        5.02,
+        -5.25,
+        0.08
+      ],
+      "rotB": [
+        0.0,
+        -0.0,
+        -3.14159
+      ],
+      "scaleB": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "name": "River_Rail_Near_04",
+      "prefab": "Prefab_BridgeRailing",
+      "locB": [
+        5.02,
+        -1.75,
+        0.08
+      ],
+      "rotB": [
+        0.0,
+        -0.0,
+        -3.14159
+      ],
+      "scaleB": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "name": "River_Rail_Near_05",
+      "prefab": "Prefab_BridgeRailing",
+      "locB": [
+        5.02,
+        1.75,
+        0.08
+      ],
+      "rotB": [
+        0.0,
+        -0.0,
+        -3.14159
+      ],
+      "scaleB": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "name": "River_Rail_Near_06",
+      "prefab": "Prefab_BridgeRailing",
+      "locB": [
+        5.02,
+        5.25,
+        0.08
+      ],
+      "rotB": [
+        0.0,
+        -0.0,
+        -3.14159
+      ],
+      "scaleB": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "name": "River_Rail_Near_07",
+      "prefab": "Prefab_BridgeRailing",
+      "locB": [
+        5.02,
+        8.75,
+        0.08
+      ],
+      "rotB": [
+        0.0,
+        -0.0,
+        -3.14159
+      ],
+      "scaleB": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "name": "River_Rail_Near_08",
+      "prefab": "Prefab_BridgeRailing",
+      "locB": [
+        5.02,
+        12.25,
+        0.08
+      ],
+      "rotB": [
+        0.0,
+        -0.0,
+        -3.14159
+      ],
+      "scaleB": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "name": "River_RamenYatai_01",
+      "prefab": "Prefab_RamenYatai",
+      "locB": [
+        -17.8,
+        -8.8,
+        0.38
+      ],
+      "rotB": [
+        0.0,
+        -0.0,
+        0.10472
+      ],
+      "scaleB": [
+        1.18,
+        1.18,
+        1.18
+      ]
+    },
+    {
+      "name": "River_Vending_01",
+      "prefab": "Prefab_RiverVending",
+      "locB": [
+        -17.6,
+        5.2,
+        0.38
+      ],
+      "rotB": [
+        0.0,
+        -0.0,
+        0.0
+      ],
+      "scaleB": [
+        1.12,
+        1.12,
+        1.12
+      ]
+    }
+  ]
+}

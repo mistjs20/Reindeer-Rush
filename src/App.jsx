@@ -4,6 +4,7 @@ import * as THREE from 'three'
 import { ModelShowcaseScene } from './scenes/ModelShowcaseScene'
 import { ShowcaseHUD } from './components/ui/ShowcaseHUD'
 import { FpsCounter } from './components/ui/FpsCounter'
+import { pickRandomNextBiome } from './config/environments/biomes'
 
 const DEG2RAD = Math.PI / 180
 const RAD2DEG = 180 / Math.PI
@@ -78,6 +79,9 @@ function App() {
   const [obstaclesEnabled, setObstaclesEnabled] = useState(true)
   const [showBuildings, setShowBuildings] = useState(true)
   const [showTrafficLights, setShowTrafficLights] = useState(true)
+  const [activeBiome, setActiveBiome] = useState('city')
+  const [autoCycleBiomes, setAutoCycleBiomes] = useState(true)
+  const [biomeCommand, setBiomeCommand] = useState({ type: 'immediate', biome: 'city', seq: 0 })
   const [cameraState, setCameraState] = useState(createDefaultCameraState)
   const [laneCameraEnabled, setLaneCameraEnabled] = useState(true)
   const [lightState, setLightState] = useState(createDefaultLightState)
@@ -215,6 +219,26 @@ function App() {
     })
   }, [])
 
+  const handleSelectBiome = useCallback((biomeId) => {
+    setActiveBiome(biomeId)
+    setBiomeCommand((prev) => ({
+      type: 'immediate',
+      biome: biomeId,
+      seq: prev.seq + 1,
+    }))
+  }, [])
+
+  const handleStreamNextBiome = useCallback(() => {
+    setBiomeCommand((prev) => {
+      const nextId = pickRandomNextBiome(activeBiome)
+      return {
+        type: 'stream',
+        biome: nextId,
+        seq: prev.seq + 1,
+      }
+    })
+  }, [activeBiome])
+
   const handleCameraReset = useCallback(() => {
     setLaneCameraEnabled(true)
     setCameraState((prev) => ({
@@ -258,6 +282,9 @@ function App() {
           obstaclesEnabled={obstaclesEnabled}
           showBuildings={showBuildings}
           showTrafficLights={showTrafficLights}
+          autoCycleBiomes={autoCycleBiomes}
+          biomeCommand={biomeCommand}
+          onActiveBiomeChange={setActiveBiome}
           cartLaneState={cartLaneState}
           santaLaneState={santaLaneState}
           santaHitSeq={santaStats.hitSeq}
@@ -291,6 +318,11 @@ function App() {
         onToggleBuildings={() => setShowBuildings((v) => !v)}
         showTrafficLights={showTrafficLights}
         onToggleTrafficLights={() => setShowTrafficLights((v) => !v)}
+        activeBiome={activeBiome}
+        autoCycleBiomes={autoCycleBiomes}
+        onToggleAutoCycleBiomes={() => setAutoCycleBiomes((v) => !v)}
+        onSelectBiome={handleSelectBiome}
+        onStreamNextBiome={handleStreamNextBiome}
         santaLaneIndex={santaLaneState.index}
         cartLaneIndex={cartLaneState.index}
         santaStats={santaStats}

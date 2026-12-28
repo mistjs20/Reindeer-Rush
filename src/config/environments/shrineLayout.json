@@ -1,0 +1,789 @@
+{
+  "biome": "shrine",
+  "tileLength": 28.0,
+  "roadHalfWidth": 4.875,
+  "slope": -0.105,
+  "prefabCount": 9,
+  "instanceCount": 41,
+  "instances": [
+    {
+      "name": "Shrine_Banner_Far_01",
+      "prefab": "Prefab_ShrineBanner",
+      "locB": [
+        -7.35,
+        -8.8,
+        -0.784
+      ],
+      "rotB": [
+        0.0,
+        -0.0,
+        0.13963
+      ],
+      "scaleB": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "name": "Shrine_Banner_Far_02",
+      "prefab": "Prefab_ShrineBanner",
+      "locB": [
+        -7.35,
+        5.2,
+        0.686
+      ],
+      "rotB": [
+        0.0,
+        0.0,
+        -0.10472
+      ],
+      "scaleB": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "name": "Shrine_Banner_Near_01",
+      "prefab": "Prefab_ShrineBanner",
+      "locB": [
+        7.45,
+        -5.2,
+        -0.406
+      ],
+      "rotB": [
+        0.0,
+        -0.0,
+        3.03687
+      ],
+      "scaleB": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "name": "Shrine_Fence_Far_01",
+      "prefab": "Prefab_TamagakiFence",
+      "locB": [
+        -8.35,
+        -12.0,
+        -1.12
+      ],
+      "rotB": [
+        0.0,
+        -0.0,
+        0.0
+      ],
+      "scaleB": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "name": "Shrine_Fence_Far_02",
+      "prefab": "Prefab_TamagakiFence",
+      "locB": [
+        -8.35,
+        -5.0,
+        -0.385
+      ],
+      "rotB": [
+        0.0,
+        -0.0,
+        0.0
+      ],
+      "scaleB": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "name": "Shrine_Fence_Far_03",
+      "prefab": "Prefab_TamagakiFence",
+      "locB": [
+        -8.35,
+        2.0,
+        0.35
+      ],
+      "rotB": [
+        0.0,
+        -0.0,
+        0.0
+      ],
+      "scaleB": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "name": "Shrine_Fence_Far_04",
+      "prefab": "Prefab_TamagakiFence",
+      "locB": [
+        -8.35,
+        9.0,
+        1.085
+      ],
+      "rotB": [
+        0.0,
+        -0.0,
+        0.0
+      ],
+      "scaleB": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "name": "Shrine_Fence_Near_01",
+      "prefab": "Prefab_TamagakiFence",
+      "locB": [
+        7.95,
+        -11.8,
+        -1.099
+      ],
+      "rotB": [
+        0.0,
+        -0.0,
+        0.0
+      ],
+      "scaleB": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "name": "Shrine_Fence_Near_02",
+      "prefab": "Prefab_TamagakiFence",
+      "locB": [
+        7.95,
+        -1.8,
+        -0.049
+      ],
+      "rotB": [
+        0.0,
+        -0.0,
+        0.0
+      ],
+      "scaleB": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "name": "Shrine_Fence_Near_03",
+      "prefab": "Prefab_TamagakiFence",
+      "locB": [
+        7.95,
+        5.2,
+        0.686
+      ],
+      "rotB": [
+        0.0,
+        -0.0,
+        0.0
+      ],
+      "scaleB": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "name": "Shrine_Fence_Near_04",
+      "prefab": "Prefab_TamagakiFence",
+      "locB": [
+        7.95,
+        12.2,
+        1.421
+      ],
+      "rotB": [
+        0.0,
+        -0.0,
+        0.0
+      ],
+      "scaleB": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "name": "Shrine_Kitsune_Far_01",
+      "prefab": "Prefab_KitsuneFox",
+      "locB": [
+        -6.75,
+        -7.0,
+        -0.595
+      ],
+      "rotB": [
+        0.0,
+        0.0,
+        -0.24435
+      ],
+      "scaleB": [
+        1.05,
+        1.05,
+        1.05
+      ]
+    },
+    {
+      "name": "Shrine_Kitsune_Far_02",
+      "prefab": "Prefab_KitsuneFox",
+      "locB": [
+        -6.75,
+        7.0,
+        0.875
+      ],
+      "rotB": [
+        0.0,
+        -0.0,
+        0.20944
+      ],
+      "scaleB": [
+        1.02,
+        1.02,
+        1.02
+      ]
+    },
+    {
+      "name": "Shrine_Kitsune_Near_01",
+      "prefab": "Prefab_KitsuneFox",
+      "locB": [
+        6.75,
+        -7.0,
+        -0.595
+      ],
+      "rotB": [
+        0.0,
+        -0.0,
+        -2.89725
+      ],
+      "scaleB": [
+        1.05,
+        1.05,
+        1.05
+      ]
+    },
+    {
+      "name": "Shrine_OfferingBox_01",
+      "prefab": "Prefab_OfferingBox",
+      "locB": [
+        -6.25,
+        -4.6,
+        -0.343
+      ],
+      "rotB": [
+        0.0,
+        -0.0,
+        0.13963
+      ],
+      "scaleB": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "name": "Shrine_OfferingBox_02",
+      "prefab": "Prefab_OfferingBox",
+      "locB": [
+        6.35,
+        -9.2,
+        -0.826
+      ],
+      "rotB": [
+        0.0,
+        -0.0,
+        -3.14159
+      ],
+      "scaleB": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "name": "Shrine_Pine_01",
+      "prefab": "Prefab_SnowPine",
+      "locB": [
+        -9.6,
+        -12.8,
+        -1.204
+      ],
+      "rotB": [
+        0.0,
+        -0.0,
+        0.38397
+      ],
+      "scaleB": [
+        1.06,
+        1.06,
+        1.06
+      ]
+    },
+    {
+      "name": "Shrine_Pine_02",
+      "prefab": "Prefab_SnowPine",
+      "locB": [
+        -10.4,
+        -8.2,
+        -0.721
+      ],
+      "rotB": [
+        0.0,
+        -0.0,
+        1.48353
+      ],
+      "scaleB": [
+        1.18,
+        1.18,
+        1.18
+      ]
+    },
+    {
+      "name": "Shrine_Pine_03",
+      "prefab": "Prefab_SnowPine",
+      "locB": [
+        -9.4,
+        -3.6,
+        -0.238
+      ],
+      "rotB": [
+        0.0,
+        -0.0,
+        2.44346
+      ],
+      "scaleB": [
+        1.02,
+        1.02,
+        1.02
+      ]
+    },
+    {
+      "name": "Shrine_Pine_04",
+      "prefab": "Prefab_SnowPine",
+      "locB": [
+        -10.8,
+        1.2,
+        0.266
+      ],
+      "rotB": [
+        0.0,
+        -0.0,
+        0.73304
+      ],
+      "scaleB": [
+        1.22,
+        1.22,
+        1.22
+      ]
+    },
+    {
+      "name": "Shrine_Pine_05",
+      "prefab": "Prefab_SnowPine",
+      "locB": [
+        -9.6,
+        5.8,
+        0.749
+      ],
+      "rotB": [
+        0.0,
+        -0.0,
+        2.00713
+      ],
+      "scaleB": [
+        1.08,
+        1.08,
+        1.08
+      ]
+    },
+    {
+      "name": "Shrine_Pine_06",
+      "prefab": "Prefab_SnowPine",
+      "locB": [
+        -10.5,
+        10.4,
+        1.232
+      ],
+      "rotB": [
+        0.0,
+        -0.0,
+        3.10669
+      ],
+      "scaleB": [
+        1.16,
+        1.16,
+        1.16
+      ]
+    },
+    {
+      "name": "Shrine_Pine_07",
+      "prefab": "Prefab_SnowPine",
+      "locB": [
+        -13.8,
+        -10.8,
+        -0.994
+      ],
+      "rotB": [
+        0.0,
+        -0.0,
+        1.0472
+      ],
+      "scaleB": [
+        1.28,
+        1.28,
+        1.28
+      ]
+    },
+    {
+      "name": "Shrine_Pine_08",
+      "prefab": "Prefab_SnowPine",
+      "locB": [
+        -14.2,
+        -5.2,
+        -0.406
+      ],
+      "rotB": [
+        0.0,
+        -0.0,
+        2.18166
+      ],
+      "scaleB": [
+        1.32,
+        1.32,
+        1.32
+      ]
+    },
+    {
+      "name": "Shrine_Pine_09",
+      "prefab": "Prefab_SnowPine",
+      "locB": [
+        -13.6,
+        0.4,
+        0.182
+      ],
+      "rotB": [
+        0.0,
+        -0.0,
+        0.2618
+      ],
+      "scaleB": [
+        1.24,
+        1.24,
+        1.24
+      ]
+    },
+    {
+      "name": "Shrine_Pine_10",
+      "prefab": "Prefab_SnowPine",
+      "locB": [
+        -14.4,
+        6.2,
+        0.791
+      ],
+      "rotB": [
+        0.0,
+        -0.0,
+        1.65806
+      ],
+      "scaleB": [
+        1.3,
+        1.3,
+        1.3
+      ]
+    },
+    {
+      "name": "Shrine_Pine_11",
+      "prefab": "Prefab_SnowPine",
+      "locB": [
+        -13.8,
+        12.2,
+        1.421
+      ],
+      "rotB": [
+        0.0,
+        -0.0,
+        2.87979
+      ],
+      "scaleB": [
+        1.26,
+        1.26,
+        1.26
+      ]
+    },
+    {
+      "name": "Shrine_Pine_12",
+      "prefab": "Prefab_SnowPine",
+      "locB": [
+        12.6,
+        -11.4,
+        -1.057
+      ],
+      "rotB": [
+        0.0,
+        -0.0,
+        0.61087
+      ],
+      "scaleB": [
+        1.12,
+        1.12,
+        1.12
+      ]
+    },
+    {
+      "name": "Shrine_Pine_13",
+      "prefab": "Prefab_SnowPine",
+      "locB": [
+        13.2,
+        -4.8,
+        -0.364
+      ],
+      "rotB": [
+        0.0,
+        -0.0,
+        2.05949
+      ],
+      "scaleB": [
+        1.16,
+        1.16,
+        1.16
+      ]
+    },
+    {
+      "name": "Shrine_Pine_14",
+      "prefab": "Prefab_SnowPine",
+      "locB": [
+        12.8,
+        2.4,
+        0.392
+      ],
+      "rotB": [
+        0.0,
+        -0.0,
+        -2.87979
+      ],
+      "scaleB": [
+        1.1,
+        1.1,
+        1.1
+      ]
+    },
+    {
+      "name": "Shrine_Pine_15",
+      "prefab": "Prefab_SnowPine",
+      "locB": [
+        13.0,
+        9.8,
+        1.169
+      ],
+      "rotB": [
+        0.0,
+        -0.0,
+        1.25664
+      ],
+      "scaleB": [
+        1.18,
+        1.18,
+        1.18
+      ]
+    },
+    {
+      "name": "Shrine_RoadTile_01",
+      "prefab": "Prefab_ShrineRoadTile",
+      "locB": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "rotB": [
+        0.0,
+        -0.0,
+        0.0
+      ],
+      "scaleB": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "name": "Shrine_StoneLantern_Far_01",
+      "prefab": "Prefab_LowStoneLantern",
+      "locB": [
+        -6.6,
+        -10.6,
+        -0.973
+      ],
+      "rotB": [
+        0.0,
+        -0.0,
+        0.0
+      ],
+      "scaleB": [
+        0.82,
+        0.82,
+        0.82
+      ]
+    },
+    {
+      "name": "Shrine_StoneLantern_Near_01",
+      "prefab": "Prefab_LowStoneLantern",
+      "locB": [
+        6.5,
+        -3.2,
+        -0.196
+      ],
+      "rotB": [
+        0.0,
+        -0.0,
+        -3.14159
+      ],
+      "scaleB": [
+        0.8,
+        0.8,
+        0.8
+      ]
+    },
+    {
+      "name": "Shrine_StoneLantern_Near_02",
+      "prefab": "Prefab_LowStoneLantern",
+      "locB": [
+        6.5,
+        10.6,
+        1.253
+      ],
+      "rotB": [
+        0.0,
+        -0.0,
+        -3.14159
+      ],
+      "scaleB": [
+        0.82,
+        0.82,
+        0.82
+      ]
+    },
+    {
+      "name": "Shrine_Torii_01",
+      "prefab": "Prefab_ToriiGate",
+      "locB": [
+        0.0,
+        -10.5,
+        -1.1025
+      ],
+      "rotB": [
+        0.0,
+        -0.0,
+        0.0
+      ],
+      "scaleB": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "name": "Shrine_Torii_02",
+      "prefab": "Prefab_ToriiGate",
+      "locB": [
+        0.0,
+        -3.5,
+        -0.3675
+      ],
+      "rotB": [
+        0.0,
+        -0.0,
+        0.0
+      ],
+      "scaleB": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "name": "Shrine_Torii_03",
+      "prefab": "Prefab_ToriiGate",
+      "locB": [
+        0.0,
+        3.5,
+        0.3675
+      ],
+      "rotB": [
+        0.0,
+        -0.0,
+        0.0
+      ],
+      "scaleB": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "name": "Shrine_Torii_04",
+      "prefab": "Prefab_ToriiGate",
+      "locB": [
+        0.0,
+        10.5,
+        1.1025
+      ],
+      "rotB": [
+        0.0,
+        -0.0,
+        0.0
+      ],
+      "scaleB": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "name": "Shrine_WoodLantern_Far_01",
+      "prefab": "Prefab_WoodenToroLantern",
+      "locB": [
+        -6.65,
+        -0.2,
+        0.119
+      ],
+      "rotB": [
+        0.0,
+        -0.0,
+        0.10472
+      ],
+      "scaleB": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "name": "Shrine_WoodLantern_Far_02",
+      "prefab": "Prefab_WoodenToroLantern",
+      "locB": [
+        -6.65,
+        13.0,
+        1.505
+      ],
+      "rotB": [
+        0.0,
+        0.0,
+        -0.13963
+      ],
+      "scaleB": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    }
+  ]
+}

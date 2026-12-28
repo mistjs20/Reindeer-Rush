@@ -4,11 +4,11 @@ import { useAnimations, useGLTF } from '@react-three/drei'
 import * as THREE from 'three'
 import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js'
 import { ASSETS, DRACO_DECODER_PATH } from '../../config/assets'
-import environmentLayout from '../../config/environmentLayout.json'
+import { sampleRoadProfile, SHARED_ROAD_HALF_WIDTH } from '../../config/environments/biomes'
 import { applyToonMaterials } from '../../utils/toonMaterial'
 
 // Exact lane spacing matched to the 3-lane road (9.75m total -> 3.25m per lane)
-const LANE_WIDTH = ((environmentLayout.roadHalfWidth || 4.875) * 2) / 3
+const LANE_WIDTH = (SHARED_ROAD_HALF_WIDTH * 2) / 3
 
 // Smooth, natural, weighty arcade lane-change spring (~0.60s graceful crossing across 3.25m!)
 const SANTA_STIFFNESS = 52.0
@@ -71,6 +71,7 @@ export function SantaModel({
   enableLaneControl = false,
   hitSeq = 0,
   santaPhysicsRef = null,
+  roadProfileRef = null,
   position = [0, 0, 0],
   ...props
 }) {
@@ -199,6 +200,8 @@ export function SantaModel({
     velX: 0,
     yawSmooth: 0,
     bankSmooth: 0,
+    slopePitchSmooth: 0,
+    roadSample: { y: 0, slope: 0, biomeId: 'city' },
   })
 
   useFrame((_, rawDelta) => {
@@ -264,12 +267,22 @@ export function SantaModel({
     const hitBounceY = hitT > 0 ? Math.sin(hitT * Math.PI) * 0.12 : 0
     const hitPushZ = hitT > 0 ? -Math.sin(hitT * Math.PI) * 0.28 : 0
 
-    grp.position.set(p.x, baseY + hitBounceY, baseZ + hitPushZ)
+    let roadY = 0
+    let targetSlopePitch = 0
+    if (roadProfileRef?.current) {
+      const rs = sampleRoadProfile(roadProfileRef.current, baseZ + hitPushZ, p.roadSample)
+      roadY = rs.y
+      // Slight natural forward downhill lean as Santa runs down the stone shrine steps
+      targetSlopePitch = Math.atan(-rs.slope) * 0.65
+    }
+    p.slopePitchSmooth += (targetSlopePitch - p.slopePitchSmooth) * Math.min(1, Math.min(rawDelta, 0.05) * 10.0)
+
+    grp.position.set(p.x, baseY + roadY + hitBounceY, baseZ + hitPushZ)
     grp.rotation.set(0, p.yawSmooth, 0)
 
     const tiltGrp = bodyTiltRef.current
     if (tiltGrp) {
-      tiltGrp.rotation.set(hitPitch, 0, p.bankSmooth)
+      tiltGrp.rotation.set(p.slopePitchSmooth + hitPitch, 0, p.bankSmooth)
       tiltGrp.visible = hitT <= 0 || Math.floor(hitT * 10) % 2 === 0
     }
 

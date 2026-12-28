@@ -1,6 +1,8 @@
 {
+  "biome": "city",
   "tileLength": 28.0,
   "roadHalfWidth": 4.875,
+  "slope": 0.0,
   "prefabCount": 19,
   "instanceCount": 63,
   "instances": [

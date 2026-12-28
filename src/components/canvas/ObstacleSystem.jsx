@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
-import environmentLayout from '../../config/environmentLayout.json'
+import { sampleRoadProfile, SHARED_ROAD_HALF_WIDTH } from '../../config/environments/biomes'
 import { getObstacleCubeMaterials } from '../../utils/toonMaterial'
 
-const LANE_WIDTH = ((environmentLayout.roadHalfWidth || 4.875) * 2) / 3
+const LANE_WIDTH = (SHARED_ROAD_HALF_WIDTH * 2) / 3
 const LANES = [-1, 0, 1]
 
 const POOL_SIZE = 16
@@ -103,6 +103,7 @@ export function ObstacleSystem({
   cartLaneIndex = 0,
   cartPhysicsRef = null,
   santaPhysicsRef = null,
+  roadProfileRef = null,
   onCartAutoLaneChange = null,
   onSantaHit = null,
   onSantaDodged = null,
@@ -152,6 +153,7 @@ export function ObstacleSystem({
         euler: new THREE.Euler(0, 0, 0, 'XYZ'),
         scale: new THREE.Vector3(),
         mat4: new THREE.Matrix4(),
+        roadSample: { y: 0, slope: 0, biomeId: 'city' },
       }
     }
 
@@ -247,8 +249,11 @@ export function ObstacleSystem({
         o.z += (o.velZ - speed) * dt
         o.rotX += 5.5 * dt
         o.rotZ += (o.velX >= 0 ? -4.8 : 4.8) * dt
-        if (o.y < CUBE_HALF * 0.65) {
-          o.y = CUBE_HALF * 0.65
+        const roadAtO = roadProfileRef?.current
+          ? sampleRoadProfile(roadProfileRef.current, o.z, s.roadSample).y
+          : 0
+        if (o.y < roadAtO + CUBE_HALF * 0.65) {
+          o.y = roadAtO + CUBE_HALF * 0.65
           o.velY = Math.abs(o.velY) * 0.25
         }
         const fade = Math.max(0, 1 - o.knockAge / 0.75)
@@ -307,10 +312,23 @@ export function ObstacleSystem({
         }
       }
 
-      // Smooth fade-in scale far down the street so cubes emerge gracefully from the fog
+      // Smooth fade-in scale far down the street + exact downhill Shrine step grounding & pitch!
       const enterScale = THREE.MathUtils.clamp((SPAWN_Z - o.z) / 2.2, 0.01, 1.0)
-      s.pos.set(o.x, o.y * enterScale, o.z)
-      s.quat.identity()
+      let roadY = 0
+      let pitchX = 0
+      if (roadProfileRef?.current) {
+        const rs = sampleRoadProfile(roadProfileRef.current, o.z, s.roadSample)
+        roadY = rs.y
+        pitchX = Math.atan(-rs.slope)
+      }
+      o.y = roadY + CUBE_HALF
+      s.pos.set(o.x, roadY + CUBE_HALF * enterScale, o.z)
+      if (Math.abs(pitchX) > 1e-4) {
+        s.euler.set(pitchX, 0, 0)
+        s.quat.setFromEuler(s.euler)
+      } else {
+        s.quat.identity()
+      }
       s.scale.setScalar(enterScale)
       s.mat4.compose(s.pos, s.quat, s.scale)
       bodyInst.setMatrixAt(i, s.mat4)

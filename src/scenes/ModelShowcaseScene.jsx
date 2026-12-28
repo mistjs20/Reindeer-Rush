@@ -1,6 +1,8 @@
-import { Suspense, useCallback, useEffect, useRef } from 'react'
+import { Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
 import { ContactShadows, OrbitControls } from '@react-three/drei'
+import { createRoadProfile } from '../config/environments/biomes'
+import { AuroraSky } from '../components/canvas/AuroraSky'
 import { EnvironmentModel } from '../components/canvas/EnvironmentModel'
 import { FallingGiftsSystem } from '../components/canvas/FallingGiftsSystem'
 import { ObstacleSystem } from '../components/canvas/ObstacleSystem'
@@ -433,11 +435,38 @@ function CameraRig({
   )
 }
 
+function SlopeContactShadows({ roadProfileRef, cartZ = 0.6 }) {
+  const grpRef = useRef(null)
+  const pitchRef = useRef(0)
+
+  useFrame((_, rawDelta) => {
+    const grp = grpRef.current
+    if (!grp) return
+    const slope = roadProfileRef?.current ? roadProfileRef.current.cartSlope : 0
+    const targetPitch = Math.atan(-slope)
+    pitchRef.current += (targetPitch - pitchRef.current) * Math.min(1, Math.min(rawDelta, 0.05) * 10.0)
+    grp.rotation.x = pitchRef.current
+  })
+
+  return (
+    <group ref={grpRef} position={[0, 0.008, cartZ]}>
+      <ContactShadows
+        position={[0, 0, -cartZ]}
+        opacity={0.46}
+        scale={20}
+        blur={1.9}
+        far={3.6}
+        color="#050916"
+      />
+    </group>
+  )
+}
+
 /**
  * Preview scene showcasing all individual Draco GLB models (`santa.glb`,
- * `grinch.glb`, `reindeer-sleigh.glb`, `environment.glb`, `gift.glb`) with
- * our Blender-matched toon shader, endless Japanese winter night street,
- * GPU snowfall, and speed-reactive falling gifts system.
+ * `grinch.glb`, `reindeer-sleigh.glb`, `gift.glb`) plus modular multi-biome
+ * streaming environments (`city`, `bamboo`, `river`, downhill `shrine`) with
+ * our Blender-matched toon shader, GPU snowfall, aurora sky, and falling gifts.
  */
 export function ModelShowcaseScene({
   mode = 'chase',
@@ -450,6 +479,9 @@ export function ModelShowcaseScene({
   obstaclesEnabled = true,
   showBuildings = true,
   showTrafficLights = true,
+  autoCycleBiomes = true,
+  biomeCommand = null,
+  onActiveBiomeChange = null,
   cartLaneState = null,
   santaLaneState = null,
   santaHitSeq = 0,
@@ -462,6 +494,8 @@ export function ModelShowcaseScene({
   onCameraOrbitSync = null,
 }) {
   const dropAnchorRef = useRef(null)
+  const [initialRoadProfile] = useState(createRoadProfile)
+  const roadProfileRef = useRef(initialRoadProfile)
   const lanePhysicsRef = useRef({
     x: 0,
     z: cartZ,
@@ -482,6 +516,7 @@ export function ModelShowcaseScene({
   }, [])
   const showSleigh = mode === 'chase' || mode === 'separated' || mode === 'sleigh'
   const scrollStreet = mode === 'chase' || mode === 'sleigh' || mode === 'santa'
+  const activeCartZ = mode === 'chase' ? cartZ : 0
   const lightPos = lightState?.pos || [-14.0, 15.25, 17.25]
   const lightIntensity = lightState?.intensity ?? 1.2
   const antlerShadow = lightState?.antlerShadow ?? false
@@ -489,9 +524,12 @@ export function ModelShowcaseScene({
 
   return (
     <>
-      {/* Cozy midnight winter sky & atmospheric fog matching the Yuki Mart reference */}
+      {/* Cozy midnight winter sky & atmospheric fog matching the reference art */}
       <color attach="background" args={['#0d142a']} />
-      <fog attach="fog" args={['#0d142a', 24, 68]} />
+      <fog attach="fog" args={['#0d142a', 26, 74]} />
+
+      {/* Dreamy emerald & magenta Aurora Borealis glowing softly in the sky over the Torii Shrine */}
+      <AuroraSky roadProfileRef={roadProfileRef} playing={playing} timeScale={timeScale} />
 
       {/* Nighttime highlight light (moonlight/streetlamp edge highlight without harsh sun cast shadows) */}
       <hemisphereLight args={['#94b8f2', '#263454', 0.88]} />
@@ -512,15 +550,8 @@ export function ModelShowcaseScene({
         shadow-radius={1.8}
       />
 
-      {/* Soft grounded night contact shadow directly beneath hooves, runners & Santa (no sun streaks!) */}
-      <ContactShadows
-        position={[0, 0.004, 0]}
-        opacity={0.46}
-        scale={20}
-        blur={1.9}
-        far={3.2}
-        color="#050916"
-      />
+      {/* Soft grounded night contact shadow tilting flush with flat roads AND the downhill Shrine steps */}
+      <SlopeContactShadows roadProfileRef={roadProfileRef} cartZ={activeCartZ} />
 
       <WinterSnowfall playing={playing} cartSpeed={scrollStreet ? cartSpeed : 1.2} timeScale={timeScale} />
 
@@ -530,8 +561,13 @@ export function ModelShowcaseScene({
           scrolling={scrollStreet}
           cartSpeed={cartSpeed}
           timeScale={timeScale}
+          cartZ={activeCartZ}
           showBuildings={showBuildings}
           showTrafficLights={showTrafficLights}
+          autoCycleBiomes={autoCycleBiomes}
+          biomeCommand={biomeCommand}
+          roadProfileRef={roadProfileRef}
+          onActiveBiomeChange={onActiveBiomeChange}
         />
 
         {mode === 'chase' && (
@@ -545,6 +581,7 @@ export function ModelShowcaseScene({
               enableLaneControl
               antlerCastShadow={antlerShadow}
               lanePhysicsRef={lanePhysicsRef}
+              roadProfileRef={roadProfileRef}
               onDropAnchorReady={handleDropAnchorReady}
               position={[0, 0, cartZ]}
             >
@@ -564,6 +601,7 @@ export function ModelShowcaseScene({
               enableLaneControl
               hitSeq={santaHitSeq}
               santaPhysicsRef={santaPhysicsRef}
+              roadProfileRef={roadProfileRef}
               position={[-0.05, 0, Number((cartZ - santaDistance).toFixed(3))]}
             />
           </group>
@@ -572,7 +610,7 @@ export function ModelShowcaseScene({
         {mode === 'separated' && (
           <group>
             {/* Individual standalone lineup proving all 3 models are decoupled for intro & levels */}
-            <SantaModel playing={playing} timeScale={timeScale} position={[-2.6, 0, 0]} />
+            <SantaModel playing={playing} timeScale={timeScale} roadProfileRef={roadProfileRef} position={[-2.6, 0, 0]} />
             <GrinchModel
               playing={playing}
               timeScale={timeScale}
@@ -582,6 +620,7 @@ export function ModelShowcaseScene({
               playing={playing}
               timeScale={timeScale}
               antlerCastShadow={antlerShadow}
+              roadProfileRef={roadProfileRef}
               onDropAnchorReady={handleDropAnchorReady}
               position={[0, 0, 0]}
             />
@@ -597,6 +636,7 @@ export function ModelShowcaseScene({
             enableLaneControl
             hitSeq={santaHitSeq}
             santaPhysicsRef={santaPhysicsRef}
+            roadProfileRef={roadProfileRef}
             position={[0, 0, 0]}
           />
         )}
@@ -618,6 +658,7 @@ export function ModelShowcaseScene({
             enableLaneControl
             antlerCastShadow={antlerShadow}
             lanePhysicsRef={lanePhysicsRef}
+            roadProfileRef={roadProfileRef}
             onDropAnchorReady={handleDropAnchorReady}
             position={[0, 0, 0]}
           />
@@ -629,10 +670,11 @@ export function ModelShowcaseScene({
           playing={playing}
           cartSpeed={cartSpeed}
           timeScale={timeScale}
-          cartZ={mode === 'chase' ? cartZ : 0}
+          cartZ={activeCartZ}
           cartLaneIndex={cartLaneState ? cartLaneState.index : 0}
           cartPhysicsRef={lanePhysicsRef}
           santaPhysicsRef={mode === 'chase' ? santaPhysicsRef : null}
+          roadProfileRef={roadProfileRef}
           onCartAutoLaneChange={onCartAutoLaneChange}
           onSantaHit={mode === 'chase' ? onSantaHit : null}
           onSantaDodged={mode === 'chase' ? onSantaDodged : null}
@@ -643,6 +685,7 @@ export function ModelShowcaseScene({
           anchorRef={dropAnchorRef}
           lanePhysicsRef={mode === 'chase' || mode === 'sleigh' ? lanePhysicsRef : null}
           santaPhysicsRef={mode === 'chase' || mode === 'santa' ? santaPhysicsRef : null}
+          roadProfileRef={roadProfileRef}
           cartSpeed={cartSpeed}
           playing={playing}
           timeScale={timeScale}
