@@ -197,14 +197,14 @@ export function ObstacleSystem({
     const travel = speed * dt
 
     // 1. Distance-based fair wave spawning (stays rhythmically consistent at any cartSpeed!)
-    //    Skip spawning road cubes right inside a railway crossing's tracks/gates (±9.5m clear zone).
+    //    Keep the entire dedicated 28m Railway Crossing clearing (±12.5m around rails) free of cubes!
     spawnDistCountdownRef.current -= travel
     if (spawnDistCountdownRef.current <= 0) {
       const crossings = roadProfileRef?.current?.crossings
       let nearCrossing = false
       if (crossings) {
         for (let ci = 0; ci < crossings.length; ci += 1) {
-          if (Math.abs(crossings[ci].z - SPAWN_Z) < 9.5) {
+          if (Math.abs(crossings[ci].z - SPAWN_Z) < 12.5) {
             nearCrossing = true
             break
           }
@@ -305,7 +305,7 @@ export function ObstacleSystem({
       if (o.z > 9.5 && liveCrossings && liveCrossings.length > 0) {
         let overlapsCrossingZone = false
         for (let ci = 0; ci < liveCrossings.length; ci += 1) {
-          if (Math.abs(o.z - liveCrossings[ci].z) < 8.5) {
+          if (Math.abs(o.z - liveCrossings[ci].z) < 12.0) {
             overlapsCrossingZone = true
             break
           }

@@ -4,6 +4,7 @@ import bambooLayout from './bambooLayout.json'
 import riverLayout from './riverLayout.json'
 import shrineLayout from './shrineLayout.json'
 import metroLayout from './metroLayout.json'
+import crossingLayout from './crossingLayout.json'
 
 /**
  * Central registry of all modular environment biomes.
@@ -73,7 +74,22 @@ export const BIOMES = [
   },
 ]
 
-export const BIOME_MAP = Object.fromEntries(BIOMES.map((b) => [b.id, b]))
+export const CROSSING_BIOME = {
+  id: 'crossing',
+  label: 'Crossing',
+  modelUrl: ASSETS.environments.crossing,
+  layout: crossingLayout,
+  slope: 0.0,
+  tileLength: crossingLayout.tileLength || 28.0,
+  roadHalfWidth: crossingLayout.roadHalfWidth || 4.875,
+  hasAurora: false,
+  minRunTiles: 1,
+  maxRunTiles: 1,
+  isTransition: true,
+}
+
+export const ALL_BIOMES = [...BIOMES, CROSSING_BIOME]
+export const BIOME_MAP = Object.fromEntries(ALL_BIOMES.map((b) => [b.id, b]))
 export const BIOME_IDS = BIOMES.map((b) => b.id)
 
 export const SHARED_TILE_LENGTH = 28.0

@@ -13,12 +13,12 @@ const TRAIN_CLEAR_HEIGHT = 1.92 // Single Jump peaks at 1.70m (too low!); Double
 const GATE_OPEN_ANGLE = (82 * Math.PI) / 180
 const GATE_CLOSED_ANGLE = 0
 
-// Exact hinge pedestal locations matching `railway-crossing.blend` (Three.js Y-up: z = -y_blender)
+// Exact hinge pedestal locations matching `railway-crossing.blend` (spacious 4.20m gate corridor!)
 const GATE_HINGES = [
-  { x: -5.42, y: 0.78, z: -1.82, rotY: 0 },
-  { x: -5.42, y: 0.78, z: 1.82, rotY: 0 },
-  { x: 5.42, y: 0.78, z: -1.82, rotY: Math.PI },
-  { x: 5.42, y: 0.78, z: 1.82, rotY: Math.PI },
+  { x: -5.45, y: 0.78, z: -2.1, rotY: 0 },
+  { x: -5.45, y: 0.78, z: 2.1, rotY: 0 },
+  { x: 5.45, y: 0.78, z: -2.1, rotY: Math.PI },
+  { x: 5.45, y: 0.78, z: 2.1, rotY: Math.PI },
 ]
 
 /**
@@ -122,7 +122,7 @@ export function RailwayCrossingSystem({
       if (!slotGrp) continue
 
       const c = crossings[sIdx]
-      if (!c || c.z < -26 || c.z > 64) {
+      if (!c || c.z < -28 || c.z > 74) {
         slotGrp.visible = false
         continue
       }

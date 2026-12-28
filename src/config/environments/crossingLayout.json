@@ -1,0 +1,580 @@
+{
+  "biome": "crossing",
+  "tileLength": 28.0,
+  "roadHalfWidth": 4.875,
+  "slope": 0.0,
+  "prefabCount": 7,
+  "instanceCount": 30,
+  "instances": [
+    {
+      "name": "Crossing_CrossingGuardShack_06",
+      "prefab": "Prefab_CrossingGuardShack",
+      "locB": [
+        -8.6,
+        6.4,
+        0.14
+      ],
+      "rotB": [
+        0.0,
+        -0.0,
+        0.0
+      ],
+      "scaleB": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "name": "Crossing_CrossingGuardrail_02",
+      "prefab": "Prefab_CrossingGuardrail",
+      "locB": [
+        -5.15,
+        -9.4,
+        0.14
+      ],
+      "rotB": [
+        0.0,
+        -0.0,
+        0.0
+      ],
+      "scaleB": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "name": "Crossing_CrossingGuardrail_03",
+      "prefab": "Prefab_CrossingGuardrail",
+      "locB": [
+        -5.15,
+        9.4,
+        0.14
+      ],
+      "rotB": [
+        0.0,
+        -0.0,
+        0.0
+      ],
+      "scaleB": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "name": "Crossing_CrossingGuardrail_04",
+      "prefab": "Prefab_CrossingGuardrail",
+      "locB": [
+        5.15,
+        -9.4,
+        0.14
+      ],
+      "rotB": [
+        0.0,
+        -0.0,
+        0.0
+      ],
+      "scaleB": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "name": "Crossing_CrossingGuardrail_05",
+      "prefab": "Prefab_CrossingGuardrail",
+      "locB": [
+        5.15,
+        9.4,
+        0.14
+      ],
+      "rotB": [
+        0.0,
+        -0.0,
+        0.0
+      ],
+      "scaleB": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "name": "Crossing_CrossingLantern_07",
+      "prefab": "Prefab_CrossingLantern",
+      "locB": [
+        -6.85,
+        -5.85,
+        0.14
+      ],
+      "rotB": [
+        0.0,
+        -0.0,
+        0.0
+      ],
+      "scaleB": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "name": "Crossing_CrossingLantern_08",
+      "prefab": "Prefab_CrossingLantern",
+      "locB": [
+        -6.85,
+        5.85,
+        0.14
+      ],
+      "rotB": [
+        0.0,
+        -0.0,
+        0.0
+      ],
+      "scaleB": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "name": "Crossing_CrossingLantern_09",
+      "prefab": "Prefab_CrossingLantern",
+      "locB": [
+        6.55,
+        -5.85,
+        0.14
+      ],
+      "rotB": [
+        0.0,
+        -0.0,
+        0.0
+      ],
+      "scaleB": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "name": "Crossing_CrossingLantern_10",
+      "prefab": "Prefab_CrossingLantern",
+      "locB": [
+        6.55,
+        5.85,
+        0.14
+      ],
+      "rotB": [
+        0.0,
+        -0.0,
+        0.0
+      ],
+      "scaleB": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "name": "Crossing_CrossingPineLit_13",
+      "prefab": "Prefab_CrossingPineLit",
+      "locB": [
+        -11.4,
+        9.8,
+        0.14
+      ],
+      "rotB": [
+        0.0,
+        -0.0,
+        1.82
+      ],
+      "scaleB": [
+        0.98,
+        0.98,
+        0.98
+      ]
+    },
+    {
+      "name": "Crossing_CrossingPineLit_19",
+      "prefab": "Prefab_CrossingPineLit",
+      "locB": [
+        -9.6,
+        -8.2,
+        0.14
+      ],
+      "rotB": [
+        0.0,
+        -0.0,
+        -2.36319
+      ],
+      "scaleB": [
+        0.96,
+        0.96,
+        0.96
+      ]
+    },
+    {
+      "name": "Crossing_CrossingPineLit_21",
+      "prefab": "Prefab_CrossingPineLit",
+      "locB": [
+        -15.2,
+        -8.0,
+        0.14
+      ],
+      "rotB": [
+        0.0,
+        -0.0,
+        0.2
+      ],
+      "scaleB": [
+        1.14,
+        1.14,
+        1.14
+      ]
+    },
+    {
+      "name": "Crossing_CrossingPineLit_25",
+      "prefab": "Prefab_CrossingPineLit",
+      "locB": [
+        12.6,
+        9.2,
+        0.14
+      ],
+      "rotB": [
+        0.0,
+        -0.0,
+        -2.90319
+      ],
+      "scaleB": [
+        0.94,
+        0.94,
+        0.94
+      ]
+    },
+    {
+      "name": "Crossing_CrossingPineLit_28",
+      "prefab": "Prefab_CrossingPineLit",
+      "locB": [
+        12.8,
+        -9.0,
+        0.14
+      ],
+      "rotB": [
+        0.0,
+        -0.0,
+        2.84
+      ],
+      "scaleB": [
+        0.96,
+        0.96,
+        0.96
+      ]
+    },
+    {
+      "name": "Crossing_CrossingPine_14",
+      "prefab": "Prefab_CrossingPine",
+      "locB": [
+        -14.6,
+        8.4,
+        0.14
+      ],
+      "rotB": [
+        0.0,
+        -0.0,
+        -1.82319
+      ],
+      "scaleB": [
+        1.12,
+        1.12,
+        1.12
+      ]
+    },
+    {
+      "name": "Crossing_CrossingPine_15",
+      "prefab": "Prefab_CrossingPine",
+      "locB": [
+        -17.8,
+        11.2,
+        0.14
+      ],
+      "rotB": [
+        0.0,
+        0.0,
+        -1.26319
+      ],
+      "scaleB": [
+        1.06,
+        1.06,
+        1.06
+      ]
+    },
+    {
+      "name": "Crossing_CrossingPine_16",
+      "prefab": "Prefab_CrossingPine",
+      "locB": [
+        -21.6,
+        8.6,
+        0.14
+      ],
+      "rotB": [
+        0.0,
+        0.0,
+        -0.24319
+      ],
+      "scaleB": [
+        1.18,
+        1.18,
+        1.18
+      ]
+    },
+    {
+      "name": "Crossing_CrossingPine_17",
+      "prefab": "Prefab_CrossingPine",
+      "locB": [
+        -25.4,
+        11.4,
+        0.14
+      ],
+      "rotB": [
+        0.0,
+        0.0,
+        -0.10319
+      ],
+      "scaleB": [
+        1.02,
+        1.02,
+        1.02
+      ]
+    },
+    {
+      "name": "Crossing_CrossingPine_18",
+      "prefab": "Prefab_CrossingPine",
+      "locB": [
+        -9.4,
+        12.2,
+        0.14
+      ],
+      "rotB": [
+        0.0,
+        0.0,
+        -0.66319
+      ],
+      "scaleB": [
+        0.86,
+        0.86,
+        0.86
+      ]
+    },
+    {
+      "name": "Crossing_CrossingPine_20",
+      "prefab": "Prefab_CrossingPine",
+      "locB": [
+        -12.6,
+        -11.4,
+        0.14
+      ],
+      "rotB": [
+        0.0,
+        0.0,
+        -1.38319
+      ],
+      "scaleB": [
+        1.08,
+        1.08,
+        1.08
+      ]
+    },
+    {
+      "name": "Crossing_CrossingPine_22",
+      "prefab": "Prefab_CrossingPine",
+      "locB": [
+        -18.8,
+        -11.0,
+        0.14
+      ],
+      "rotB": [
+        0.0,
+        -0.0,
+        0.96
+      ],
+      "scaleB": [
+        1.04,
+        1.04,
+        1.04
+      ]
+    },
+    {
+      "name": "Crossing_CrossingPine_23",
+      "prefab": "Prefab_CrossingPine",
+      "locB": [
+        -22.2,
+        -8.4,
+        0.14
+      ],
+      "rotB": [
+        0.0,
+        -0.0,
+        1.18
+      ],
+      "scaleB": [
+        1.16,
+        1.16,
+        1.16
+      ]
+    },
+    {
+      "name": "Crossing_CrossingPine_24",
+      "prefab": "Prefab_CrossingPine",
+      "locB": [
+        -26.0,
+        -11.6,
+        0.14
+      ],
+      "rotB": [
+        0.0,
+        -0.0,
+        1.6
+      ],
+      "scaleB": [
+        1.05,
+        1.05,
+        1.05
+      ]
+    },
+    {
+      "name": "Crossing_CrossingPine_26",
+      "prefab": "Prefab_CrossingPine",
+      "locB": [
+        16.4,
+        11.2,
+        0.14
+      ],
+      "rotB": [
+        0.0,
+        -0.0,
+        -3.00319
+      ],
+      "scaleB": [
+        1.08,
+        1.08,
+        1.08
+      ]
+    },
+    {
+      "name": "Crossing_CrossingPine_27",
+      "prefab": "Prefab_CrossingPine",
+      "locB": [
+        20.8,
+        8.8,
+        0.14
+      ],
+      "rotB": [
+        0.0,
+        -0.0,
+        1.6
+      ],
+      "scaleB": [
+        1.12,
+        1.12,
+        1.12
+      ]
+    },
+    {
+      "name": "Crossing_CrossingPine_29",
+      "prefab": "Prefab_CrossingPine",
+      "locB": [
+        16.8,
+        -11.4,
+        0.14
+      ],
+      "rotB": [
+        0.0,
+        -0.0,
+        0.96
+      ],
+      "scaleB": [
+        1.06,
+        1.06,
+        1.06
+      ]
+    },
+    {
+      "name": "Crossing_CrossingPine_30",
+      "prefab": "Prefab_CrossingPine",
+      "locB": [
+        21.2,
+        -8.8,
+        0.14
+      ],
+      "rotB": [
+        0.0,
+        -0.0,
+        0.56
+      ],
+      "scaleB": [
+        1.14,
+        1.14,
+        1.14
+      ]
+    },
+    {
+      "name": "Crossing_CrossingPole_11",
+      "prefab": "Prefab_CrossingPole",
+      "locB": [
+        -6.65,
+        -8.8,
+        0.14
+      ],
+      "rotB": [
+        0.0,
+        -0.0,
+        0.0
+      ],
+      "scaleB": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "name": "Crossing_CrossingPole_12",
+      "prefab": "Prefab_CrossingPole",
+      "locB": [
+        -6.65,
+        8.8,
+        0.14
+      ],
+      "rotB": [
+        0.0,
+        -0.0,
+        0.0
+      ],
+      "scaleB": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "name": "Crossing_CrossingRoadTile_01",
+      "prefab": "Prefab_CrossingRoadTile",
+      "locB": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "rotB": [
+        0.0,
+        -0.0,
+        0.0
+      ],
+      "scaleB": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    }
+  ]
+}

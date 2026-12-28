@@ -4,8 +4,8 @@ import { useGLTF } from '@react-three/drei'
 import * as THREE from 'three'
 import { DRACO_DECODER_PATH } from '../../config/assets'
 import {
+  ALL_BIOMES,
   BIOME_MAP,
-  BIOMES,
   METRO_CURVE_TAIL_T,
   METRO_TRACK_RAIL_Y,
   pickRandomNextBiome,
@@ -32,6 +32,8 @@ const ROAD_BASE_PREFABS = new Set([
   'Prefab_TamagakiFence',
   'Prefab_MetroRoadTile',
   'Prefab_MetroPedRail',
+  'Prefab_CrossingRoadTile',
+  'Prefab_CrossingGuardrail',
 ])
 
 const TRAFFIC_AND_POLE_PREFABS = new Set([
@@ -41,6 +43,7 @@ const TRAFFIC_AND_POLE_PREFABS = new Set([
   'Prefab_RiverLanternArch',
   'Prefab_BambooFairySpan',
   'Prefab_MetroPoleLights',
+  'Prefab_CrossingPole',
 ])
 
 function getMetroViaductVariant(prefabName) {
@@ -203,6 +206,7 @@ export function EnvironmentModel({
   const bambooGltf = useGLTF(BIOME_MAP.bamboo.modelUrl, DRACO_DECODER_PATH)
   const riverGltf = useGLTF(BIOME_MAP.river.modelUrl, DRACO_DECODER_PATH)
   const shrineGltf = useGLTF(BIOME_MAP.shrine.modelUrl, DRACO_DECODER_PATH)
+  const crossingGltf = useGLTF(BIOME_MAP.crossing.modelUrl, DRACO_DECODER_PATH)
 
   const tileLength = SHARED_TILE_LENGTH
 
@@ -213,8 +217,16 @@ export function EnvironmentModel({
       ...buildBiomePrefabs(bambooGltf.scene, BIOME_MAP.bamboo.layout),
       ...buildBiomePrefabs(riverGltf.scene, BIOME_MAP.river.layout),
       ...buildBiomePrefabs(shrineGltf.scene, BIOME_MAP.shrine.layout),
+      ...buildBiomePrefabs(crossingGltf.scene, BIOME_MAP.crossing.layout),
     ]
-  }, [cityGltf.scene, metroGltf.scene, bambooGltf.scene, riverGltf.scene, shrineGltf.scene])
+  }, [
+    cityGltf.scene,
+    metroGltf.scene,
+    bambooGltf.scene,
+    riverGltf.scene,
+    shrineGltf.scene,
+    crossingGltf.scene,
+  ])
 
   const scrollGroupRef = useRef(null)
   const meshRefs = useRef([])
@@ -233,6 +245,7 @@ export function EnvironmentModel({
     slotSlopes: new Float32Array(TILE_SLOT_COUNT),
     scrollOffset: 0,
     spawningBiome: 'city',
+    pendingNextBiome: null,
     tilesRemaining: 2,
     lastReportedBiome: 'city',
   })
@@ -273,6 +286,7 @@ export function EnvironmentModel({
       bamboo: [],
       river: [],
       shrine: [],
+      crossing: [],
     }
     const metroSlotsByVariant = {
       straight: [],
@@ -355,39 +369,44 @@ export function EnvironmentModel({
       st.crossingsBySeamId.clear()
       st.prevRecycledBiome = targetId
       st.spawningBiome = targetId
+      st.pendingNextBiome = null
       st.tilesRemaining = randomRunLength(targetId)
       syncBiomeInstances()
     } else if (biomeCommand.type === 'stream') {
-      // Queue next biome strictly off-screen ahead (zBack >= 11.0m) with a fresh seam tileId
-      // so the new biome & ground-level railway crossing scroll seamlessly into view with zero pop!
+      // Queue a dedicated spacious 28m flat `crossing` transition tile strictly off-screen ahead
+      // (`zBack >= 10.5m`), followed immediately by `targetId` so the passing steam train glides
+      // through an unobstructed 14.8m snow clearing with 14m flat jump/landing runways on both sides!
       const forceClosed = Boolean(biomeCommand.forceClosedCrossing)
       const slot3Z = 0.5 * tileLength - st.scrollOffset
-      const needMetroExit = st.slots[2] === 'metro' && targetId !== 'metro'
-      const boundarySlot = needMetroExit || slot3Z < 11.0 ? 4 : 3
+      const needMetroExit = st.slots[2] === 'metro'
+      const boundarySlot = needMetroExit || slot3Z < 10.5 ? 4 : 3
       if (boundarySlot === 4) {
         st.slots[3] = st.slots[2]
       }
-      for (let k = boundarySlot; k < TILE_SLOT_COUNT; k += 1) {
-        st.slots[k] = targetId
-        st.slotIds[k] = st.nextTileId
-        st.nextTileId += 1
-      }
-      const seamId = st.slotIds[boundarySlot]
-      st.crossingsBySeamId.set(seamId, {
-        id: seamId,
+      // Dedicated 1-tile flat Crossing clearing at `boundarySlot`
+      const crossingId = st.nextTileId
+      st.nextTileId += 1
+      st.slots[boundarySlot] = 'crossing'
+      st.slotIds[boundarySlot] = crossingId
+      st.crossingsBySeamId.set(crossingId, {
+        id: crossingId,
         z: 0,
         y: 0,
         closed: forceClosed ? true : Math.random() < 0.72,
         trainDir: Math.random() < 0.5 ? 1 : -1,
-        trainProgress: 0,
-        trainStarted: false,
-        trainHeadX: 0,
-        gateAngle: 1.43,
-        santaHit: false,
-        santaCleared: false,
       })
+
+      // Fill remaining ahead slots with `targetId` right past the crossing's 14m flat landing runway!
+      let placedTargetCount = 0
+      for (let k = boundarySlot + 1; k < TILE_SLOT_COUNT; k += 1) {
+        st.slots[k] = targetId
+        st.slotIds[k] = st.nextTileId
+        st.nextTileId += 1
+        placedTargetCount += 1
+      }
       st.spawningBiome = targetId
-      st.tilesRemaining = Math.max(1, randomRunLength(targetId) - 1)
+      st.pendingNextBiome = null
+      st.tilesRemaining = Math.max(1, randomRunLength(targetId) - placedTargetCount)
       syncBiomeInstances()
     }
   }, [biomeCommand, syncBiomeInstances, tileLength])
@@ -418,12 +437,21 @@ export function EnvironmentModel({
           st.slotIds[k] = st.slotIds[k + 1]
         }
 
-        const prevHorizonBiome = st.slots[TILE_SLOT_COUNT - 2]
         if (autoCycleBiomes) {
           st.tilesRemaining -= 1
           if (st.tilesRemaining <= 0) {
-            st.spawningBiome = pickRandomNextBiome(st.spawningBiome)
-            st.tilesRemaining = randomRunLength(st.spawningBiome)
+            if (st.spawningBiome === 'crossing') {
+              // Crossing clearing complete -> seamlessly begin the queued next main biome!
+              const nextMain = st.pendingNextBiome || pickRandomNextBiome(st.prevRecycledBiome)
+              st.spawningBiome = nextMain
+              st.pendingNextBiome = null
+              st.tilesRemaining = randomRunLength(nextMain)
+            } else {
+              // Main biome run complete -> insert a spacious 1-tile flat Railway Crossing transition!
+              st.pendingNextBiome = pickRandomNextBiome(st.spawningBiome)
+              st.spawningBiome = 'crossing'
+              st.tilesRemaining = 1
+            }
           }
         }
         const newId = st.nextTileId
@@ -431,20 +459,13 @@ export function EnvironmentModel({
         st.slots[TILE_SLOT_COUNT - 1] = st.spawningBiome
         st.slotIds[TILE_SLOT_COUNT - 1] = newId
 
-        // Automatically spawn a ground-level Japanese Railway Crossing whenever the environment changes!
-        if (st.spawningBiome !== prevHorizonBiome) {
+        if (st.spawningBiome === 'crossing') {
           st.crossingsBySeamId.set(newId, {
             id: newId,
             z: 0,
             y: 0,
             closed: Math.random() < 0.72,
             trainDir: Math.random() < 0.5 ? 1 : -1,
-            trainProgress: 0,
-            trainStarted: false,
-            trainHeadX: 0,
-            gateAngle: 1.43,
-            santaHit: false,
-            santaCleared: false,
           })
         }
         recycled = true
@@ -520,32 +541,27 @@ export function EnvironmentModel({
       prof.metroRunMaxZ = hasMetro ? metroMaxZ : 0
       prof.metroDeckY = metroDeckY
 
-      // Update live world (z, y) for every active biome-boundary railway crossing on screen!
+      // Update live world (z, y) centered dead-middle on every active `crossing` transition tile
+      // (14.0m clear runway before AND 14.0m clear runway after the tracks — zero overlap with houses/Shrine!)
       const activeCrossings = prof.crossings
       activeCrossings.length = 0
-      for (let k = 1; k < TILE_SLOT_COUNT; k += 1) {
-        if (st.slots[k] === st.slots[k - 1]) continue
-        const seamId = st.slotIds[k]
-        let c = st.crossingsBySeamId.get(seamId)
+      for (let k = 0; k < TILE_SLOT_COUNT; k += 1) {
+        if (st.slots[k] !== 'crossing') continue
+        const tileId = st.slotIds[k]
+        let c = st.crossingsBySeamId.get(tileId)
         if (!c) {
           c = {
-            id: seamId,
+            id: tileId,
             z: 0,
             y: 0,
             closed: Math.random() < 0.72,
             trainDir: Math.random() < 0.5 ? 1 : -1,
-            trainProgress: 0,
-            trainStarted: false,
-            trainHeadX: 0,
-            gateAngle: 1.43,
-            santaHit: false,
-            santaCleared: false,
           }
-          st.crossingsBySeamId.set(seamId, c)
+          st.crossingsBySeamId.set(tileId, c)
         }
         const seg = prof.segments[k]
-        c.z = seg.zBack
-        c.y = seg.yBack
+        c.z = 0.5 * (seg.zBack + seg.zFront)
+        c.y = 0.5 * (seg.yBack + seg.yFront)
         activeCrossings.push(c)
       }
     }
@@ -576,6 +592,6 @@ export function EnvironmentModel({
   )
 }
 
-for (const biome of BIOMES) {
+for (const biome of ALL_BIOMES) {
   useGLTF.preload(biome.modelUrl, DRACO_DECODER_PATH)
 }

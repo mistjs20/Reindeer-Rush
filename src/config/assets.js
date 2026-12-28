@@ -40,6 +40,7 @@ export const ASSETS = {
     river: getAssetUrl('models/environments/river.glb'),
     shrine: getAssetUrl('models/environments/shrine.glb'),
     metro: getAssetUrl('models/environments/metro.glb'),
+    crossing: getAssetUrl('models/environments/crossing.glb'),
   },
   textures: {},
   hdri: {},

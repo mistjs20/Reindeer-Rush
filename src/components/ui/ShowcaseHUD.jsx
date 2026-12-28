@@ -332,11 +332,11 @@ export function ShowcaseHUD({
             {onStreamClosedTrain && (
               <button
                 type="button"
-                className={`hud-btn hud-btn-xs ${trainWarning ? 'hud-btn-active' : ''}`}
+                className={`hud-btn hud-btn-xs ${trainWarning || activeBiome === 'crossing' ? 'hud-btn-active' : ''}`}
                 onClick={onStreamClosedTrain}
-                title="Stream next biome with a CLOSED railway crossing & passing steam train ahead"
+                title="Stream a spacious 28m CLOSED railway crossing clearing & passing steam train before the next biome"
               >
-                Train →
+                {activeBiome === 'crossing' ? 'Crossing' : 'Train →'}
               </button>
             )}
           </div>

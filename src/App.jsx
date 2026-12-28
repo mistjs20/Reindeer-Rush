@@ -80,6 +80,7 @@ function App() {
   const [showBuildings, setShowBuildings] = useState(true)
   const [showTrafficLights, setShowTrafficLights] = useState(true)
   const [activeBiome, setActiveBiome] = useState('city')
+  const lastMainBiomeRef = useRef('city')
   const [autoCycleBiomes, setAutoCycleBiomes] = useState(true)
   const [biomeCommand, setBiomeCommand] = useState({ type: 'immediate', biome: 'city', seq: 0 })
   const [cameraState, setCameraState] = useState(createDefaultCameraState)
@@ -233,8 +234,18 @@ function App() {
     })
   }, [])
 
+  const handleActiveBiomeChange = useCallback((biomeId) => {
+    setActiveBiome(biomeId)
+    if (biomeId !== 'crossing') {
+      lastMainBiomeRef.current = biomeId
+    }
+  }, [])
+
   const handleSelectBiome = useCallback((biomeId) => {
     setActiveBiome(biomeId)
+    if (biomeId !== 'crossing') {
+      lastMainBiomeRef.current = biomeId
+    }
     setBiomeCommand((prev) => ({
       type: 'immediate',
       biome: biomeId,
@@ -244,7 +255,8 @@ function App() {
 
   const handleStreamNextBiome = useCallback(() => {
     setBiomeCommand((prev) => {
-      const nextId = pickRandomNextBiome(activeBiome)
+      const baseBiome = activeBiome === 'crossing' ? lastMainBiomeRef.current : activeBiome
+      const nextId = pickRandomNextBiome(baseBiome)
       return {
         type: 'stream',
         biome: nextId,
@@ -256,7 +268,8 @@ function App() {
 
   const handleStreamClosedTrain = useCallback(() => {
     setBiomeCommand((prev) => {
-      const nextId = pickRandomNextBiome(activeBiome)
+      const baseBiome = activeBiome === 'crossing' ? lastMainBiomeRef.current : activeBiome
+      const nextId = pickRandomNextBiome(baseBiome)
       return {
         type: 'stream',
         biome: nextId,
@@ -311,7 +324,7 @@ function App() {
           showTrafficLights={showTrafficLights}
           autoCycleBiomes={autoCycleBiomes}
           biomeCommand={biomeCommand}
-          onActiveBiomeChange={setActiveBiome}
+          onActiveBiomeChange={handleActiveBiomeChange}
           cartLaneState={cartLaneState}
           santaLaneState={santaLaneState}
           santaJumpSeq={santaJumpSeq}
