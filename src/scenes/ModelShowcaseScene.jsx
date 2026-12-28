@@ -11,6 +11,7 @@ import {
   sampleRoadProfile,
 } from '../config/environments/biomes'
 import { syncGlobalToonLighting } from '../utils/toonMaterial'
+import { soundEngine } from '../utils/soundEngine'
 import { AuroraSky } from '../components/canvas/AuroraSky'
 import { EnvironmentModel } from '../components/canvas/EnvironmentModel'
 import { EnvironmentIllumination } from '../components/canvas/EnvironmentIllumination'
@@ -827,6 +828,29 @@ function ShadowMapToggleSync({ enabled }) {
   return null
 }
 
+function SpatialAmbienceSync({ roadProfileRef, cartZ }) {
+  useFrame(() => {
+    const prof = roadProfileRef?.current
+    if (!prof) return
+    let riverProx = 0
+    const canals = prof.canals
+    if (canals && canals.length > 0) {
+      for (let i = 0; i < canals.length; i += 1) {
+        const dist = Math.abs(canals[i].z - (cartZ - 2.0))
+        if (dist < 30) {
+          const p = 1.0 - THREE.MathUtils.smoothstep(dist, 4, 30)
+          if (p > riverProx) riverProx = p
+        }
+      }
+    }
+    soundEngine.updateSpatialAmbience({
+      shrinePresence: prof.shrinePresence || 0,
+      riverProximity: riverProx,
+    })
+  })
+  return null
+}
+
 function RunDistanceTracker({ active, playing, cartSpeed, timeScale, resetSeq, onDistanceUpdate }) {
   const accumRef = useRef(0)
   const lastIntRef = useRef(0)
@@ -1036,6 +1060,8 @@ export function ModelShowcaseScene({
         resetSeq={resetSeq}
         onDistanceUpdate={onDistanceUpdate}
       />
+
+      <SpatialAmbienceSync roadProfileRef={roadProfileRef} cartZ={activeCartZ} />
 
       <Suspense fallback={null}>
         <EnvironmentModel

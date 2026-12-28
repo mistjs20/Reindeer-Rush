@@ -211,8 +211,13 @@ export const DEFAULT_SETTINGS = {
   showControlHints: true,
 
   // Audio
-  masterVolume: 0.7,
+  masterVolume: 0.72,
+  musicVolume: 0.55,
+  sfxVolume: 0.85,
+  ambienceVolume: 0.72,
+  musicEnabled: true,
   sfxEnabled: true,
+  ambienceEnabled: true,
   alertsEnabled: true,
 }
 

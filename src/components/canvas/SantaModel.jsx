@@ -12,6 +12,7 @@ import {
   SHARED_ROAD_HALF_WIDTH,
 } from '../../config/environments/biomes'
 import { applyToonMaterials } from '../../utils/toonMaterial'
+import { soundEngine } from '../../utils/soundEngine'
 
 // Exact lane spacing matched to the 3-lane road (9.75m total -> 3.25m per lane)
 const LANE_WIDTH = (SHARED_ROAD_HALF_WIDTH * 2) / 3
@@ -316,6 +317,7 @@ export function SantaModel({
     doubleJumpBurstSeq: 0,
     lastReportedJumpCount: 0,
     lastReportedOnBoat: false,
+    stepTimer: 0.16,
     roadSample: { y: 0, slope: 0, biomeId: 'city' },
   })
 
@@ -656,6 +658,7 @@ export function SantaModel({
           p.activeBoatKey = null
           p.coyoteTimer = COYOTE_TIME
           p.jumpBurstSeq += 1
+          soundEngine.playLand(false)
           resumeRunAnim()
         }
       }
@@ -669,7 +672,23 @@ export function SantaModel({
         onBoatStateChange(p.onBoat)
       }
 
-      // 5. Hit stumble & post-hit invulnerability timers
+      // 5. Rhythmic surface-aware running footsteps while grounded (snow / boat deck / stone shrine / bridge)
+      if (p.grounded && enableLaneControl && !invincible && hitTimerRef.current <= 0) {
+        p.stepTimer -= dt
+        if (p.stepTimer <= 0) {
+          const surface = p.onBoat
+            ? 'boat'
+            : p.roadSample.biomeId === 'shrine'
+              ? 'shrine'
+              : p.roadSample.biomeId === 'river'
+                ? 'bridge'
+                : 'snow'
+          soundEngine.playFootstep(surface)
+          p.stepTimer = THREE.MathUtils.clamp(1.62 / Math.max(4.5, cartSpeed), 0.16, 0.34)
+        }
+      }
+
+      // 6. Hit stumble & post-hit invulnerability timers
       if (hitTimerRef.current > 0) {
         hitTimerRef.current = Math.max(0, hitTimerRef.current - dt)
       }

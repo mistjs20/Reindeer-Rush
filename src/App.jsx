@@ -196,14 +196,51 @@ function App() {
     liveRunRef.current.devStudioOpen = devStudioOpen
   }, [giftScore.count, runDistance, giftScore.maxCombo, gamePhase, devStudioOpen])
 
+  // Unlock Web Audio seamlessly on the first user gesture & expose DEV audio telemetry
+  useEffect(() => {
+    const handleFirstGesture = () => {
+      soundEngine.unlock()
+    }
+    window.addEventListener('pointerdown', handleFirstGesture, { passive: true })
+    window.addEventListener('keydown', handleFirstGesture, { passive: true })
+    window.addEventListener('touchstart', handleFirstGesture, { passive: true })
+
+    if (import.meta.env.DEV) {
+      window.__RR_AUDIO__ = () => soundEngine.getDebugStatus()
+    }
+
+    return () => {
+      window.removeEventListener('pointerdown', handleFirstGesture)
+      window.removeEventListener('keydown', handleFirstGesture)
+      window.removeEventListener('touchstart', handleFirstGesture)
+      if (import.meta.env.DEV && window.__RR_AUDIO__) {
+        delete window.__RR_AUDIO__
+      }
+    }
+  }, [])
+
   // Keep sound engine synced to persistent Audio settings
   useEffect(() => {
     soundEngine.configure({
       masterVolume: settings.masterVolume,
+      musicVolume: settings.musicVolume,
+      sfxVolume: settings.sfxVolume,
+      ambienceVolume: settings.ambienceVolume,
+      musicEnabled: settings.musicEnabled,
       sfxEnabled: settings.sfxEnabled,
+      ambienceEnabled: settings.ambienceEnabled,
       alertsEnabled: settings.alertsEnabled,
     })
-  }, [settings.masterVolume, settings.sfxEnabled, settings.alertsEnabled])
+  }, [
+    settings.masterVolume,
+    settings.musicVolume,
+    settings.sfxVolume,
+    settings.ambienceVolume,
+    settings.musicEnabled,
+    settings.sfxEnabled,
+    settings.ambienceEnabled,
+    settings.alertsEnabled,
+  ])
 
   // Play jump, double-jump, boat-touchdown & crossing-bell chimes cleanly on state edges
   useEffect(() => {
@@ -258,6 +295,17 @@ function App() {
     const ramp = Math.min(1, runDistance / diff.rampMeters)
     return Number((diff.baseSpeed + (diff.maxSpeed - diff.baseSpeed) * ramp).toFixed(2))
   }, [devStudioOpen, studioCartSpeed, gamePhase, settings.difficulty, runDistance])
+
+  // Drive live BGM state (Menu Waltz vs Chase Anthem vs Paused Muffle) & biome ambience beds!
+  useEffect(() => {
+    soundEngine.setGameAudioState({
+      gamePhase,
+      activeBiome,
+      cartSpeed: effectiveCartSpeed,
+      snowDensity: settings.snowDensity,
+      devStudioOpen,
+    })
+  }, [gamePhase, activeBiome, effectiveCartSpeed, settings.snowDensity, devStudioOpen])
 
   const effectiveMode = devStudioOpen ? mode : 'chase'
   const effectiveObstacles = devStudioOpen ? studioObstacles : gamePhase === 'playing' || isCrashing
@@ -421,7 +469,7 @@ function App() {
           return prev
         }
         if (!liveRunRef.current.devStudioOpen) {
-          soundEngine.playLaneSwitch()
+          soundEngine.playLaneSwitch(delta)
         }
         return {
           index: nextIdx,
@@ -492,6 +540,9 @@ function App() {
         setSantaStats((prev) => ({ ...prev, hitFlash: false }))
         setGamePhase('gameover')
         setCanQuickRestart(false)
+        if (saved.isNewBestScore) {
+          soundEngine.playNewBestFanfare()
+        }
         quickRestartTimerRef.current = window.setTimeout(() => {
           setCanQuickRestart(true)
         }, 420)
@@ -508,18 +559,38 @@ function App() {
   }, [])
 
   const handleToggleMute = useCallback(() => {
-    const currentlyMuted = !settings.sfxEnabled || settings.masterVolume <= 0.005
+    const currentlyMuted =
+      (!settings.musicEnabled && !settings.sfxEnabled && !settings.ambienceEnabled) ||
+      settings.masterVolume <= 0.005
     if (currentlyMuted) {
+      const nextVol = settings.masterVolume <= 0.005 ? 0.72 : settings.masterVolume
       updateSettings({
+        musicEnabled: true,
         sfxEnabled: true,
-        masterVolume: settings.masterVolume <= 0.005 ? 0.7 : settings.masterVolume,
+        ambienceEnabled: true,
+        masterVolume: nextVol,
       })
-      soundEngine.configure({ sfxEnabled: true, masterVolume: Math.max(0.7, settings.masterVolume) })
+      soundEngine.configure({
+        musicEnabled: true,
+        sfxEnabled: true,
+        ambienceEnabled: true,
+        masterVolume: nextVol,
+      })
       soundEngine.playClick()
     } else {
-      updateSettings({ sfxEnabled: false })
+      updateSettings({
+        musicEnabled: false,
+        sfxEnabled: false,
+        ambienceEnabled: false,
+      })
     }
-  }, [settings.sfxEnabled, settings.masterVolume, updateSettings])
+  }, [
+    settings.musicEnabled,
+    settings.sfxEnabled,
+    settings.ambienceEnabled,
+    settings.masterVolume,
+    updateSettings,
+  ])
 
   // Global keyboard handler across Menu, Playing, Paused, Game Over & Dev Studio
   useEffect(() => {
@@ -773,7 +844,9 @@ function App() {
     [updateSettings, gamePhase, devStudioOpen, handleSelectBiome],
   )
 
-  const isMuted = !settings.sfxEnabled || settings.masterVolume <= 0.005
+  const isMuted =
+    (!settings.musicEnabled && !settings.sfxEnabled && !settings.ambienceEnabled) ||
+    settings.masterVolume <= 0.005
 
   return (
     <main

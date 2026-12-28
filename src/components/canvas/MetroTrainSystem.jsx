@@ -5,6 +5,7 @@ import * as THREE from 'three'
 import { ASSETS, DRACO_DECODER_PATH } from '../../config/assets'
 import { sampleMetroTrackAtZ } from '../../config/environments/biomes'
 import { applyToonMaterials } from '../../utils/toonMaterial'
+import { soundEngine } from '../../utils/soundEngine'
 
 // Complete 6-Car Bidirectional Commuter Metro Configuration (Cars 1-6 + 5 Articulated Gangways)
 const CAR_COUNT = 6
@@ -192,6 +193,7 @@ export function MetroTrainSystem({
     trackSpeed: 21.0,
     cooldown: 0.45,
     nextDir: -1,
+    hornPlayed: false,
     carPos: Array.from({ length: CAR_COUNT }, () => ({ x: 0, y: 0, z: 0, vis: false })),
     sA: { x: -8.4, y: 4.8, z: 0, dxdz: 0, onTrack: false, tailT: 0 },
     sB: { x: -8.4, y: 4.8, z: 0, dxdz: 0, onTrack: false, tailT: 0 },
@@ -210,6 +212,7 @@ export function MetroTrainSystem({
       st.active = false
       st.hasBeenVisible = false
       st.cooldown = 0.35
+      soundEngine.updateSpatialAmbience({ metroTrainProx: 0 })
       return
     }
 
@@ -235,9 +238,11 @@ export function MetroTrainSystem({
           }
           st.leadZ = dir < 0 ? maxZ : minZ
           st.hasBeenVisible = false
+          st.hornPlayed = false
           st.active = true
         }
       }
+      soundEngine.updateSpatialAmbience({ metroTrainProx: 0 })
       return
     }
 
@@ -318,6 +323,36 @@ export function MetroTrainSystem({
     }
 
     root.visible = anyCarVisible
+
+    // Feed live elevated 6-car Metro train roar & traction hum proximity into spatial ambience!
+    if (anyCarVisible) {
+      let nearestDist = Infinity
+      let nearestX = -8.4
+      for (let k = 0; k < CAR_COUNT; k += 1) {
+        const cp = st.carPos[k]
+        if (!cp.vis) continue
+        const d = Math.hypot(cp.x * 0.55, cp.z)
+        if (d < nearestDist) {
+          nearestDist = d
+          nearestX = cp.x
+        }
+      }
+      const mProx = nearestDist < 42 ? 1.0 - THREE.MathUtils.smoothstep(nearestDist, 5, 42) : 0
+      const mPan = THREE.MathUtils.clamp(nearestX / 16.0, -0.75, 0.35)
+      soundEngine.updateSpatialAmbience({
+        metroTrainProx: mProx,
+        metroTrainPan: mPan,
+        metroTrainSpeed: st.trackSpeed,
+      })
+      if (!st.hornPlayed && playing && Math.abs(st.leadZ) < 24) {
+        st.hornPlayed = true
+        if (Math.random() < 0.55) {
+          soundEngine.playTrainHorn(mPan, true)
+        }
+      }
+    } else {
+      soundEngine.updateSpatialAmbience({ metroTrainProx: 0 })
+    }
 
     // Wait until the entire 6-car tail (`cursorZ`) has cleared well past the fog horizon before resetting!
     const exitMinZ = Math.max(prof.metroRunMinZ - 16, -98)

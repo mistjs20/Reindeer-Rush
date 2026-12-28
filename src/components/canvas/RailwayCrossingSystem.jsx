@@ -9,6 +9,7 @@ import {
   setLocalLightSlot,
 } from '../../config/environments/biomes'
 import { applyToonMaterials } from '../../utils/toonMaterial'
+import { soundEngine } from '../../utils/soundEngine'
 
 const CROSSING_POOL_SIZE = 2
 
@@ -266,6 +267,10 @@ export function RailwayCrossingSystem({
     let bestSignalDist = Infinity
     let signalLightPos = null
     let signalLightIntensity = 0
+    let maxBellProx = 0
+    let maxTrainProx = 0
+    let trainPanAudio = 0
+    let trainSpeedAudio = 10
 
     for (let sIdx = 0; sIdx < CROSSING_POOL_SIZE; sIdx += 1) {
       const slotGrp = slotGroupRefs.current[sIdx]
@@ -284,6 +289,7 @@ export function RailwayCrossingSystem({
           trainStarted: false,
           trainPassed: false,
           trainHeadX: 0,
+          hornPlayed: false,
           santaHit: false,
           santaCleared: false,
         }
@@ -317,6 +323,13 @@ export function RailwayCrossingSystem({
         const pulse = 0.65 + 0.35 * Math.sin(blinkClockRef.current * 16.0)
         signalLightPos = [-5.8, c.y + 2.2, c.z + (blinkA ? -2.4 : 2.4)]
         signalLightIntensity = 3.2 * pulse
+      }
+      if (isClosingNow) {
+        const bellDist = Math.abs(c.z - (cartZ - 2.0))
+        if (bellDist < 36) {
+          const prox = 1.0 - THREE.MathUtils.smoothstep(bellDist, 4, 36)
+          if (prox > maxBellProx) maxBellProx = prox
+        }
       }
 
       // 3. 6-Car Bidirectional Christmas Commuter Metro Train crossing left <-> right (`-X <-> +X`)!
@@ -395,6 +408,21 @@ export function RailwayCrossingSystem({
           const maxCarX = Math.max(st.trainHeadX, tailX)
           const roadNearestX = THREE.MathUtils.clamp(0, minCarX, maxCarX)
           const distToChase = Math.hypot(roadNearestX, c.z - (cartZ - 2.0))
+
+          // Continuous ground passing-train roar + stereo pan + approach air-horn blast!
+          if (distToChase < 42) {
+            const tProx = 1.0 - THREE.MathUtils.smoothstep(distToChase, 3, 42)
+            if (tProx > maxTrainProx) {
+              maxTrainProx = tProx
+              const midX = 0.5 * (st.trainHeadX + tailX)
+              trainPanAudio = THREE.MathUtils.clamp(midX / 18.0, -0.85, 0.85)
+              trainSpeedAudio = trainSpeed
+            }
+          }
+          if (!st.hornPlayed && playing && Math.abs(st.trainHeadX) < 24 && Math.abs(c.z - cartZ) < 34) {
+            st.hornPlayed = true
+            soundEngine.playTrainHorn(THREE.MathUtils.clamp(st.trainHeadX / 24.0, -0.75, 0.75), false)
+          }
           if (distToChase < bestTrainLightDist && distToChase < 22) {
             bestTrainLightDist = distToChase
             const fade = 1.0 - THREE.MathUtils.smoothstep(distToChase, 6, 22)
@@ -460,6 +488,13 @@ export function RailwayCrossingSystem({
     } else {
       setLocalLightSlot('crossingSignal', 0, 0, 0, 0xff281c, 0, 13)
     }
+
+    soundEngine.updateSpatialAmbience({
+      crossingBellProx: maxBellProx,
+      groundTrainProx: maxTrainProx,
+      groundTrainPan: trainPanAudio,
+      groundTrainSpeed: trainSpeedAudio,
+    })
 
     if (onTrainWarningChange && warningActive !== lastWarningRef.current) {
       lastWarningRef.current = warningActive

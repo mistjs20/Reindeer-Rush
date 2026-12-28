@@ -7,6 +7,7 @@ import { ASSETS, DRACO_DECODER_PATH } from '../../config/assets'
 import { sampleRoadProfile, SHARED_ROAD_HALF_WIDTH } from '../../config/environments/biomes'
 import { applyToonMaterials } from '../../utils/toonMaterial'
 import { SleighGiftsInstanced } from './SleighGiftsInstanced'
+import { soundEngine } from '../../utils/soundEngine'
 
 // Exact lane spacing matched to the 3-lane road (9.75m total -> 3.25m per lane)
 const LANE_WIDTH = (SHARED_ROAD_HALF_WIDTH * 2) / 3
@@ -283,6 +284,7 @@ export function ReindeerSleighModel({
         p.jumpPeakS = peakS
         p.jumpY = 0
         p.jumpVelY = 0
+        soundEngine.playSleighLeap()
 
         const jumpAct = actions.Sleigh_Jump || null
         if (jumpAct) {
@@ -377,6 +379,7 @@ export function ReindeerSleighModel({
           p.jumpY = 0
           p.jumpVelY = 0
           p.jumpLandSeq += 1
+          soundEngine.playSleighLand()
 
           if (jumpAct) {
             if (driveAct) {

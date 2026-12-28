@@ -437,7 +437,9 @@ export function OptionsModal({
               <div className="opt-row opt-row-stack">
                 <div className="opt-row-meta">
                   <span className="opt-label">Master Volume</span>
-                  <span className="opt-desc">Controls all festive chimes, sleigh bells &amp; game SFX</span>
+                  <span className="opt-desc">
+                    Overall loudness across music, biome ambience &amp; gameplay SFX
+                  </span>
                 </div>
                 <div className="toon-range-wrap">
                   <input
@@ -460,40 +462,174 @@ export function OptionsModal({
 
               <div className="opt-row">
                 <div className="opt-row-meta">
-                  <span className="opt-label">Arcade Sound Effects (SFX)</span>
-                  <span className="opt-desc">Gift chimes, jumps, lane swooshes, boat splashes &amp; bonks</span>
+                  <span className="opt-label">Christmas Background Music</span>
+                  <span className="opt-desc">
+                    Cozy snow-globe menu theme &amp; upbeat sleigh-chase holiday soundtrack
+                  </span>
+                </div>
+                <ToonSwitch
+                  checked={settings.musicEnabled}
+                  onToggle={(val) => onUpdateSettings({ musicEnabled: val })}
+                  ariaLabel="Toggle Christmas Background Music"
+                />
+              </div>
+
+              {settings.musicEnabled && (
+                <div className="opt-row opt-row-stack">
+                  <div className="opt-row-meta">
+                    <span className="opt-label">Music Volume</span>
+                  </div>
+                  <div className="toon-range-wrap">
+                    <input
+                      type="range"
+                      className="toon-range"
+                      min="0"
+                      max="1"
+                      step="0.05"
+                      value={settings.musicVolume}
+                      onChange={(e) => {
+                        const v = Number(e.target.value)
+                        soundEngine.configure({ musicVolume: v })
+                        onUpdateSettings({ musicVolume: v })
+                      }}
+                      aria-label="Music Volume"
+                    />
+                    <span className="toon-range-val">{Math.round(settings.musicVolume * 100)}%</span>
+                  </div>
+                </div>
+              )}
+
+              <div className="opt-row">
+                <div className="opt-row-meta">
+                  <span className="opt-label">Action &amp; Character SFX</span>
+                  <span className="opt-desc">
+                    Jumps, double-jumps, snow footsteps, gift chimes, sleigh bells &amp; crashes
+                  </span>
                 </div>
                 <ToonSwitch
                   checked={settings.sfxEnabled}
                   onToggle={(val) => onUpdateSettings({ sfxEnabled: val })}
-                  ariaLabel="Toggle Sound Effects"
+                  ariaLabel="Toggle Action Sound Effects"
                 />
               </div>
 
+              {settings.sfxEnabled && (
+                <div className="opt-row opt-row-stack">
+                  <div className="opt-row-meta">
+                    <span className="opt-label">SFX Volume</span>
+                  </div>
+                  <div className="toon-range-wrap">
+                    <input
+                      type="range"
+                      className="toon-range"
+                      min="0"
+                      max="1"
+                      step="0.05"
+                      value={settings.sfxVolume}
+                      onChange={(e) => {
+                        const v = Number(e.target.value)
+                        soundEngine.configure({ sfxVolume: v })
+                        onUpdateSettings({ sfxVolume: v })
+                      }}
+                      aria-label="SFX Volume"
+                    />
+                    <span className="toon-range-val">{Math.round(settings.sfxVolume * 100)}%</span>
+                  </div>
+                </div>
+              )}
+
               <div className="opt-row">
                 <div className="opt-row-meta">
-                  <span className="opt-label">Railway Crossing Bell Alerts</span>
-                  <span className="opt-desc">Play Japanese Fumikiri bell dings when a train approaches</span>
+                  <span className="opt-label">World Ambience &amp; Trains</span>
+                  <span className="opt-desc">
+                    Winter wind, bamboo forest birds, river water, shrine chimes &amp; train roar
+                  </span>
+                </div>
+                <ToonSwitch
+                  checked={settings.ambienceEnabled}
+                  onToggle={(val) => onUpdateSettings({ ambienceEnabled: val })}
+                  ariaLabel="Toggle World Ambience"
+                />
+              </div>
+
+              {settings.ambienceEnabled && (
+                <div className="opt-row opt-row-stack">
+                  <div className="opt-row-meta">
+                    <span className="opt-label">Ambience Volume</span>
+                  </div>
+                  <div className="toon-range-wrap">
+                    <input
+                      type="range"
+                      className="toon-range"
+                      min="0"
+                      max="1"
+                      step="0.05"
+                      value={settings.ambienceVolume}
+                      onChange={(e) => {
+                        const v = Number(e.target.value)
+                        soundEngine.configure({ ambienceVolume: v })
+                        onUpdateSettings({ ambienceVolume: v })
+                      }}
+                      aria-label="Ambience Volume"
+                    />
+                    <span className="toon-range-val">
+                      {Math.round(settings.ambienceVolume * 100)}%
+                    </span>
+                  </div>
+                </div>
+              )}
+
+              <div className="opt-row">
+                <div className="opt-row-meta">
+                  <span className="opt-label">Car Horns &amp; Crossing Bells</span>
+                  <span className="opt-desc">
+                    City taxi/truck horns, ramen cart clappers, train horns &amp; crossing bells
+                  </span>
                 </div>
                 <ToonSwitch
                   checked={settings.alertsEnabled}
                   onToggle={(val) => onUpdateSettings({ alertsEnabled: val })}
-                  ariaLabel="Toggle Crossing Alerts"
+                  ariaLabel="Toggle Car Horns and Crossing Bells"
                 />
               </div>
 
-              <div className="opt-row">
+              <div className="opt-row opt-row-stack">
                 <div className="opt-row-meta">
-                  <span className="opt-label">Preview Holiday Sound</span>
-                  <span className="opt-desc">Ring a quick sleigh-bell chime at current volume</span>
+                  <span className="opt-label">Soundboard Preview</span>
+                  <span className="opt-desc">
+                    Sample the game&apos;s festive bells, city horns, bamboo birds &amp; train horn
+                  </span>
                 </div>
-                <button
-                  type="button"
-                  className="toon-btn toon-btn-sm toon-btn-gold"
-                  onClick={() => soundEngine.playStartFanfare()}
-                >
-                  Ring Bells
-                </button>
+                <div className="toon-seg-group">
+                  <button
+                    type="button"
+                    className="toon-btn toon-btn-sm toon-btn-gold"
+                    onClick={() => soundEngine.playStartFanfare()}
+                  >
+                    Sleigh Bells
+                  </button>
+                  <button
+                    type="button"
+                    className="toon-btn toon-btn-sm toon-btn-red"
+                    onClick={() => soundEngine.playVehicleHorn('taxi', 0, true)}
+                  >
+                    City Horn
+                  </button>
+                  <button
+                    type="button"
+                    className="toon-btn toon-btn-sm toon-btn-green"
+                    onClick={() => soundEngine.previewForestBirds()}
+                  >
+                    Forest Birds
+                  </button>
+                  <button
+                    type="button"
+                    className="toon-btn toon-btn-sm toon-btn-cyan"
+                    onClick={() => soundEngine.playTrainHorn(0, false, true)}
+                  >
+                    Train Horn
+                  </button>
+                </div>
               </div>
             </div>
           )}

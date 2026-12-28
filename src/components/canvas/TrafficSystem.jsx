@@ -14,6 +14,7 @@ import {
   getCharacterOutfitMaterials,
   getVehicleLightBeamMaterials,
 } from '../../utils/toonMaterial'
+import { soundEngine } from '../../utils/soundEngine'
 
 const LANE_WIDTH = (SHARED_ROAD_HALF_WIDTH * 2) / 3
 const LANES = [-1, 0, 1]
@@ -267,6 +268,8 @@ function createVehicleSlot(spec, index) {
     phase: index * 1.37,
     hitBySanta: false,
     countedDodged: false,
+    honked: false,
+    passedByAudio: false,
     hitJoltTimer: 0,
     hitPushSign: 1,
     brakeFactor: 0,
@@ -607,6 +610,8 @@ export function TrafficSystem({
           slot.stridePhase = Math.random() * Math.PI * 2
           slot.hitBySanta = false
           slot.countedDodged = false
+          slot.honked = false
+          slot.passedByAudio = false
           slot.hitJoltTimer = 0
           slot.hitPushSign = 1
           slot.brakeFactor = 0
@@ -774,6 +779,25 @@ export function TrafficSystem({
       if (o.z > 4.6 && o.z <= threatWarnMaxZ) {
         const laneBit = o.lane === -1 ? 1 : o.lane === 0 ? 2 : 4
         laneThreatMask |= laneBit
+      }
+
+      // Spatial oncoming vehicle horns (City taxis/trucks/vans, bikes & Yatai ramen cart clappers!)
+      // + stereo Doppler pass-by whoosh as vehicles streak cleanly past Santa!
+      if (santaPhys && !o.hitBySanta) {
+        const relAhead = o.z - santaPhys.z
+        const pan = THREE.MathUtils.clamp((o.x - santaPhys.x) / 4.8, -0.78, 0.78)
+        if (!o.honked && relAhead > 6.5 && relAhead < 18.5 && o.liveDriveSpeed > 0.6) {
+          o.honked = true
+          const sameLane = Math.abs(o.x - santaPhys.x) < 1.85
+          const hornChance = sameLane ? 0.62 : 0.22
+          if (Math.random() < hornChance) {
+            soundEngine.playVehicleHorn(sp.key, pan)
+          }
+        }
+        if (!o.passedByAudio && relAhead < 0.8 && relAhead > -2.5) {
+          o.passedByAudio = true
+          soundEngine.playVehiclePassBy(sp.key, pan)
+        }
       }
 
       // Santa-vs-Vehicle collision (Santa can dodge lanes OR Single-Jump over any vehicle; i-frames prevent double hits!)

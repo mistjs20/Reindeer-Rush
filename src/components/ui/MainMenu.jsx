@@ -56,7 +56,9 @@ export function MainMenu({
   const diff = DIFFICULTY_PRESETS[settings.difficulty] || DIFFICULTY_PRESETS.classic
   const biomeLabel =
     STARTING_BIOME_OPTIONS.find((b) => b.id === settings.startingBiome)?.label || 'Yuki City'
-  const isMuted = !settings.sfxEnabled || settings.masterVolume <= 0.005
+  const isMuted =
+    (!settings.musicEnabled && !settings.sfxEnabled && !settings.ambienceEnabled) ||
+    settings.masterVolume <= 0.005
 
   return (
     <section className="toon-overlay-screen toon-menu-backdrop" aria-label="Main Menu">
@@ -151,10 +153,10 @@ export function MainMenu({
                 type="button"
                 className="toon-btn toon-btn-sm toon-btn-cyan"
                 onClick={onToggleMute}
-                aria-label={isMuted ? 'Unmute Sound' : 'Mute Sound'}
-                title={isMuted ? 'Unmute SFX' : 'Mute SFX'}
+                aria-label={isMuted ? 'Unmute Audio' : 'Mute Audio'}
+                title={isMuted ? 'Unmute Music & SFX' : 'Mute Music & SFX'}
               >
-                {isMuted ? 'SFX: OFF' : 'SFX: ON'}
+                {isMuted ? 'AUDIO: OFF' : 'AUDIO: ON'}
               </button>
               <button
                 type="button"
