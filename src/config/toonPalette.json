@@ -3947,32 +3947,32 @@
   "Mat_Grinch_MouthInterior": {
     "backfaceCull": false,
     "baseColor": [
-      0.11,
-      0.018,
-      0.028
+      0.15,
+      0.024,
+      0.04
     ],
     "fallbackColor": [
-      0.11,
-      0.018,
-      0.028
+      0.15,
+      0.024,
+      0.04
     ],
     "highlightColor": [
-      0.16,
-      0.03,
-      0.044
+      0.22,
+      0.042,
+      0.062
     ],
     "rimColor": [
-      0.08,
-      0.014,
-      0.022
+      0.12,
+      0.02,
+      0.032
     ],
-    "rimStrength": 0.04,
+    "rimStrength": 0.06,
     "shadowColor": [
-      0.032,
-      0.005,
-      0.01
+      0.048,
+      0.008,
+      0.016
     ],
-    "shadowThreshold": 0.42,
+    "shadowThreshold": 0.4,
     "specularRoughness": 0.35,
     "specularStrength": 0.0,
     "type": "ng_toon"
@@ -4034,14 +4034,14 @@
   "Mat_Grinch_Teeth": {
     "backfaceCull": false,
     "baseColor": [
-      0.975,
-      0.975,
-      0.955
+      0.98,
+      0.98,
+      0.96
     ],
     "fallbackColor": [
-      0.975,
-      0.975,
-      0.955
+      0.98,
+      0.98,
+      0.96
     ],
     "highlightColor": [
       1.0,
@@ -4055,9 +4055,9 @@
     ],
     "rimStrength": 0.14,
     "shadowColor": [
-      0.66,
-      0.7,
-      0.76
+      0.68,
+      0.72,
+      0.78
     ],
     "shadowThreshold": 0.3,
     "specularRoughness": 0.18,

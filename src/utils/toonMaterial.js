@@ -525,14 +525,10 @@ vec3 faceCol = texture2D( uFaceRampTex, vec2( rrRampLum, 0.5 ) ).rgb;
 float nx = p.x / 0.098;
 float nz = ( p.z - 1.298 ) / 0.062;
 float e = nx * nx + nz * nz;
-float frontMask = clamp( ( p.y - ( -0.042 ) ) / ( -0.065 - ( -0.042 ) ), 0.0, 1.0 );
+float frontMask = clamp( ( p.y - ( -0.068 ) ) / ( -0.098 - ( -0.068 ) ), 0.0, 1.0 );
 float ellipseMask = clamp( ( e - 1.03 ) / ( 0.94 - 1.03 ), 0.0, 1.0 );
 vec3 col = mix( furCol, faceCol, ellipseMask * frontMask );
-
-float lipRing = clamp( ( abs( e - 0.985 ) - 0.036 ) / ( 0.014 - 0.036 ), 0.0, 1.0 );
-float lipHeight = clamp( ( p.z - 1.298 ) / ( 1.32 - 1.298 ), 0.0, 1.0 );
-float lipFactor = lipRing * lipHeight * frontMask * 0.68;
-rrFinalColor = mix( col, uLipTint, lipFactor );`,
+rrFinalColor = col;`,
     })
   }
   mat.customProgramCacheKey = () => 'rr_grinch_head_v2'
