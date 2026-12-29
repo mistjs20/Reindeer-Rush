@@ -9,18 +9,22 @@ import * as THREE from 'three'
  * Reindeer & Sleigh, Santa, and Santa's dropped Yuki Cafe coffee cup!
  */
 
-export const INTRO_DURATION = 5.65
+export const INTRO_DURATION = 5.95
 
 // Beat timeline (seconds):
 // - 0.00..2.70: Grinch tiptoes continuously across the zebra crosswalk from the OPPOSITE (+X) curb
 //               straight up to the road-facing side of the parked sleigh (NO mid-road stop!).
 // - 2.70..3.30: Coiled crouch -> high tucked mid-air vault over the sleigh rail into driver seat!
-// - 3.30..5.65: Normal `Grinch_SleighRide` + Reindeer peel-out S-curve + Santa curved crosswalk sprint!
+// - 3.30..4.08: Genuine Santa double-take -> natural outward-right side-toss discarding his light-brown
+//               ceramic coffee mug onto Yuki Cafe's snowy sidewalk (exact release at u = 0.48 -> t = 3.67s!)
+//               -> determined sprinter push-off!
+// - 4.08..5.95: Normal `Grinch_SleighRide` + Reindeer peel-out S-curve + Santa curved crosswalk sprint!
 const T_HOP_START = 2.7
 const T_LAUNCH = 3.3
 const T_SPEED_RAMP = 1.2 // Road reaches exact targetCartSpeed by t = 4.50s
-const T_SLEIGH_MERGE_END = 5.47 // Sleigh finishes straightening into center lane 0.18s before handoff
-const T_SANTA_SPRINT_START = 3.8 // Santa launches off curb right after startled cup-drop
+const T_SLEIGH_MERGE_END = 5.62 // Sleigh finishes straightening into center lane before handoff
+const T_SANTA_SPRINT_START = 4.08 // Full 0.78s reaction window matching Santa_Startled_Chase 1:1
+const SANTA_MUG_RELEASE_U = 0.48 // Exact normalized release frame inside Santa_Startled_Chase!
 
 // Exact parked hero coordinates on Yuki City Tile 0 (`scrollOffset = 0`):
 // - Yuki Cafe doorway is at (-7.375, 0.14, -1.12), striped awning & window at (-7.375, 0.14, +0.30..+2.05)
@@ -185,6 +189,7 @@ export function createIntroDirectorState() {
       yaw: 0,
       bank: 0,
       coffeeCupMode: 'hidden', // 'held' | 'dropped' | 'hidden'
+      coffeeReactionU: 0, // 0 during idle, 0..1 during Santa_Startled_Chase
     },
   }
 }
@@ -239,6 +244,7 @@ export function evaluateIntroDirector(
     st.santa.clipSpeed = 1
     st.santa.bank = 0
     st.santa.coffeeCupMode = 'hidden'
+    st.santa.coffeeReactionU = 0
     return
   }
 
@@ -293,6 +299,7 @@ export function evaluateIntroDirector(
     st.santa.yaw = PARKED_SANTA_YAW
     st.santa.bank = 0
     st.santa.coffeeCupMode = 'held'
+    st.santa.coffeeReactionU = 0
     return
   }
 
@@ -487,7 +494,7 @@ export function evaluateIntroDirector(
     st.grinch.clipSpeed = 1.0
   }
 
-  // 4. Santa choreography: Sipping Coffee -> Startled Cup Drop -> Ground-Space Curved Sprint!
+  // 4. Santa choreography: Sipping Coffee -> Genuine Double-Take & Side-Toss -> Ground-Space Curved Sprint!
   //    Uses a true 2D ground-space cubic Bezier `(X(s), Z_ground(s))` starting along Santa's
   //    exact sidewalk facing (+65.8 deg) through the open crosswalk gap and banking smoothly onto
   //    `0 deg` in the center lane — Santa ALWAYS faces 100% along his real stride direction!
@@ -502,19 +509,24 @@ export function evaluateIntroDirector(
     st.santa.yaw = PARKED_SANTA_YAW
     st.santa.bank = 0
     st.santa.coffeeCupMode = 'held'
+    st.santa.coffeeReactionU = 0
   } else if (t < T_SANTA_SPRINT_START) {
-    // Punchy startled shock hop & fist shake! Boots stay 100% locked to the scrolling sidewalk!
-    const uTurn = smootherstep(T_LAUNCH, T_SANTA_SPRINT_START, t)
+    // Genuine grounded double-take -> crisp outward-right side-toss -> determined sprinter push-off!
+    // Boots stay 100% locked to the scrolling snowy sidewalk; 1.50s Blender clip spans the exact 0.78s beat!
+    const reactDur = T_SANTA_SPRINT_START - T_LAUNCH
+    const uReact = Math.max(0, Math.min(1, (t - T_LAUNCH) / reactDur))
+    const uTurn = smootherstep(0.18, 0.92, uReact)
     st.santa.clip = 'Santa_Startled_Chase'
-    st.santa.clipSpeed = 1.85
+    st.santa.clipSpeed = 1.5 / reactDur
     st.santa.x = PARKED_SANTA_POS[0]
     st.santa.y = PARKED_SANTA_POS[1]
     st.santa.z = PARKED_SANTA_POS[2] - S
-    // Pivot seamlessly into the exact crosswalk sprint launch vector (+65.8 deg)
+    // Pivot smoothly from cafe stance into the exact crosswalk sprint launch vector (+65.8 deg)
     st.santa.yaw = lerpAngle(PARKED_SANTA_YAW, SANTA_LAUNCH_YAW, uTurn)
     st.santa.bank = 0
-    // Detach the Yuki Cafe mug right at the apex of Santa's startled hand fling!
-    st.santa.coffeeCupMode = t < T_LAUNCH + 0.10 ? 'held' : 'dropped'
+    st.santa.coffeeReactionU = uReact
+    // Release the light-brown ceramic coffee mug right at the exact outward peak of Santa's side-toss!
+    st.santa.coffeeCupMode = uReact < SANTA_MUG_RELEASE_U ? 'held' : 'dropped'
   } else {
     const Tsa = INTRO_DURATION - T_SANTA_SPRINT_START
     const u = Math.max(0, Math.min(1, (t - T_SANTA_SPRINT_START) / Tsa))
@@ -559,6 +571,7 @@ export function evaluateIntroDirector(
     st.santa.yaw = pathYaw
     st.santa.bank = cornerBank
     st.santa.coffeeCupMode = 'dropped'
+    st.santa.coffeeReactionU = 1
   }
 
   // 5. Silky C² single-take camera sweep:

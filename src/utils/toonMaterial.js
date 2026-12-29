@@ -708,6 +708,31 @@ export function getToonMaterial(name) {
   return mat
 }
 
+/**
+ * Create & cache a custom cel-shaded NG_ToonShader material for procedural hero props
+ * (e.g., Santa's light-brown ceramic Yuki Cafe coffee mug) with full night-contrast
+ * `uWorldLight`, crisp shadow quantization, glaze specular highlight, and rim light.
+ */
+export function getCustomToonMaterial(name, entry) {
+  if (!name) return null
+  if (materialCache.has(name)) {
+    return materialCache.get(name)
+  }
+  const mat = createNgToonMaterial(name, {
+    baseColor: entry.baseColor,
+    shadowColor: entry.shadowColor,
+    highlightColor: entry.highlightColor || entry.baseColor,
+    rimColor: entry.rimColor || entry.highlightColor || entry.baseColor,
+    rimStrength: entry.rimStrength ?? 0.3,
+    specularStrength: entry.specularStrength ?? 0.32,
+    specularRoughness: entry.specularRoughness ?? 0.18,
+    shadowThreshold: entry.shadowThreshold ?? 0.33,
+  })
+  mat.name = name
+  materialCache.set(name, mat)
+  return mat
+}
+
 export const GIFT_PALETTE_NAMES = [
   'Mat_Gift_Blue',
   'Mat_Gift_Green',
