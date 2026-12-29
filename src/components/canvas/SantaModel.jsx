@@ -525,7 +525,9 @@ export function SantaModel({
               }
             }
             if (matchedBoat) {
-              supportY = matchedBoat.localDeckY
+              // Conform Santa's boots cleanly to the gentle 12° gabled Yakatabune roof slope!
+              const roofSlopeDrop = Math.min(0.20, Math.abs(baseZ - matchedBoat.z) * 0.125)
+              supportY = matchedBoat.localDeckY - roofSlopeDrop
             } else {
               overOpenWater = true
               supportY = CANAL_SPLASH_Y
@@ -673,9 +675,9 @@ export function SantaModel({
         }
 
         if (matchedBoat) {
-          // Land solidly on top of the drifting glowing Gift Boat deck!
-          // Accepts clean downward touchdowns from above AND forgiving side-mantle catches (`prevJumpY >= supportY - 0.42`)
-          if (p.velY <= 0 && p.jumpY <= supportY + 0.06 && prevJumpY >= supportY - 0.45) {
+          // Land solidly on top of the drifting Yakatabune gabled roof!
+          // Accepts clean downward touchdowns from above AND forgiving eave-edge mantle catches!
+          if (p.velY <= 0 && p.jumpY <= supportY + 0.08 && prevJumpY >= supportY - 0.52) {
             p.jumpY = supportY
             p.velY = 0
             p.jumpCount = 0

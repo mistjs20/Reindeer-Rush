@@ -1,97 +1,325 @@
 {
   "Mat_Band_Red": {
-    "type": "color_ramp",
     "backfaceCull": false,
-    "stops": [
-      {
-        "pos": 0.0,
-        "color": [
-          0.3185,
-          0.0395,
-          0.0513
-        ]
-      },
-      {
-        "pos": 0.32,
-        "color": [
-          0.402,
-          0.0545,
-          0.0685
-        ]
-      },
-      {
-        "pos": 0.38,
-        "color": [
-          0.7379,
-          0.117,
-          0.117
-        ]
-      },
-      {
-        "pos": 0.75,
-        "color": [
-          0.7913,
-          0.147,
-          0.1441
-        ]
-      },
-      {
-        "pos": 1.0,
-        "color": [
-          0.8632,
-          0.2016,
-          0.1946
-        ]
-      }
-    ],
     "fallbackColor": [
       0.7379,
       0.117,
       0.117
-    ]
-  },
-  "Mat_Band_White": {
-    "type": "color_ramp",
-    "backfaceCull": false,
+    ],
     "stops": [
       {
-        "pos": 0.0,
         "color": [
-          0.3864,
-          0.3712,
-          0.5149
-        ]
+          0.3185,
+          0.0395,
+          0.0513
+        ],
+        "pos": 0.0
       },
       {
-        "pos": 0.32,
         "color": [
-          0.4793,
-          0.4621,
-          0.624
-        ]
+          0.402,
+          0.0545,
+          0.0685
+        ],
+        "pos": 0.32
       },
       {
-        "pos": 0.38,
         "color": [
-          0.9131,
-          0.855,
-          0.807
-        ]
+          0.7379,
+          0.117,
+          0.117
+        ],
+        "pos": 0.38
       },
       {
-        "pos": 1.0,
         "color": [
-          0.9734,
-          0.9216,
-          0.8714
-        ]
+          0.7913,
+          0.147,
+          0.1441
+        ],
+        "pos": 0.75
+      },
+      {
+        "color": [
+          0.8632,
+          0.2016,
+          0.1946
+        ],
+        "pos": 1.0
       }
     ],
+    "type": "color_ramp"
+  },
+  "Mat_Band_White": {
+    "backfaceCull": false,
     "fallbackColor": [
       0.9131,
       0.855,
       0.807
-    ]
+    ],
+    "stops": [
+      {
+        "color": [
+          0.3864,
+          0.3712,
+          0.5149
+        ],
+        "pos": 0.0
+      },
+      {
+        "color": [
+          0.4793,
+          0.4621,
+          0.624
+        ],
+        "pos": 0.32
+      },
+      {
+        "color": [
+          0.9131,
+          0.855,
+          0.807
+        ],
+        "pos": 0.38
+      },
+      {
+        "color": [
+          0.9734,
+          0.9216,
+          0.8714
+        ],
+        "pos": 1.0
+      }
+    ],
+    "type": "color_ramp"
+  },
+  "Mat_Boat_CedarDark": {
+    "backfaceCull": false,
+    "baseColor": [
+      0.2,
+      0.122,
+      0.074
+    ],
+    "fallbackColor": [
+      0.2,
+      0.122,
+      0.074
+    ],
+    "highlightColor": [
+      0.31,
+      0.198,
+      0.124
+    ],
+    "rimColor": [
+      0.37,
+      0.2725,
+      0.2125
+    ],
+    "rimStrength": 0.12,
+    "shadowColor": [
+      0.095,
+      0.054,
+      0.032
+    ],
+    "shadowThreshold": 0.38,
+    "specularRoughness": 0.48,
+    "specularStrength": 0.06,
+    "type": "ng_toon"
+  },
+  "Mat_Boat_CedarHull": {
+    "backfaceCull": false,
+    "baseColor": [
+      0.31,
+      0.195,
+      0.118
+    ],
+    "fallbackColor": [
+      0.31,
+      0.195,
+      0.118
+    ],
+    "highlightColor": [
+      0.45,
+      0.305,
+      0.195
+    ],
+    "rimColor": [
+      0.5075,
+      0.3638,
+      0.2675
+    ],
+    "rimStrength": 0.14,
+    "shadowColor": [
+      0.145,
+      0.088,
+      0.052
+    ],
+    "shadowThreshold": 0.36,
+    "specularRoughness": 0.45,
+    "specularStrength": 0.08,
+    "type": "ng_toon"
+  },
+  "Mat_Boat_ChochinGlow": {
+    "backfaceCull": false,
+    "color": [
+      1.0,
+      0.14,
+      0.03
+    ],
+    "fallbackColor": [
+      1.0,
+      0.14,
+      0.03
+    ],
+    "strength": 2.15,
+    "type": "emissive"
+  },
+  "Mat_Boat_DeckPlank": {
+    "backfaceCull": false,
+    "baseColor": [
+      0.4,
+      0.268,
+      0.162
+    ],
+    "fallbackColor": [
+      0.4,
+      0.268,
+      0.162
+    ],
+    "highlightColor": [
+      0.56,
+      0.4,
+      0.255
+    ],
+    "rimColor": [
+      0.62,
+      0.455,
+      0.3225
+    ],
+    "rimStrength": 0.12,
+    "shadowColor": [
+      0.2,
+      0.125,
+      0.072
+    ],
+    "shadowThreshold": 0.35,
+    "specularRoughness": 0.46,
+    "specularStrength": 0.07,
+    "type": "ng_toon"
+  },
+  "Mat_Boat_Iron": {
+    "backfaceCull": false,
+    "baseColor": [
+      0.21,
+      0.235,
+      0.275
+    ],
+    "fallbackColor": [
+      0.21,
+      0.235,
+      0.275
+    ],
+    "highlightColor": [
+      0.42,
+      0.46,
+      0.52
+    ],
+    "rimColor": [
+      0.3825,
+      0.4137,
+      0.4638
+    ],
+    "rimStrength": 0.2,
+    "shadowColor": [
+      0.088,
+      0.1,
+      0.125
+    ],
+    "shadowThreshold": 0.36,
+    "specularRoughness": 0.28,
+    "specularStrength": 0.28,
+    "type": "ng_toon"
+  },
+  "Mat_Boat_RoofWood": {
+    "backfaceCull": false,
+    "baseColor": [
+      0.275,
+      0.185,
+      0.122
+    ],
+    "fallbackColor": [
+      0.275,
+      0.185,
+      0.122
+    ],
+    "highlightColor": [
+      0.4,
+      0.285,
+      0.195
+    ],
+    "rimColor": [
+      0.4638,
+      0.3512,
+      0.2725
+    ],
+    "rimStrength": 0.15,
+    "shadowColor": [
+      0.13,
+      0.082,
+      0.052
+    ],
+    "shadowThreshold": 0.35,
+    "specularRoughness": 0.42,
+    "specularStrength": 0.09,
+    "type": "ng_toon"
+  },
+  "Mat_Boat_Rope": {
+    "backfaceCull": false,
+    "baseColor": [
+      0.56,
+      0.44,
+      0.275
+    ],
+    "fallbackColor": [
+      0.56,
+      0.44,
+      0.275
+    ],
+    "highlightColor": [
+      0.74,
+      0.61,
+      0.41
+    ],
+    "rimColor": [
+      0.82,
+      0.67,
+      0.4638
+    ],
+    "rimStrength": 0.12,
+    "shadowColor": [
+      0.28,
+      0.21,
+      0.12
+    ],
+    "shadowThreshold": 0.36,
+    "specularRoughness": 0.55,
+    "specularStrength": 0.05,
+    "type": "ng_toon"
+  },
+  "Mat_Boat_ShojiGlow": {
+    "backfaceCull": false,
+    "color": [
+      1.0,
+      0.72,
+      0.3
+    ],
+    "fallbackColor": [
+      1.0,
+      0.72,
+      0.3
+    ],
+    "strength": 1.65,
+    "type": "emissive"
   },
   "Mat_Canal_ChochinRed": {
     "backfaceCull": false,
@@ -3358,393 +3586,393 @@
     "type": "ng_toon"
   },
   "Mat_Grinch_Eye_L": {
-    "type": "grinch_eye",
     "backfaceCull": false,
-    "centerX": 0.425,
-    "centerZ": 0.465,
-    "glintOffset": [
-      -0.055,
-      0.05
-    ],
-    "glintRadius": 0.044,
-    "bboxMin": [
-      0.00411,
-      -0.1184,
-      1.36821
-    ],
     "bboxMax": [
       0.06389,
       -0.0726,
       1.42079
     ],
-    "irisStops": [
-      {
-        "pos": 0.0,
-        "color": [
-          0.0027,
-          0.0033,
-          0.004
-        ]
-      },
-      {
-        "pos": 0.088,
-        "color": [
-          0.0027,
-          0.0033,
-          0.004
-        ]
-      },
-      {
-        "pos": 0.098,
-        "color": [
-          0.0273,
-          0.5776,
-          0.5395
-        ]
-      },
-      {
-        "pos": 0.162,
-        "color": [
-          0.0075,
-          0.2747,
-          0.2874
-        ]
-      },
-      {
-        "pos": 0.174,
-        "color": [
-          0.0033,
-          0.0176,
-          0.0203
-        ]
-      },
-      {
-        "pos": 0.19,
-        "color": [
-          0.0033,
-          0.0176,
-          0.0203
-        ]
-      },
-      {
-        "pos": 0.202,
-        "color": [
-          0.956,
-          0.9734,
-          0.9823
-        ]
-      },
-      {
-        "pos": 1.0,
-        "color": [
-          0.956,
-          0.9734,
-          0.9823
-        ]
-      }
+    "bboxMin": [
+      0.00411,
+      -0.1184,
+      1.36821
     ],
-    "shadeStops": [
-      {
-        "pos": 0.2,
-        "color": [
-          0.74,
-          0.81,
-          0.88
-        ]
-      },
-      {
-        "pos": 0.28,
-        "color": [
-          1.0,
-          1.0,
-          1.0
-        ]
-      }
-    ],
+    "centerX": 0.425,
+    "centerZ": 0.465,
     "fallbackColor": [
       0.956,
       0.973,
       0.982
-    ]
-  },
-  "Mat_Grinch_Eye_R": {
-    "type": "grinch_eye",
-    "backfaceCull": false,
-    "centerX": 0.575,
-    "centerZ": 0.465,
+    ],
     "glintOffset": [
       -0.055,
       0.05
     ],
     "glintRadius": 0.044,
-    "bboxMin": [
-      -0.06389,
-      -0.1184,
-      1.36821
+    "irisStops": [
+      {
+        "color": [
+          0.0027,
+          0.0033,
+          0.004
+        ],
+        "pos": 0.0
+      },
+      {
+        "color": [
+          0.0027,
+          0.0033,
+          0.004
+        ],
+        "pos": 0.088
+      },
+      {
+        "color": [
+          0.0273,
+          0.5776,
+          0.5395
+        ],
+        "pos": 0.098
+      },
+      {
+        "color": [
+          0.0075,
+          0.2747,
+          0.2874
+        ],
+        "pos": 0.162
+      },
+      {
+        "color": [
+          0.0033,
+          0.0176,
+          0.0203
+        ],
+        "pos": 0.174
+      },
+      {
+        "color": [
+          0.0033,
+          0.0176,
+          0.0203
+        ],
+        "pos": 0.19
+      },
+      {
+        "color": [
+          0.956,
+          0.9734,
+          0.9823
+        ],
+        "pos": 0.202
+      },
+      {
+        "color": [
+          0.956,
+          0.9734,
+          0.9823
+        ],
+        "pos": 1.0
+      }
     ],
+    "shadeStops": [
+      {
+        "color": [
+          0.74,
+          0.81,
+          0.88
+        ],
+        "pos": 0.2
+      },
+      {
+        "color": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "pos": 0.28
+      }
+    ],
+    "type": "grinch_eye"
+  },
+  "Mat_Grinch_Eye_R": {
+    "backfaceCull": false,
     "bboxMax": [
       -0.00411,
       -0.0726,
       1.42079
     ],
-    "irisStops": [
-      {
-        "pos": 0.0,
-        "color": [
-          0.0027,
-          0.0033,
-          0.004
-        ]
-      },
-      {
-        "pos": 0.088,
-        "color": [
-          0.0027,
-          0.0033,
-          0.004
-        ]
-      },
-      {
-        "pos": 0.098,
-        "color": [
-          0.0273,
-          0.5776,
-          0.5395
-        ]
-      },
-      {
-        "pos": 0.162,
-        "color": [
-          0.0075,
-          0.2747,
-          0.2874
-        ]
-      },
-      {
-        "pos": 0.174,
-        "color": [
-          0.0033,
-          0.0176,
-          0.0203
-        ]
-      },
-      {
-        "pos": 0.19,
-        "color": [
-          0.0033,
-          0.0176,
-          0.0203
-        ]
-      },
-      {
-        "pos": 0.202,
-        "color": [
-          0.956,
-          0.9734,
-          0.9823
-        ]
-      },
-      {
-        "pos": 1.0,
-        "color": [
-          0.956,
-          0.9734,
-          0.9823
-        ]
-      }
+    "bboxMin": [
+      -0.06389,
+      -0.1184,
+      1.36821
     ],
-    "shadeStops": [
-      {
-        "pos": 0.2,
-        "color": [
-          0.74,
-          0.81,
-          0.88
-        ]
-      },
-      {
-        "pos": 0.28,
-        "color": [
-          1.0,
-          1.0,
-          1.0
-        ]
-      }
-    ],
+    "centerX": 0.575,
+    "centerZ": 0.465,
     "fallbackColor": [
       0.956,
       0.973,
       0.982
-    ]
-  },
-  "Mat_Grinch_Eyebrow": {
-    "type": "color_ramp",
-    "backfaceCull": false,
-    "stops": [
+    ],
+    "glintOffset": [
+      -0.055,
+      0.05
+    ],
+    "glintRadius": 0.044,
+    "irisStops": [
       {
-        "pos": 0.0,
         "color": [
-          0.0052,
-          0.007,
-          0.0024
-        ]
+          0.0027,
+          0.0033,
+          0.004
+        ],
+        "pos": 0.0
       },
       {
-        "pos": 0.42,
         "color": [
-          0.0097,
-          0.0144,
-          0.0037
-        ]
+          0.0027,
+          0.0033,
+          0.004
+        ],
+        "pos": 0.088
       },
       {
-        "pos": 0.5,
         "color": [
-          0.0222,
-          0.0331,
-          0.006
-        ]
+          0.0273,
+          0.5776,
+          0.5395
+        ],
+        "pos": 0.098
       },
       {
-        "pos": 0.76,
         "color": [
-          0.0612,
-          0.0823,
-          0.011
-        ]
+          0.0075,
+          0.2747,
+          0.2874
+        ],
+        "pos": 0.162
       },
       {
-        "pos": 1.0,
         "color": [
-          0.0908,
-          0.1195,
-          0.0144
-        ]
+          0.0033,
+          0.0176,
+          0.0203
+        ],
+        "pos": 0.174
+      },
+      {
+        "color": [
+          0.0033,
+          0.0176,
+          0.0203
+        ],
+        "pos": 0.19
+      },
+      {
+        "color": [
+          0.956,
+          0.9734,
+          0.9823
+        ],
+        "pos": 0.202
+      },
+      {
+        "color": [
+          0.956,
+          0.9734,
+          0.9823
+        ],
+        "pos": 1.0
       }
     ],
+    "shadeStops": [
+      {
+        "color": [
+          0.74,
+          0.81,
+          0.88
+        ],
+        "pos": 0.2
+      },
+      {
+        "color": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "pos": 0.28
+      }
+    ],
+    "type": "grinch_eye"
+  },
+  "Mat_Grinch_Eyebrow": {
+    "backfaceCull": false,
     "fallbackColor": [
       0.0222,
       0.0331,
       0.006
-    ]
+    ],
+    "stops": [
+      {
+        "color": [
+          0.0052,
+          0.007,
+          0.0024
+        ],
+        "pos": 0.0
+      },
+      {
+        "color": [
+          0.0097,
+          0.0144,
+          0.0037
+        ],
+        "pos": 0.42
+      },
+      {
+        "color": [
+          0.0222,
+          0.0331,
+          0.006
+        ],
+        "pos": 0.5
+      },
+      {
+        "color": [
+          0.0612,
+          0.0823,
+          0.011
+        ],
+        "pos": 0.76
+      },
+      {
+        "color": [
+          0.0908,
+          0.1195,
+          0.0144
+        ],
+        "pos": 1.0
+      }
+    ],
+    "type": "color_ramp"
   },
   "Mat_Grinch_Fur": {
-    "type": "color_ramp",
     "backfaceCull": false,
-    "stops": [
-      {
-        "pos": 0.0,
-        "color": [
-          0.085,
-          0.24,
-          0.048
-        ]
-      },
-      {
-        "pos": 0.32,
-        "color": [
-          0.11,
-          0.29,
-          0.055
-        ]
-      },
-      {
-        "pos": 0.37,
-        "color": [
-          0.24,
-          0.5,
-          0.06
-        ]
-      },
-      {
-        "pos": 0.8,
-        "color": [
-          0.34,
-          0.6,
-          0.065
-        ]
-      },
-      {
-        "pos": 0.85,
-        "color": [
-          0.52,
-          0.7,
-          0.085
-        ]
-      },
-      {
-        "pos": 1.0,
-        "color": [
-          0.6,
-          0.74,
-          0.1
-        ]
-      }
-    ],
     "fallbackColor": [
       0.34,
       0.6,
       0.065
-    ]
+    ],
+    "stops": [
+      {
+        "color": [
+          0.085,
+          0.24,
+          0.048
+        ],
+        "pos": 0.0
+      },
+      {
+        "color": [
+          0.11,
+          0.29,
+          0.055
+        ],
+        "pos": 0.32
+      },
+      {
+        "color": [
+          0.24,
+          0.5,
+          0.06
+        ],
+        "pos": 0.37
+      },
+      {
+        "color": [
+          0.34,
+          0.6,
+          0.065
+        ],
+        "pos": 0.8
+      },
+      {
+        "color": [
+          0.52,
+          0.7,
+          0.085
+        ],
+        "pos": 0.85
+      },
+      {
+        "color": [
+          0.6,
+          0.74,
+          0.1
+        ],
+        "pos": 1.0
+      }
+    ],
+    "type": "color_ramp"
   },
   "Mat_Grinch_Fur_NoShadow": {
-    "type": "color_ramp",
     "backfaceCull": false,
-    "stops": [
-      {
-        "pos": 0.0,
-        "color": [
-          0.085,
-          0.24,
-          0.048
-        ]
-      },
-      {
-        "pos": 0.32,
-        "color": [
-          0.11,
-          0.29,
-          0.055
-        ]
-      },
-      {
-        "pos": 0.37,
-        "color": [
-          0.24,
-          0.5,
-          0.06
-        ]
-      },
-      {
-        "pos": 0.8,
-        "color": [
-          0.34,
-          0.6,
-          0.065
-        ]
-      },
-      {
-        "pos": 0.85,
-        "color": [
-          0.52,
-          0.7,
-          0.085
-        ]
-      },
-      {
-        "pos": 1.0,
-        "color": [
-          0.6,
-          0.74,
-          0.1
-        ]
-      }
-    ],
     "fallbackColor": [
       0.34,
       0.6,
       0.065
-    ]
+    ],
+    "stops": [
+      {
+        "color": [
+          0.085,
+          0.24,
+          0.048
+        ],
+        "pos": 0.0
+      },
+      {
+        "color": [
+          0.11,
+          0.29,
+          0.055
+        ],
+        "pos": 0.32
+      },
+      {
+        "color": [
+          0.24,
+          0.5,
+          0.06
+        ],
+        "pos": 0.37
+      },
+      {
+        "color": [
+          0.34,
+          0.6,
+          0.065
+        ],
+        "pos": 0.8
+      },
+      {
+        "color": [
+          0.52,
+          0.7,
+          0.085
+        ],
+        "pos": 0.85
+      },
+      {
+        "color": [
+          0.6,
+          0.74,
+          0.1
+        ],
+        "pos": 1.0
+      }
+    ],
+    "type": "color_ramp"
   },
   "Mat_Grinch_Gums": {
     "backfaceCull": false,
@@ -3780,157 +4008,161 @@
     "type": "ng_toon"
   },
   "Mat_Grinch_Hands": {
-    "type": "color_ramp",
     "backfaceCull": false,
-    "stops": [
-      {
-        "pos": 0.0,
-        "color": [
-          0.14,
-          0.33,
-          0.05
-        ]
-      },
-      {
-        "pos": 0.3,
-        "color": [
-          0.18,
-          0.39,
-          0.06
-        ]
-      },
-      {
-        "pos": 0.36,
-        "color": [
-          0.42,
-          0.62,
-          0.07
-        ]
-      },
-      {
-        "pos": 0.78,
-        "color": [
-          0.56,
-          0.68,
-          0.08
-        ]
-      },
-      {
-        "pos": 0.85,
-        "color": [
-          0.72,
-          0.75,
-          0.1
-        ]
-      },
-      {
-        "pos": 1.0,
-        "color": [
-          0.8,
-          0.79,
-          0.11
-        ]
-      }
-    ],
     "fallbackColor": [
       0.56,
       0.68,
       0.08
-    ]
-  },
-  "Mat_Grinch_Head": {
-    "type": "grinch_head",
-    "backfaceCull": false,
-    "furStops": [
+    ],
+    "stops": [
       {
-        "pos": 0.0,
         "color": [
-          0.085,
-          0.24,
-          0.048
-        ]
+          0.14,
+          0.33,
+          0.05
+        ],
+        "pos": 0.0
       },
       {
-        "pos": 0.32,
         "color": [
-          0.11,
-          0.29,
-          0.055
-        ]
-      },
-      {
-        "pos": 0.37,
-        "color": [
-          0.24,
-          0.5,
+          0.18,
+          0.39,
           0.06
-        ]
+        ],
+        "pos": 0.3
       },
       {
-        "pos": 0.8,
         "color": [
-          0.34,
-          0.6,
-          0.065
-        ]
+          0.42,
+          0.62,
+          0.07
+        ],
+        "pos": 0.36
       },
       {
-        "pos": 0.85,
         "color": [
-          0.52,
-          0.7,
-          0.085
-        ]
+          0.56,
+          0.68,
+          0.08
+        ],
+        "pos": 0.78
       },
       {
-        "pos": 1.0,
         "color": [
-          0.6,
-          0.74,
+          0.72,
+          0.75,
           0.1
-        ]
+        ],
+        "pos": 0.85
+      },
+      {
+        "color": [
+          0.8,
+          0.79,
+          0.11
+        ],
+        "pos": 1.0
       }
     ],
+    "type": "color_ramp"
+  },
+  "Mat_Grinch_Head": {
+    "backfaceCull": false,
     "faceStops": [
       {
-        "pos": 0.0,
         "color": [
           0.3,
           0.47,
           0.05
-        ]
+        ],
+        "pos": 0.0
       },
       {
-        "pos": 0.3,
         "color": [
           0.36,
           0.53,
           0.06
-        ]
+        ],
+        "pos": 0.3
       },
       {
-        "pos": 0.36,
         "color": [
           0.64,
           0.69,
           0.08
-        ]
+        ],
+        "pos": 0.36
       },
       {
-        "pos": 0.78,
         "color": [
           0.76,
           0.75,
           0.09
-        ]
+        ],
+        "pos": 0.78
       },
       {
-        "pos": 1.0,
         "color": [
           0.84,
           0.8,
           0.11
-        ]
+        ],
+        "pos": 1.0
+      }
+    ],
+    "fallbackColor": [
+      0.24,
+      0.5,
+      0.06
+    ],
+    "furStops": [
+      {
+        "color": [
+          0.085,
+          0.24,
+          0.048
+        ],
+        "pos": 0.0
+      },
+      {
+        "color": [
+          0.11,
+          0.29,
+          0.055
+        ],
+        "pos": 0.32
+      },
+      {
+        "color": [
+          0.24,
+          0.5,
+          0.06
+        ],
+        "pos": 0.37
+      },
+      {
+        "color": [
+          0.34,
+          0.6,
+          0.065
+        ],
+        "pos": 0.8
+      },
+      {
+        "color": [
+          0.52,
+          0.7,
+          0.085
+        ],
+        "pos": 0.85
+      },
+      {
+        "color": [
+          0.6,
+          0.74,
+          0.1
+        ],
+        "pos": 1.0
       }
     ],
     "lipTint": [
@@ -3938,11 +4170,7 @@
       0.0242,
       0.007
     ],
-    "fallbackColor": [
-      0.24,
-      0.5,
-      0.06
-    ]
+    "type": "grinch_head"
   },
   "Mat_Grinch_MouthInterior": {
     "backfaceCull": false,
@@ -3978,71 +4206,70 @@
     "type": "ng_toon"
   },
   "Mat_Grinch_Nose": {
-    "type": "color_ramp",
     "backfaceCull": false,
-    "stops": [
-      {
-        "pos": 0.0,
-        "color": [
-          0.0075,
-          0.008,
-          0.0116
-        ]
-      },
-      {
-        "pos": 0.35,
-        "color": [
-          0.0168,
-          0.0185,
-          0.0262
-        ]
-      },
-      {
-        "pos": 0.5,
-        "color": [
-          0.0356,
-          0.0395,
-          0.0545
-        ]
-      },
-      {
-        "pos": 1.0,
-        "color": [
-          0.0561,
-          0.0612,
-          0.0844
-        ]
-      }
-    ],
     "fallbackColor": [
       0.0356,
       0.0395,
       0.0545
     ],
     "specular": {
-      "min": 0.52,
-      "max": 0.58,
-      "strength": 0.65,
-      "roughness": 0.24,
       "color": [
         0.1878,
         0.2016,
         0.2542
-      ]
-    }
+      ],
+      "max": 0.58,
+      "min": 0.52,
+      "roughness": 0.24,
+      "strength": 0.65
+    },
+    "stops": [
+      {
+        "color": [
+          0.0075,
+          0.008,
+          0.0116
+        ],
+        "pos": 0.0
+      },
+      {
+        "color": [
+          0.0168,
+          0.0185,
+          0.0262
+        ],
+        "pos": 0.35
+      },
+      {
+        "color": [
+          0.0356,
+          0.0395,
+          0.0545
+        ],
+        "pos": 0.5
+      },
+      {
+        "color": [
+          0.0561,
+          0.0612,
+          0.0844
+        ],
+        "pos": 1.0
+      }
+    ],
+    "type": "color_ramp"
   },
   "Mat_Grinch_Teeth": {
-    "type": "ng_toon",
     "backfaceCull": false,
     "baseColor": [
       0.98,
       0.98,
       0.96
     ],
-    "shadowColor": [
-      0.68,
-      0.72,
-      0.78
+    "fallbackColor": [
+      0.98,
+      0.98,
+      0.96
     ],
     "highlightColor": [
       1.0,
@@ -4055,14 +4282,15 @@
       1.0
     ],
     "rimStrength": 0.14,
-    "specularStrength": 0.22,
-    "specularRoughness": 0.18,
+    "shadowColor": [
+      0.68,
+      0.72,
+      0.78
+    ],
     "shadowThreshold": 0.3,
-    "fallbackColor": [
-      0.98,
-      0.98,
-      0.96
-    ]
+    "specularRoughness": 0.18,
+    "specularStrength": 0.22,
+    "type": "ng_toon"
   },
   "Mat_Grinch_Tongue": {
     "backfaceCull": false,
@@ -4746,117 +4974,117 @@
     "type": "ng_toon"
   },
   "Mat_Shoe_Leather": {
-    "type": "color_ramp",
     "backfaceCull": false,
-    "stops": [
-      {
-        "pos": 0.0,
-        "color": [
-          0.008,
-          0.0086,
-          0.0137
-        ]
-      },
-      {
-        "pos": 0.3,
-        "color": [
-          0.013,
-          0.0144,
-          0.0222
-        ]
-      },
-      {
-        "pos": 0.36,
-        "color": [
-          0.0242,
-          0.0252,
-          0.0356
-        ]
-      },
-      {
-        "pos": 0.76,
-        "color": [
-          0.0369,
-          0.0382,
-          0.0513
-        ]
-      },
-      {
-        "pos": 0.82,
-        "color": [
-          0.0782,
-          0.0704,
-          0.0685
-        ]
-      },
-      {
-        "pos": 1.0,
-        "color": [
-          0.1022,
-          0.0908,
-          0.0844
-        ]
-      }
-    ],
     "fallbackColor": [
       0.0369,
       0.0382,
       0.0513
     ],
     "specular": {
-      "min": 0.65,
-      "max": 0.71,
-      "strength": 0.35,
-      "roughness": 0.22,
       "color": [
         0.1559,
         0.1329,
         0.1144
-      ]
-    }
-  },
-  "Mat_Shoe_Sole": {
-    "type": "color_ramp",
-    "backfaceCull": false,
+      ],
+      "max": 0.71,
+      "min": 0.65,
+      "roughness": 0.22,
+      "strength": 0.35
+    },
     "stops": [
       {
-        "pos": 0.0,
         "color": [
-          0.0056,
-          0.006,
-          0.0086
-        ]
+          0.008,
+          0.0086,
+          0.0137
+        ],
+        "pos": 0.0
       },
       {
-        "pos": 0.45,
         "color": [
-          0.0097,
-          0.0103,
-          0.0152
-        ]
+          0.013,
+          0.0144,
+          0.0222
+        ],
+        "pos": 0.3
       },
       {
-        "pos": 0.55,
         "color": [
-          0.0168,
-          0.0185,
-          0.0262
-        ]
-      },
-      {
-        "pos": 1.0,
-        "color": [
+          0.0242,
           0.0252,
-          0.0273,
-          0.0395
-        ]
+          0.0356
+        ],
+        "pos": 0.36
+      },
+      {
+        "color": [
+          0.0369,
+          0.0382,
+          0.0513
+        ],
+        "pos": 0.76
+      },
+      {
+        "color": [
+          0.0782,
+          0.0704,
+          0.0685
+        ],
+        "pos": 0.82
+      },
+      {
+        "color": [
+          0.1022,
+          0.0908,
+          0.0844
+        ],
+        "pos": 1.0
       }
     ],
+    "type": "color_ramp"
+  },
+  "Mat_Shoe_Sole": {
+    "backfaceCull": false,
     "fallbackColor": [
       0.0168,
       0.0185,
       0.0262
-    ]
+    ],
+    "stops": [
+      {
+        "color": [
+          0.0056,
+          0.006,
+          0.0086
+        ],
+        "pos": 0.0
+      },
+      {
+        "color": [
+          0.0097,
+          0.0103,
+          0.0152
+        ],
+        "pos": 0.45
+      },
+      {
+        "color": [
+          0.0168,
+          0.0185,
+          0.0262
+        ],
+        "pos": 0.55
+      },
+      {
+        "color": [
+          0.0252,
+          0.0273,
+          0.0395
+        ],
+        "pos": 1.0
+      }
+    ],
+    "type": "color_ramp"
   },
   "Mat_Sleigh_BowRed": {
     "backfaceCull": false,
@@ -5072,34 +5300,34 @@
     "type": "outline"
   },
   "Mat_Toon_Ink": {
-    "type": "flat",
     "backfaceCull": false,
     "color": [
       0.0044,
       0.0052,
       0.006
     ],
-    "strength": 1.0,
     "fallbackColor": [
       0.0044,
       0.0052,
       0.006
-    ]
+    ],
+    "strength": 1.0,
+    "type": "flat"
   },
   "Mat_Toon_Outline": {
-    "type": "outline",
     "backfaceCull": true,
     "color": [
       0.004,
       0.0048,
       0.0056
     ],
-    "strength": 1.0,
     "fallbackColor": [
       0.004,
       0.0048,
       0.0056
-    ]
+    ],
+    "strength": 1.0,
+    "type": "outline"
   },
   "Mat_Train_BodyCream": {
     "backfaceCull": false,

@@ -15,21 +15,23 @@ import {
 import { getToonMaterial } from '../../utils/toonMaterial'
 
 const CANAL_POOL_SIZE = 3
-// 13 drifting glowing Christmas gift boats spaced rhythmically every 8.2m across X in [-53..+53]
-const BOATS_PER_CANAL = 13
-const BOAT_SPACING_X = 8.2
-const BOAT_WRAP_HALF_X = (BOATS_PER_CANAL * BOAT_SPACING_X) * 0.5 // 53.3m
-const BOAT_DRIFT_SPEED = 1.35
+// 7 monumental 16m Japanese Yakatabune houseboats spaced cleanly every 18.4m across X in [-64.4..+64.4].
+// Slow, serene 0.24 m/s river drift keeps the centerpiece houseboat spanning ALL 3 road lanes (-4.875..+4.875)
+// so Santa ALWAYS has solid snow-dusted timber roof to land on with zero empty-water traps!
+const BOATS_PER_CANAL = 7
+const BOAT_SPACING_X = 18.4
+const BOAT_WRAP_HALF_X = (BOATS_PER_CANAL * BOAT_SPACING_X) * 0.5 // 64.4m
+const BOAT_DRIFT_SPEED = 0.24
 const MAX_TOTAL_BOATS = CANAL_POOL_SIZE * BOATS_PER_CANAL
 
-// 8 drifting snow-capped ice floes floating gracefully along the canal edges
+// 8 drifting snow-capped ice floes floating gracefully along the outer canal stone embankments
 const FLOES_PER_CANAL = 8
-const FLOE_SPACING_X = 12.8
+const FLOE_SPACING_X = 13.6
 const FLOE_WRAP_HALF_X = (FLOES_PER_CANAL * FLOE_SPACING_X) * 0.5
 const MAX_TOTAL_FLOES = CANAL_POOL_SIZE * FLOES_PER_CANAL
 
 // Frustum culling cutoff along X (deep past visible widescreen frustum, skips fog-hidden boats!)
-const VISIBLE_BOAT_MAX_X = 46.0
+const VISIBLE_BOAT_MAX_X = 58.0
 const CANAL_MIN_Z = -78
 const CANAL_MAX_Z = 84
 
@@ -166,7 +168,8 @@ export function CanalBoatsSystem({
   }, [primitives])
 
   const { glowGeo, glowMat, shimmerGeo, shimmerMat, rippleGeo, rippleMats } = useMemo(() => {
-    const gg = new THREE.PlaneGeometry(7.2, 4.2, 1, 1)
+    // Elongated warm golden shoji-window water reflection pool beneath each 16m Yakatabune!
+    const gg = new THREE.PlaneGeometry(17.6, 5.4, 1, 1)
     gg.rotateX(-Math.PI / 2)
 
     const gm = new THREE.ShaderMaterial({
@@ -325,8 +328,12 @@ export function CanalBoatsSystem({
 
       let st = stateMap.get(cn.id)
       if (!st) {
+        // Align the centerpiece 16m Yakatabune so its gentle 0.24 m/s drift carries it squarely across
+        // ALL 3 playable road lanes (-4.875..+4.875m) right as Santa reaches the river crossing!
+        const etaSec = Math.max(0, (cn.z - santaZ) / 7.8)
+        const initialDrift = -cn.flowDir * Math.min(2.4, etaSec * BOAT_DRIFT_SPEED)
         st = {
-          driftOffset: ((cn.id * 2.3) % 3.2) - 1.6,
+          driftOffset: initialDrift,
           dips: new Float32Array(BOATS_PER_CANAL),
           dipVels: new Float32Array(BOATS_PER_CANAL),
           rippleProgress: 1.0,
@@ -352,7 +359,8 @@ export function CanalBoatsSystem({
         for (let bi = 0; bi < BOATS_PER_CANAL; bi += 1) {
           const idx = bi
           st.liveBoats[bi].triggerHop = (hitX, hitZ) => {
-            st.dipVels[idx] = -2.35
+            // Subtle heavy-barge buoyant dip when Santa touches down on the timber gable roof!
+            st.dipVels[idx] = -1.35
             st.rippleProgress = 0.01
             st.rippleX = hitX
             st.rippleZ = hitZ - cn.z
@@ -377,12 +385,12 @@ export function CanalBoatsSystem({
         shimmerCount += 1
       }
 
-      // 2. Step all 13 boats (full physics for all 13; GPU-instance only boats inside visible ±46m X!)
+      // 2. Step all 7 monumental 16m Yakatabune houseboats (stately slow bob/roll/drift!)
       const rotY = cn.flowDir > 0 ? 0 : Math.PI
       for (let bi = 0; bi < BOATS_PER_CANAL; bi += 1) {
         const lb = st.liveBoats[bi]
         if (dt > 0) {
-          const acc = -64.0 * st.dips[bi] - 9.5 * st.dipVels[bi]
+          const acc = -52.0 * st.dips[bi] - 8.8 * st.dipVels[bi]
           st.dipVels[bi] += acc * dt
           st.dips[bi] += st.dipVels[bi] * dt
           if (Math.abs(st.dips[bi]) < 1e-4 && Math.abs(st.dipVels[bi]) < 1e-4) {
@@ -393,13 +401,12 @@ export function CanalBoatsSystem({
 
         const baseX = (bi - (BOATS_PER_CANAL - 1) * 0.5) * BOAT_SPACING_X + st.driftOffset
         const wx = wrapCoord(baseX, BOAT_WRAP_HALF_X)
-        const localZ = bi % 2 === 0 ? -0.22 : 0.22
-        const bobY = Math.sin(t * 2.3 + bi * 1.35) * 0.042 + st.dips[bi]
-        const rollX = Math.sin(t * 1.9 + bi * 1.7) * 0.032 + st.dips[bi] * 0.25
-        const pitchZ = Math.cos(t * 1.6 + bi * 1.1) * 0.024
+        const bobY = Math.sin(t * 1.45 + bi * 1.35) * 0.028 + st.dips[bi]
+        const rollX = Math.sin(t * 1.15 + bi * 1.7) * 0.014 + st.dips[bi] * 0.14
+        const pitchZ = Math.cos(t * 0.95 + bi * 1.1) * 0.008
 
         lb.x = wx
-        lb.z = cn.z + localZ
+        lb.z = cn.z
         lb.localDeckY = CANAL_BOAT_DECK_Y + bobY
         lb.deckY = cn.y + lb.localDeckY
 
@@ -424,14 +431,14 @@ export function CanalBoatsSystem({
 
       setCanalRuntime(cn.id, st)
 
-      // 3. Step decorative snow-capped ice floes along outer edges (`Z = ±2.92m`)
+      // 3. Step decorative snow-capped ice floes along outer edges (`Z = ±3.18m`, clear of 3.2m Yakatabune beam!)
       for (let fi = 0; fi < FLOES_PER_CANAL; fi += 1) {
         const fBaseX =
-          (fi - (FLOES_PER_CANAL - 1) * 0.5) * FLOE_SPACING_X + st.driftOffset * 0.72 + 4.4
+          (fi - (FLOES_PER_CANAL - 1) * 0.5) * FLOE_SPACING_X + st.driftOffset * 0.85 + 4.4
         const fx = wrapCoord(fBaseX, FLOE_WRAP_HALF_X)
         if (Math.abs(fx) > VISIBLE_BOAT_MAX_X || floeCount >= MAX_TOTAL_FLOES) continue
 
-        const fz = cn.z + (fi % 2 === 0 ? -2.92 : 2.92)
+        const fz = cn.z + (fi % 2 === 0 ? -3.18 : 3.18)
         const fBob = Math.sin(t * 2.1 + fi * 2.1) * 0.032
         sc.pos.set(fx, cn.y + CANAL_WATER_Y + fBob, fz)
         sc.euler.set(

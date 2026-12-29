@@ -124,10 +124,10 @@ export const TILE_SLOT_COUNT = 6
 
 // Exact Horizontal River Canal Crossing constants (mirrored in `scripts/build-canal-crossing-blend.py`!)
 export const CANAL_HALF_WIDTH = 4.3 // 8.60m wide river gap (Z in [canalZ - 4.3, canalZ + 4.3])
-export const CANAL_WATER_Y = -0.68
-export const CANAL_BOAT_DECK_Y = 0.08 // Road-flush snow-dusted boat roof stepping-stone height
-export const CANAL_BOAT_HALF_X = 2.68 // Generous 5.36m horizontal boat landing length along X
-export const CANAL_BOAT_HALF_Z = 1.65 // Generous 3.30m boat landing span across river Z
+export const CANAL_WATER_Y = -1.08 // Deep stone masonry canal so our 16m Yakatabune sits majestically
+export const CANAL_BOAT_DECK_Y = 0.5 // Gabled snow-dusted Yakatabune roof crown landing height (-1.08 + 1.58)
+export const CANAL_BOAT_HALF_X = 7.45 // Huge 14.90m landing span covering ALL 3 road lanes (-4.875..+4.875)
+export const CANAL_BOAT_HALF_Z = 1.68 // Generous 3.36m roof landing width across the 8.60m river
 
 // Exact elevated Metro viaduct constants (mirrored identically in `scripts/build-metro-blend.py`!)
 export const METRO_TRACK_BASE_X = -8.4
