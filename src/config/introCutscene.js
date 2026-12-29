@@ -9,25 +9,35 @@ import * as THREE from 'three'
  * Reindeer & Sleigh, Santa, and Santa's dropped Yuki Cafe coffee cup!
  */
 
-export const INTRO_DURATION = 4.1
+export const INTRO_DURATION = 7.3
 
-const T_LAUNCH = 1.72
-const T_SPEED_RAMP = 1.2 // Road reaches exact targetCartSpeed by t = 2.92s
-const T_SLEIGH_MERGE_END = 3.92 // Sleigh finishes straightening into center lane 0.18s before handoff
-const T_SANTA_SPRINT_START = 2.22 // Santa launches off curb right after startled cup-drop
+// Beat timeline (seconds):
+// - 0.00..2.15: Grinch creeps slowly on tiptoes off the OPPOSITE (+X) curb into mid-road!
+// - 2.15..3.05: Classic Chuck Jones mid-road FREEZE — peeks at Santa, flashes 4th-wall grin!
+// - 3.05..4.35: Brisk mischievous tiptoe scurry across remaining lane to road-side of sleigh!
+// - 4.35..4.95: Coiled crouch -> joyful tucked mid-air vault over sleigh rail into driver seat!
+// - 4.95..7.30: Reindeer peel-out S-curve + Santa startled cup-drop & curved crosswalk sprint!
+const T_PEEK_START = 2.15
+const T_SCURRY_START = 3.05
+const T_HOP_START = 4.35
+const T_LAUNCH = 4.95
+const T_SPEED_RAMP = 1.2 // Road reaches exact targetCartSpeed by t = 6.15s
+const T_SLEIGH_MERGE_END = 7.12 // Sleigh finishes straightening into center lane 0.18s before handoff
+const T_SANTA_SPRINT_START = 5.45 // Santa launches off curb right after startled cup-drop
 
 // Exact parked hero coordinates on Yuki City Tile 0 (`scrollOffset = 0`):
 // - Yuki Cafe doorway is at (-7.375, 0.14, -1.12), striped awning & window at (-7.375, 0.14, +0.30..+2.05)
-// - Open guardrail gap spans z in [-2.90, +2.90] (zero railing obstacles!)
-// - Glowing vending machines sit at (-7.325, 0.14, -4.20..-6.36)
+// - Open guardrail gap on BOTH curbs spans z in [-2.90, +2.90] (zero railing obstacles!)
 export const PARKED_SANTA_POS = [-5.78, 0.14, -1.78]
 export const PARKED_SANTA_YAW = 1.12 // ~64 deg: 3/4 view toward camera & cafe plaza!
 
 export const PARKED_SLEIGH_POS = [-3.05, 0.0, 2.35]
 export const PARKED_SLEIGH_YAW = 0.0
 
-export const PARKED_GRINCH_POS = [-5.75, 0.14, -4.15]
-export const PARKED_GRINCH_YAW = 0.56 // Peeking slyly beside the pastel vending machines toward the sleigh!
+// Grinch starts on the OPPOSITE (+X) snowy sidewalk curb right at the zebra crosswalk edge,
+// completely clear of the near guardrail and across all 3 lanes from Santa!
+export const PARKED_GRINCH_POS = [5.1, 0.14, 0.65]
+export const PARKED_GRINCH_YAW = -1.32 // ~-76 deg: crisp 3/4 profile facing across crosswalk toward sleigh!
 
 // Ground-space Bezier takeoff handle for Santa: points at +65.8 deg straight off the curb through
 // the dead center of the open crosswalk gap (z in [-2.90, +2.90]) before sweeping into center lane!
@@ -41,25 +51,39 @@ const SANTA_LAUNCH_YAW = Math.atan2(
 export const SLEIGH_SEAT_LOCAL_OFFSET = [-0.001, 0.174, 0.34]
 
 // Main Menu Establishing Camera:
-// Left ~33% frames dark snowy street behind MainMenu cards; right ~67% showcases Reindeer noses,
-// Parked Sleigh, unobstructed full-body Santa sipping steaming coffee by Yuki Cafe doorway,
-// and sneaky Grinch peeking beside the glowing vending machines!
-export const MENU_CAMERA_POS = [4.45, 2.34, 6.65]
-export const MENU_CAMERA_TARGET = [-4.25, 1.08, 2.85]
-export const MENU_CAMERA_FOV = 49
+// Left ~32% leaves dark snowy street behind MainMenu cards; center showcases Reindeer,
+// Parked Sleigh & Santa sipping coffee outside Yuki Cafe; right foreground frames Grinch
+// scheming on the OPPOSITE snowy sidewalk curb across the 3-lane road!
+export const MENU_CAMERA_POS = [8.5, 3.05, 9.6]
+export const MENU_CAMERA_TARGET = [-1.6, 0.95, 2.4]
+export const MENU_CAMERA_FOV = 50
+
+// Subtle mid-crossing camera staging point so the viewer gets a front-row view of Grinch's
+// Chuck Jones sneaky walk, mid-road freeze grin, and sleigh vault before sweeping to Play Camera!
+const HEIST_CAMERA_POS = [6.35, 2.48, 7.65]
+const HEIST_CAMERA_TARGET = [-0.95, 0.92, 1.75]
 
 // Gameplay default chase camera (exact match to ModelShowcaseScene.jsx)
 export const PLAY_CAMERA_POS = [6.29, 2.56, 5.6]
 export const PLAY_CAMERA_TARGET = [-0.5, 1.0, -0.1]
 export const PLAY_CAMERA_FOV = 50
 
-// Cubic Bezier sneak path for Grinch: clears guardrail end (z = -2.90, x = -5.08) cleanly
-// on the sidewalk side, sweeps smoothly onto the crosswalk well clear of Santa, and pulls up
-// right beside the driver seat of the parked sleigh!
-const SNEAK_P0 = [-5.75, 0.14, -4.15]
-const SNEAK_P1 = [-5.42, 0.14, -2.75]
-const SNEAK_P2 = [-3.95, 0.02, -0.3]
-const SNEAK_P3 = [-3.88, 0.0, 2.22]
+// Two-stage cubic Bezier sneak path crossing ALL 3 lanes straight across the white zebra crosswalk
+// from the opposite (+X) sidewalk curb right up to the road-facing (+X) side of the parked sleigh!
+// Stage A (0.00..2.15s): Opposite curb (+5.10, +0.65) -> mid-road zebra crosswalk (+1.25, +1.35)
+const SNEAK_A_P0 = [5.1, 0.14, 0.65]
+const SNEAK_A_P1 = [3.85, 0.0, 0.86]
+const SNEAK_A_P2 = [2.55, 0.0, 1.12]
+const SNEAK_A_P3 = [1.25, 0.0, 1.35]
+
+// Stage B (3.05..4.35s): Mid-road (+1.25, +1.35) -> road-side sleigh vault takeoff (-2.16, +2.40)
+const SNEAK_B_P0 = [1.25, 0.0, 1.35]
+const SNEAK_B_P1 = [0.1, 0.0, 1.66]
+const SNEAK_B_P2 = [-1.05, 0.0, 2.08]
+const SNEAK_B_P3 = [-2.16, 0.0, 2.4]
+
+// Grinch_Sneak_Walk has 40 frames (1.667s at 24fps) covering 1.18m per 2-step cycle -> 0.708 m/s at 1.0x!
+const GRINCH_WALK_BASE_SPEED = 1.18 / (40 / 24)
 
 function smoothstep01(u) {
   const t = Math.max(0, Math.min(1, u))
@@ -125,6 +149,12 @@ export function createIntroDirectorState() {
       step1: false,
       step2: false,
       step3: false,
+      step4: false,
+      step5: false,
+      step6: false,
+      step7: false,
+      step8: false,
+      step9: false,
       hop: false,
       peelOut: false,
       startled: false,
@@ -178,6 +208,12 @@ export function resetIntroAudioFlags(st) {
   f.step1 = false
   f.step2 = false
   f.step3 = false
+  f.step4 = false
+  f.step5 = false
+  f.step6 = false
+  f.step7 = false
+  f.step8 = false
+  f.step9 = false
   f.hop = false
   f.peelOut = false
   f.startled = false
@@ -282,25 +318,51 @@ export function evaluateIntroDirector(
   const t = st.time
 
   // Fire exact beat-synced audio stings once per intro!
+  // Beat 1 (6 slow deliberate tiptoe plucks) -> silent mid-road freeze suspense ->
+  // Beat 3 (4 quicker playful scurry plucks) -> Vault Boing -> Sleigh Peel-Out -> Startled Santa!
   const af = st.audioFired
   if (onSoundEvent) {
-    if (!af.step0 && t >= 0.08) {
+    if (!af.step0 && t >= 0.14) {
       af.step0 = true
       onSoundEvent('tiptoe', 0)
     }
-    if (!af.step1 && t >= 0.36) {
+    if (!af.step1 && t >= 0.48) {
       af.step1 = true
       onSoundEvent('tiptoe', 1)
     }
-    if (!af.step2 && t >= 0.64) {
+    if (!af.step2 && t >= 0.82) {
       af.step2 = true
       onSoundEvent('tiptoe', 2)
     }
-    if (!af.step3 && t >= 0.92) {
+    if (!af.step3 && t >= 1.16) {
       af.step3 = true
       onSoundEvent('tiptoe', 3)
     }
-    if (!af.hop && t >= 1.24) {
+    if (!af.step4 && t >= 1.50) {
+      af.step4 = true
+      onSoundEvent('tiptoe', 0)
+    }
+    if (!af.step5 && t >= 1.84) {
+      af.step5 = true
+      onSoundEvent('tiptoe', 1)
+    }
+    if (!af.step6 && t >= 3.16) {
+      af.step6 = true
+      onSoundEvent('tiptoe', 0)
+    }
+    if (!af.step7 && t >= 3.45) {
+      af.step7 = true
+      onSoundEvent('tiptoe', 1)
+    }
+    if (!af.step8 && t >= 3.74) {
+      af.step8 = true
+      onSoundEvent('tiptoe', 2)
+    }
+    if (!af.step9 && t >= 4.03) {
+      af.step9 = true
+      onSoundEvent('tiptoe', 3)
+    }
+    if (!af.hop && t >= T_HOP_START + 0.10) {
       af.hop = true
       onSoundEvent('hop', 0)
     }
@@ -308,20 +370,19 @@ export function evaluateIntroDirector(
       af.peelOut = true
       onSoundEvent('peelOut', 0)
     }
-    if (!af.startled && t >= 1.78) {
+    if (!af.startled && t >= T_LAUNCH + 0.06) {
       af.startled = true
       onSoundEvent('startled', 0)
     }
   }
 
-  // 1. Exact ground-locked road scroll: stationary during heist (0..1.72s), then brisk C¹ launch
-  //    to full `targetCartSpeed` by t = 2.92s. Using the exact step delta `(S(t) - prevScroll) / dt`
-  //    keeps EnvironmentModel's road offset matched to `S(t)` with ZERO framerate slip!
+  // 1. Exact ground-locked road scroll: stationary during Grinch's cross-road sneak & vault (0..4.95s),
+  //    then brisk C¹ launch to full `targetCartSpeed` by t = 6.15s with ZERO framerate slip!
   const S = evalRoadScroll(t, targetCartSpeed)
   st.scrollAccum = S
   st.roadSpeed = dt > 1e-6 ? Math.max(0, (S - prevScroll) / dt) : evalRoadSpeed(t, targetCartSpeed)
-  st.giftsEnabled = t >= 2.65
-  st.sleighShakeScale = smootherstep(1.7, 2.25, t)
+  st.giftsEnabled = t >= T_LAUNCH + 0.90
+  st.sleighShakeScale = smootherstep(T_LAUNCH - 0.04, T_LAUNCH + 0.52, t)
 
   // 2. Reindeer & Sleigh choreography: true ground-space S-curve merge!
   //    X is parameterized directly as a smooth function of ground Z (`sigma`), so `yaw = atan2(dX/dZ, 1)`
@@ -389,48 +450,102 @@ export function evaluateIntroDirector(
     st.sleigh.driftSlip = 0
   }
 
-  // 3. Grinch choreography: Sneak Walk -> Tucked Vault onto Sleigh Seat -> Locked Sleigh Ride!
+  // 3. Grinch choreography:
+  //    Beat 1: Deliberate Chuck Jones tiptoe creep off opposite (+X) curb into mid-road!
+  //    Beat 2: Mid-road FREEZE — peeks at Santa & flashes wicked 4th-wall grin at camera!
+  //    Beat 3: Brisk mischievous tiptoe scurry across top lane straight up to the sleigh!
+  //    Beat 4: Coiled crouch -> tucked mid-air vault over road-side sleigh wall into seat!
+  //    Beat 5: Locked 1:1 to `Grinch_Seat_Anchor` running his normal `Grinch_SleighRide` loop!
   st.grinch.override = true
-  if (t < 1.15) {
-    // Beat 1: High-knee tip-toe creep along curb-clearing cubic Bezier right beside the sleigh!
-    const uWalk = smootherstep(0.0, 1.15, t)
-    const gx = evalCubicBezier1D(SNEAK_P0[0], SNEAK_P1[0], SNEAK_P2[0], SNEAK_P3[0], uWalk)
-    const gy = evalCubicBezier1D(SNEAK_P0[1], SNEAK_P1[1], SNEAK_P2[1], SNEAK_P3[1], uWalk)
-    const gz = evalCubicBezier1D(SNEAK_P0[2], SNEAK_P1[2], SNEAK_P2[2], SNEAK_P3[2], uWalk)
-    const dgx = evalCubicBezierDeriv1D(SNEAK_P0[0], SNEAK_P1[0], SNEAK_P2[0], SNEAK_P3[0], uWalk)
-    const dgz = evalCubicBezierDeriv1D(SNEAK_P0[2], SNEAK_P1[2], SNEAK_P2[2], SNEAK_P3[2], uWalk)
+  if (t < T_PEEK_START) {
+    const durA = T_PEEK_START
+    const uRaw = Math.max(0, Math.min(1, t / durA))
+    // Smooth ease-in off curb -> steady creeping stride -> crisp stealth stop into mid-road freeze
+    const uWalk = smoothstep01(uRaw)
+    const duDt = (6 * uRaw * (1 - uRaw)) / durA
+    const gx = evalCubicBezier1D(SNEAK_A_P0[0], SNEAK_A_P1[0], SNEAK_A_P2[0], SNEAK_A_P3[0], uWalk)
+    const gz = evalCubicBezier1D(SNEAK_A_P0[2], SNEAK_A_P1[2], SNEAK_A_P2[2], SNEAK_A_P3[2], uWalk)
+    const dgx = evalCubicBezierDeriv1D(SNEAK_A_P0[0], SNEAK_A_P1[0], SNEAK_A_P2[0], SNEAK_A_P3[0], uWalk)
+    const dgz = evalCubicBezierDeriv1D(SNEAK_A_P0[2], SNEAK_A_P1[2], SNEAK_A_P2[2], SNEAK_A_P3[2], uWalk)
     const walkYaw = Math.atan2(dgx, dgz)
-    // Turn eagerly toward the sleigh bench during final 0.18s before leaping
-    const faceSeat = smootherstep(0.96, 1.15, t)
-    const yawToSeat = Math.atan2(PARKED_SLEIGH_POS[0] - gx, PARKED_SLEIGH_POS[2] + 0.34 - gz)
+    // Step smoothly down off the 0.14m opposite sidewalk curb onto the snowy road (`x = 4.95 -> 4.55`)!
+    const curbRemain = smootherstep(4.55, 4.95, gx)
+    const gy = 0.14 * curbRemain
+    // Exact stride-locked clip speed so planted tiptoes NEVER skate on the asphalt!
+    const worldSpeed = Math.hypot(dgx, dgz) * duDt
+    const strideRate = THREE.MathUtils.clamp(worldSpeed / GRINCH_WALK_BASE_SPEED, 1.45, 2.85)
 
     st.grinch.mountedOnSeat = false
     st.grinch.clip = 'Grinch_Sneak_Walk'
-    st.grinch.clipSpeed = 1.65
+    st.grinch.clipSpeed = strideRate
     st.grinch.x = gx
     st.grinch.y = gy
     st.grinch.z = gz
+    st.grinch.yaw = walkYaw
+  } else if (t < T_SCURRY_START) {
+    // Beat 2: Mid-road FREEZE (`Grinch_Sneak_Peek`) — balanced on one tiptoe right on the crosswalk,
+    // peeking toward Santa then opening ~32 deg toward the camera so his wicked 4th-wall grin shines!
+    const peekDur = T_SCURRY_START - T_PEEK_START
+    const uPeek = Math.max(0, Math.min(1, (t - T_PEEK_START) / peekDur))
+    const dgx = SNEAK_B_P1[0] - SNEAK_B_P0[0]
+    const dgz = SNEAK_B_P1[2] - SNEAK_B_P0[2]
+    const baseYaw = Math.atan2(dgx, dgz)
+    const camOpen = smootherstep(0.38, 0.62, uPeek) * (1 - smootherstep(0.80, 0.98, uPeek))
+
+    st.grinch.mountedOnSeat = false
+    st.grinch.clip = 'Grinch_Sneak_Peek'
+    st.grinch.clipSpeed = 1.0 / peekDur // Exact 24f (1.0s) clip completes right on cue!
+    st.grinch.x = SNEAK_A_P3[0]
+    st.grinch.y = 0.0
+    st.grinch.z = SNEAK_A_P3[2]
+    st.grinch.yaw = baseYaw + 0.56 * camOpen
+  } else if (t < T_HOP_START) {
+    // Beat 3: "Coast is clear!" — brisk playful tiptoe scurry across remaining lane right up to sleigh!
+    const durB = T_HOP_START - T_SCURRY_START
+    const uRaw = Math.max(0, Math.min(1, (t - T_SCURRY_START) / durB))
+    const uWalk = smoothstep01(uRaw)
+    const duDt = (6 * uRaw * (1 - uRaw)) / durB
+    const gx = evalCubicBezier1D(SNEAK_B_P0[0], SNEAK_B_P1[0], SNEAK_B_P2[0], SNEAK_B_P3[0], uWalk)
+    const gz = evalCubicBezier1D(SNEAK_B_P0[2], SNEAK_B_P1[2], SNEAK_B_P2[2], SNEAK_B_P3[2], uWalk)
+    const dgx = evalCubicBezierDeriv1D(SNEAK_B_P0[0], SNEAK_B_P1[0], SNEAK_B_P2[0], SNEAK_B_P3[0], uWalk)
+    const dgz = evalCubicBezierDeriv1D(SNEAK_B_P0[2], SNEAK_B_P1[2], SNEAK_B_P2[2], SNEAK_B_P3[2], uWalk)
+    const walkYaw = Math.atan2(dgx, dgz)
+    // Pivot eagerly toward the sleigh bench during the final 0.22s before leaping!
+    const faceSeat = smootherstep(0.82, 1.0, uRaw)
+    const yawToSeat = Math.atan2(
+      PARKED_SLEIGH_POS[0] + SLEIGH_SEAT_LOCAL_OFFSET[0] - gx,
+      PARKED_SLEIGH_POS[2] + SLEIGH_SEAT_LOCAL_OFFSET[2] - gz,
+    )
+    const worldSpeed = Math.hypot(dgx, dgz) * duDt
+    const strideRate = THREE.MathUtils.clamp(worldSpeed / GRINCH_WALK_BASE_SPEED, 1.85, 3.65)
+
+    st.grinch.mountedOnSeat = false
+    st.grinch.clip = 'Grinch_Sneak_Walk'
+    st.grinch.clipSpeed = strideRate
+    st.grinch.x = gx
+    st.grinch.y = 0.0
+    st.grinch.z = gz
     st.grinch.yaw = lerpAngle(walkYaw, yawToSeat, faceSeat)
-  } else if (t < 1.72) {
-    // Beat 2: Coiled crouch (1.15..1.26s) -> parabolic leap arc over sleigh wall into exact seat!
-    const hopSpan = 1.72 - 1.15
-    const uHop = Math.max(0, Math.min(1, (t - 1.15) / hopSpan))
-    const uFlight = smootherstep(0.18, 0.96, uHop)
+  } else if (t < T_LAUNCH) {
+    // Beat 4: Coiled anticipation crouch -> high parabolic leap cleanly over the road-side sleigh wall!
+    const hopSpan = T_LAUNCH - T_HOP_START
+    const uHop = Math.max(0, Math.min(1, (t - T_HOP_START) / hopSpan))
+    const uFlight = smootherstep(0.14, 0.94, uHop)
     const seatX = st.sleigh.x + SLEIGH_SEAT_LOCAL_OFFSET[0]
     const seatY = st.sleigh.y + SLEIGH_SEAT_LOCAL_OFFSET[1]
     const seatZ = st.sleigh.z + SLEIGH_SEAT_LOCAL_OFFSET[2]
-    const arcY = 0.78 * Math.sin(Math.PI * uFlight)
-    const yawStart = Math.atan2(seatX - SNEAK_P3[0], seatZ - SNEAK_P3[2])
+    const arcY = 1.08 * Math.sin(Math.PI * uFlight)
+    const yawStart = Math.atan2(seatX - SNEAK_B_P3[0], seatZ - SNEAK_B_P3[2])
 
     st.grinch.mountedOnSeat = false
     st.grinch.clip = 'Grinch_Hop_In'
-    st.grinch.clipSpeed = 1.25 / hopSpan // Exact 1.25s Blender clip finishes squarely on SleighRide F1!
-    st.grinch.x = THREE.MathUtils.lerp(SNEAK_P3[0], seatX, uFlight)
-    st.grinch.y = THREE.MathUtils.lerp(SNEAK_P3[1], seatY, uFlight) + arcY
-    st.grinch.z = THREE.MathUtils.lerp(SNEAK_P3[2], seatZ, uFlight)
-    st.grinch.yaw = lerpAngle(yawStart, 0.0, smootherstep(0.45, 0.96, uHop))
+    st.grinch.clipSpeed = 1.25 / hopSpan // Exact 1.25s Blender clip lands squarely on SleighRide F1!
+    st.grinch.x = THREE.MathUtils.lerp(SNEAK_B_P3[0], seatX, uFlight)
+    st.grinch.y = THREE.MathUtils.lerp(SNEAK_B_P3[1], seatY, uFlight) + arcY
+    st.grinch.z = THREE.MathUtils.lerp(SNEAK_B_P3[2], seatZ, uFlight)
+    st.grinch.yaw = lerpAngle(yawStart, 0.0, smootherstep(0.42, 0.96, uHop))
   } else {
-    // Beat 3+: Seamlessly locked into live `Grinch_Seat_Anchor` world transform (ZERO unmount!)
+    // Beat 5+: Seamlessly locked into live `Grinch_Seat_Anchor` running normal `Grinch_SleighRide`!
     st.grinch.mountedOnSeat = true
     st.grinch.clip = 'Grinch_SleighRide'
     st.grinch.clipSpeed = 1.0
@@ -463,7 +578,7 @@ export function evaluateIntroDirector(
     st.santa.yaw = lerpAngle(PARKED_SANTA_YAW, SANTA_LAUNCH_YAW, uTurn)
     st.santa.bank = 0
     // Detach the Yuki Cafe mug right at the apex of Santa's startled hand fling!
-    st.santa.coffeeCupMode = t < 1.82 ? 'held' : 'dropped'
+    st.santa.coffeeCupMode = t < T_LAUNCH + 0.10 ? 'held' : 'dropped'
   } else {
     const Tsa = INTRO_DURATION - T_SANTA_SPRINT_START
     const u = Math.max(0, Math.min(1, (t - T_SANTA_SPRINT_START) / Tsa))
@@ -510,20 +625,27 @@ export function evaluateIntroDirector(
     st.santa.coffeeCupMode = 'dropped'
   }
 
-  // 5. Silky C² single-take camera sweep: Menu Yuki Cafe shot -> subtle heist push -> exact Play Camera!
-  //    Uses two smooth blended weights so camera lingers slightly on Grinch's vault before sweeping wide!
-  const uCamPos = smootherstep(0.35, INTRO_DURATION, t)
-  const uCamTarget = smootherstep(0.65, INTRO_DURATION, t)
-  const heistPulse = Math.sin(Math.PI * smootherstep(0.25, 2.25, t))
+  // 5. Silky C² single-take camera sweep:
+  //    Menu Opposite-Curb Shot -> gentle heist dolly-in tracking Grinch's sneaky crossing & mid-road grin
+  //    -> seamless wide sweep straight into exact Play Camera at t = 7.30s!
+  const uToHeist = smootherstep(0.15, T_HOP_START, t)
+  const uToPlay = smootherstep(T_HOP_START - 0.15, INTRO_DURATION, t)
+
+  const midPosX = THREE.MathUtils.lerp(MENU_CAMERA_POS[0], HEIST_CAMERA_POS[0], uToHeist)
+  const midPosY = THREE.MathUtils.lerp(MENU_CAMERA_POS[1], HEIST_CAMERA_POS[1], uToHeist)
+  const midPosZ = THREE.MathUtils.lerp(MENU_CAMERA_POS[2], HEIST_CAMERA_POS[2], uToHeist)
+  const midTgtX = THREE.MathUtils.lerp(MENU_CAMERA_TARGET[0], HEIST_CAMERA_TARGET[0], uToHeist)
+  const midTgtY = THREE.MathUtils.lerp(MENU_CAMERA_TARGET[1], HEIST_CAMERA_TARGET[1], uToHeist)
+  const midTgtZ = THREE.MathUtils.lerp(MENU_CAMERA_TARGET[2], HEIST_CAMERA_TARGET[2], uToHeist)
 
   st.camera.active = true
-  st.camera.pos[0] = THREE.MathUtils.lerp(MENU_CAMERA_POS[0], PLAY_CAMERA_POS[0], uCamPos) - 0.35 * heistPulse
-  st.camera.pos[1] = THREE.MathUtils.lerp(MENU_CAMERA_POS[1], PLAY_CAMERA_POS[1], uCamPos) - 0.08 * heistPulse
-  st.camera.pos[2] = THREE.MathUtils.lerp(MENU_CAMERA_POS[2], PLAY_CAMERA_POS[2], uCamPos) - 0.25 * heistPulse
-  st.camera.target[0] = THREE.MathUtils.lerp(MENU_CAMERA_TARGET[0], PLAY_CAMERA_TARGET[0], uCamTarget)
-  st.camera.target[1] = THREE.MathUtils.lerp(MENU_CAMERA_TARGET[1], PLAY_CAMERA_TARGET[1], uCamTarget)
-  st.camera.target[2] = THREE.MathUtils.lerp(MENU_CAMERA_TARGET[2], PLAY_CAMERA_TARGET[2], uCamTarget)
-  st.camera.fov = THREE.MathUtils.lerp(MENU_CAMERA_FOV, PLAY_CAMERA_FOV, uCamPos)
+  st.camera.pos[0] = THREE.MathUtils.lerp(midPosX, PLAY_CAMERA_POS[0], uToPlay)
+  st.camera.pos[1] = THREE.MathUtils.lerp(midPosY, PLAY_CAMERA_POS[1], uToPlay)
+  st.camera.pos[2] = THREE.MathUtils.lerp(midPosZ, PLAY_CAMERA_POS[2], uToPlay)
+  st.camera.target[0] = THREE.MathUtils.lerp(midTgtX, PLAY_CAMERA_TARGET[0], uToPlay)
+  st.camera.target[1] = THREE.MathUtils.lerp(midTgtY, PLAY_CAMERA_TARGET[1], uToPlay)
+  st.camera.target[2] = THREE.MathUtils.lerp(midTgtZ, PLAY_CAMERA_TARGET[2], uToPlay)
+  st.camera.fov = THREE.MathUtils.lerp(MENU_CAMERA_FOV, PLAY_CAMERA_FOV, uToPlay)
 
   if (t >= INTRO_DURATION) {
     st.completed = true

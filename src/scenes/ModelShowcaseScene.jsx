@@ -845,7 +845,7 @@ function CharacterGroundShadows({
       const showGrinchShadow = Boolean(mode === 'chase' && introG && introG.override && !introG.mountedOnSeat)
       grinchRef.current.visible = showGrinchShadow
       if (showGrinchShadow) {
-        const floorY = introG.x < -5.0 ? 0.14 : 0.0
+        const floorY = Math.abs(introG.x) > 4.85 ? 0.14 : 0.0
         const airH = Math.max(0, introG.y - floorY)
         const gFade = Math.max(0.12, 1.0 - airH * 0.65)
         const gShrink = Math.max(0.55, 1.0 - airH * 0.28)
