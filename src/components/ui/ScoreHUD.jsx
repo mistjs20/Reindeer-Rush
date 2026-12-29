@@ -39,6 +39,7 @@ export function ScoreHUD({
   showLaneAlerts = true,
   showControlHints = true,
   showFps = true,
+  isTouchUi = false,
   isMuted = false,
   laneThreats = 0,
   trainWarning = false,
@@ -166,7 +167,7 @@ export function ScoreHUD({
 
         {mode === 'chase' && trainWarning && (
           <div className="toon-alert-banner toon-alert-train" role="status">
-            TRAIN AHEAD · SPACE ×2
+            {isTouchUi ? 'TRAIN AHEAD · TAP ×2' : 'TRAIN AHEAD · SPACE ×2'}
           </div>
         )}
 
@@ -175,7 +176,9 @@ export function ScoreHUD({
             className={`toon-alert-banner ${santaOnBoat ? 'toon-alert-boat' : 'toon-alert-river'}`}
             role="status"
           >
-            {santaOnBoat ? 'ON BOAT · SPACE TO JUMP!' : 'CANAL AHEAD · JUMP → BOAT → JUMP'}
+            {santaOnBoat
+              ? (isTouchUi ? 'ON BOAT · TAP TO JUMP!' : 'ON BOAT · SPACE TO JUMP!')
+              : (isTouchUi ? 'CANAL AHEAD · TAP → BOAT → TAP' : 'CANAL AHEAD · JUMP → BOAT → JUMP')}
           </div>
         )}
       </div>
@@ -198,24 +201,43 @@ export function ScoreHUD({
       )}
 
       {isGameMode && showControlHints && (
-        <div className="game-hud-controls-bar" aria-hidden="true">
-          <span className="game-hud-ctrl-item">
-            <span className="game-hud-mini-key">↑↓</span>
-            <span className="game-hud-mini-key">WS</span>
-            <span>Lane</span>
-          </span>
-          <span className="game-hud-ctrl-item">
-            <span className="game-hud-mini-key">SPACE</span>
-            <span>Jump / ×2</span>
-          </span>
-          <span className="game-hud-ctrl-item">
-            <span className="game-hud-mini-key">SHIFT</span>
-            <span>Fast-Fall</span>
-          </span>
-          <span className="game-hud-ctrl-item">
-            <span className="game-hud-mini-key">ESC</span>
-            <span>Pause</span>
-          </span>
+        <div className={`game-hud-controls-bar${isTouchUi ? ' game-hud-controls-bar-touch' : ''}`} aria-hidden="true">
+          {isTouchUi ? (
+            <>
+              <span className="game-hud-ctrl-item">
+                <span className="game-hud-mini-key">SWIPE ↑↓</span>
+                <span>Lane</span>
+              </span>
+              <span className="game-hud-ctrl-item">
+                <span className="game-hud-mini-key">TAP</span>
+                <span>Jump</span>
+              </span>
+              <span className="game-hud-ctrl-item">
+                <span className="game-hud-mini-key">TAP ×2</span>
+                <span>Double Jump</span>
+              </span>
+            </>
+          ) : (
+            <>
+              <span className="game-hud-ctrl-item">
+                <span className="game-hud-mini-key">↑↓</span>
+                <span className="game-hud-mini-key">WS</span>
+                <span>Lane</span>
+              </span>
+              <span className="game-hud-ctrl-item">
+                <span className="game-hud-mini-key">SPACE</span>
+                <span>Jump / ×2</span>
+              </span>
+              <span className="game-hud-ctrl-item">
+                <span className="game-hud-mini-key">SHIFT</span>
+                <span>Fast-Fall</span>
+              </span>
+              <span className="game-hud-ctrl-item">
+                <span className="game-hud-mini-key">ESC</span>
+                <span>Pause</span>
+              </span>
+            </>
+          )}
         </div>
       )}
     </>

@@ -11,7 +11,7 @@ import { OptionsModal } from './components/ui/OptionsModal'
 import { PauseModal } from './components/ui/PauseModal'
 import { GameOverModal } from './components/ui/GameOverModal'
 import { pickRandomNextBiome } from './config/environments/biomes'
-import { MENU_CAMERA_FOV, MENU_CAMERA_POS } from './config/introCutscene'
+import { INITIAL_HARDWARE, useViewportProfile } from './utils/deviceProfile'
 import {
   ATMOSPHERE_PRESETS,
   DIFFICULTY_PRESETS,
@@ -19,6 +19,19 @@ import {
   useGameStore,
 } from './store/gameStore'
 import { soundEngine } from './utils/soundEngine'
+
+const SWIPE_THRESHOLD_PX = 24
+const TAP_MAX_TRAVEL_PX = 22
+const TAP_MAX_DURATION_MS = 360
+
+function isInteractiveTouchTarget(target) {
+  if (!target || typeof target.closest !== 'function') return false
+  return Boolean(
+    target.closest(
+      'button, a, input, select, textarea, label, .toon-modal, .hud, .hud-bubble, .game-hud-top-left, .game-hud-top-right, .intro-skip-bar',
+    ),
+  )
+}
 
 const DEG2RAD = Math.PI / 180
 const RAD2DEG = 180 / Math.PI
@@ -124,6 +137,11 @@ function App() {
   const resetSettings = useGameStore((s) => s.resetSettings)
   const recordRunResult = useGameStore((s) => s.recordRunResult)
 
+  // Responsive mobile/tablet/desktop viewport & hardware profile
+  const viewportProfile = useViewportProfile()
+  const isTouchUi = viewportProfile.isTouch || viewportProfile.isMobileLayout
+  const lowEndMode = Boolean(settings.lowEndMode)
+
   // Core game phase state machine: 'menu' | 'intro' | 'playing' | 'paused' | 'crashing' | 'gameover'
   const [gamePhase, setGamePhase] = useState('menu')
   const [sceneReady, setSceneReady] = useState(false)
@@ -189,7 +207,7 @@ function App() {
   const prevJumpCountRef = useRef(0)
   const prevOnBoatRef = useRef(false)
   const prevTrainWarnRef = useRef(false)
-  const touchStartRef = useRef(null)
+  const activeTouchesRef = useRef(new Map())
 
   // Keep refs synchronized for async crash callback without stale closures
   const liveRunRef = useRef({
@@ -379,9 +397,19 @@ function App() {
   ])
 
   const snowCount = SNOW_DENSITY_COUNTS[settings.snowDensity] ?? 520
+  const effectiveTargetDpr = useMemo(() => {
+    const nativeCap = viewportProfile.nativeDpr || 1
+    const mobileCap =
+      viewportProfile.isMobileDevice && settings.graphicsPreset !== 'custom' && settings.graphicsPreset !== 'ultra'
+        ? 1.15
+        : nativeCap
+    const lowEndCap = lowEndMode ? 0.85 : mobileCap
+    return Number(Math.max(0.65, Math.min(settings.dpr, nativeCap, lowEndCap)).toFixed(2))
+  }, [settings.dpr, settings.graphicsPreset, viewportProfile.nativeDpr, viewportProfile.isMobileDevice, lowEndMode])
+
   const canvasDpr = useMemo(
-    () => [Math.min(1, settings.dpr), settings.dpr],
-    [settings.dpr],
+    () => [Math.min(0.75, effectiveTargetDpr), effectiveTargetDpr],
+    [effectiveTargetDpr],
   )
 
   const canControlSantaLane = devStudioOpen
@@ -796,34 +824,96 @@ function App() {
     returnToMainMenu,
   ])
 
-  // Lightweight touch-swipe support during active play (swipe up/down = lane, tap = jump!)
+  // Clear any in-flight touch gesture records whenever gameplay pauses/exits
+  useEffect(() => {
+    if (!isGamePlaying || activeModal) {
+      activeTouchesRef.current.clear()
+    }
+  }, [isGamePlaying, activeModal])
+
+  // Pro-grade multi-touch arcade controls during active play:
+  //   - Swipe UP (`dy <= -24px`) fires INSTANTLY on touchmove -> move up / right-of-travel lane (`-1`)!
+  //   - Swipe DOWN (`dy >= +24px`) fires INSTANTLY on touchmove -> move down lane (`+1`)!
+  //   - Tap -> Single Jump immediately; 2nd Tap mid-air -> Double Jump (`×2` jump)!
+  //   - Ignores taps on Pause, Mute, Modals & Skip buttons!
   const handleTouchStart = useCallback(
     (e) => {
-      if (!isGamePlaying || activeModal || e.touches.length === 0) return
-      const t = e.touches[0]
-      touchStartRef.current = { x: t.clientX, y: t.clientY, time: performance.now() }
+      if (!isGamePlaying || activeModal || e.changedTouches.length === 0) return
+      const now = performance.now()
+      const map = activeTouchesRef.current
+      for (let i = 0; i < e.changedTouches.length; i += 1) {
+        const t = e.changedTouches[i]
+        if (isInteractiveTouchTarget(t.target)) continue
+        map.set(t.identifier, {
+          startX: t.clientX,
+          startY: t.clientY,
+          startTime: now,
+          swiped: false,
+          maxMove: 0,
+        })
+      }
     },
     [isGamePlaying, activeModal],
   )
 
+  const handleTouchMove = useCallback(
+    (e) => {
+      if (!isGamePlaying || activeModal || e.changedTouches.length === 0) return
+      const map = activeTouchesRef.current
+      for (let i = 0; i < e.changedTouches.length; i += 1) {
+        const t = e.changedTouches[i]
+        const rec = map.get(t.identifier)
+        if (!rec || rec.swiped) continue
+        const dx = t.clientX - rec.startX
+        const dy = t.clientY - rec.startY
+        const absX = Math.abs(dx)
+        const absY = Math.abs(dy)
+        const dist = Math.hypot(dx, dy)
+        if (dist > rec.maxMove) rec.maxMove = dist
+        if (absY >= SWIPE_THRESHOLD_PX && absY >= absX * 0.72) {
+          rec.swiped = true
+          moveSantaLane(dy < 0 ? -1 : 1)
+        }
+      }
+    },
+    [isGamePlaying, activeModal, moveSantaLane],
+  )
+
   const handleTouchEnd = useCallback(
     (e) => {
-      if (!isGamePlaying || activeModal || !touchStartRef.current || e.changedTouches.length === 0) {
-        return
-      }
-      const start = touchStartRef.current
-      touchStartRef.current = null
-      const end = e.changedTouches[0]
-      const dy = end.clientY - start.y
-      const absY = Math.abs(dy)
-      if (absY >= 32) {
-        moveSantaLane(dy < 0 ? -1 : 1)
-      } else if (performance.now() - start.time < 260) {
-        triggerSantaJump()
+      if (e.changedTouches.length === 0) return
+      const now = performance.now()
+      const map = activeTouchesRef.current
+      for (let i = 0; i < e.changedTouches.length; i += 1) {
+        const t = e.changedTouches[i]
+        const rec = map.get(t.identifier)
+        map.delete(t.identifier)
+        if (!rec || rec.swiped || !isGamePlaying || activeModal) continue
+
+        const dx = t.clientX - rec.startX
+        const dy = t.clientY - rec.startY
+        const absX = Math.abs(dx)
+        const absY = Math.abs(dy)
+        const dist = Math.hypot(dx, dy)
+        const elapsed = now - rec.startTime
+
+        if (absY >= SWIPE_THRESHOLD_PX && absY >= absX * 0.72) {
+          // Ultra-fast 1-frame flick fallback
+          moveSantaLane(dy < 0 ? -1 : 1)
+        } else if (rec.maxMove < TAP_MAX_TRAVEL_PX && dist < TAP_MAX_TRAVEL_PX && elapsed < TAP_MAX_DURATION_MS) {
+          triggerSantaJump()
+        }
       }
     },
     [isGamePlaying, activeModal, moveSantaLane, triggerSantaJump],
   )
+
+  const handleTouchCancel = useCallback((e) => {
+    const map = activeTouchesRef.current
+    for (let i = 0; i < e.changedTouches.length; i += 1) {
+      map.delete(e.changedTouches[i].identifier)
+    }
+  }, [])
 
   const handleCameraUiChange = useCallback((patch) => {
     setCameraState((prev) => {
@@ -947,12 +1037,23 @@ function App() {
     setSceneReady(true)
   }, [])
 
-  // Initial Canvas camera matches Yuki Cafe establishing view on Frame 0 so there is ZERO camera jump!
-  const [initialCanvasCam] = useState(() =>
-    (settings.startingBiome || 'city') === 'city'
-      ? { position: [...MENU_CAMERA_POS], fov: MENU_CAMERA_FOV, near: 0.1, far: 180 }
-      : { position: [...DEFAULT_POS], fov: DEFAULT_FOV, near: 0.1, far: 180 },
-  )
+  // Initial Canvas camera matches active viewport (Desktop vs Mobile Portrait/Landscape) on Frame 0!
+  const [initialCanvasCam] = useState(() => {
+    const farClip = settings.lowEndMode ? 84 : 180
+    return (settings.startingBiome || 'city') === 'city'
+      ? { position: [...viewportProfile.menuPos], fov: viewportProfile.menuFov, near: 0.1, far: farClip }
+      : { position: [...viewportProfile.playPos], fov: viewportProfile.playFov, near: 0.1, far: farClip }
+  })
+
+  // Stable WebGL context flags tailored once at boot (disables unused stencil buffer & skips MSAA on low-end!)
+  const [canvasGlConfig] = useState(() => ({
+    antialias: INITIAL_HARDWARE.hardwareTier !== 'low' && !settings.lowEndMode,
+    stencil: false,
+    depth: true,
+    powerPreference: INITIAL_HARDWARE.hardwareTier === 'low' ? 'default' : 'high-performance',
+    toneMapping: THREE.ACESFilmicToneMapping,
+    toneMappingExposure: 1.0,
+  }))
 
   const isMuted =
     (!settings.musicEnabled && !settings.sfxEnabled && !settings.ambienceEnabled) ||
@@ -960,20 +1061,17 @@ function App() {
 
   return (
     <main
-      className="app"
+      className={`app${viewportProfile.isPortrait ? ' app-portrait' : ''}${viewportProfile.isCompactLandscape ? ' app-compact-landscape' : ''}${isTouchUi ? ' app-touch' : ''}`}
       onTouchStart={handleTouchStart}
+      onTouchMove={handleTouchMove}
       onTouchEnd={handleTouchEnd}
+      onTouchCancel={handleTouchCancel}
     >
       <Canvas
         shadows={false}
         dpr={canvasDpr}
         camera={initialCanvasCam}
-        gl={{
-          antialias: true,
-          powerPreference: 'high-performance',
-          toneMapping: THREE.ACESFilmicToneMapping,
-          toneMappingExposure: 1.0,
-        }}
+        gl={canvasGlConfig}
       >
         <ModelShowcaseScene
           mode={effectiveMode}
@@ -990,6 +1088,9 @@ function App() {
           distanceSpanRef={distanceSpanRef}
           snowCount={snowCount}
           bloomMsaa={settings.bloomMsaa}
+          lowEndMode={lowEndMode}
+          targetDpr={effectiveTargetDpr}
+          viewportProfile={viewportProfile}
           orbitEnabled={devStudioOpen}
           timeScale={effectiveTimeScale}
           cartSpeed={effectiveCartSpeed}
@@ -1114,6 +1215,7 @@ function App() {
           showLaneAlerts={settings.showLaneAlerts}
           showControlHints={settings.showControlHints}
           showFps={settings.showFps}
+          isTouchUi={isTouchUi}
           isMuted={isMuted}
           laneThreats={laneThreats}
           trainWarning={trainWarning}
@@ -1144,7 +1246,7 @@ function App() {
             onClick={handleSkipIntro}
           >
             <span>SKIP INTRO</span>
-            <span className="intro-skip-key">SPACE</span>
+            <span className="intro-skip-key">{isTouchUi ? 'TAP' : 'SPACE'}</span>
             <span>▸</span>
           </button>
         </div>
@@ -1155,6 +1257,7 @@ function App() {
         <MainMenu
           settings={settings}
           records={records}
+          isTouchUi={isTouchUi}
           onPlay={handlePlayFromMenu}
           onOpenHowToPlay={() => setActiveModal('howtoplay')}
           onOpenOptions={() => setActiveModal('options')}
@@ -1190,6 +1293,7 @@ function App() {
           isNewBestScore={runResultFlags.isNewBestScore}
           isNewBestDistance={runResultFlags.isNewBestDistance}
           canQuickRestart={canQuickRestart}
+          isTouchUi={isTouchUi}
           onPlayAgain={handleReplayRun}
           onOpenOptions={() => setActiveModal('options')}
           onMainMenu={returnToMainMenu}
@@ -1199,6 +1303,7 @@ function App() {
       {/* Shared Modals: How to Play & Options (accessible from Main Menu, Pause & Game Over!) */}
       {!devStudioOpen && activeModal === 'howtoplay' && (
         <HowToPlayModal
+          isTouchUi={isTouchUi}
           onClose={() => setActiveModal(null)}
           onPlayNow={gamePhase === 'menu' ? handlePlayFromMenu : null}
         />

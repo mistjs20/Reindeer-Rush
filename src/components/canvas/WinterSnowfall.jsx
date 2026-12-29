@@ -73,9 +73,11 @@ export function WinterSnowfall({
   useLiveSpeed = false,
   timeScale = 1.0,
   snowCount = 520,
+  lowEndMode = false,
 }) {
   const snowMatRef = useRef(null)
   const starMatRef = useRef(null)
+  const lastPrRef = useRef(-1)
   const gl = useThree((s) => s.gl)
 
   const { snowGeo, starGeo, snowUniforms, starUniforms } = useMemo(() => {
@@ -137,9 +139,11 @@ export function WinterSnowfall({
   }, [])
 
   useEffect(() => {
-    const clamped = Math.max(0, Math.min(MAX_SNOW_COUNT, Math.round(snowCount)))
+    const cap = lowEndMode ? Math.min(snowCount, 120) : snowCount
+    const clamped = Math.max(0, Math.min(MAX_SNOW_COUNT, Math.round(cap)))
     snowGeo.setDrawRange(0, clamped)
-  }, [snowGeo, snowCount])
+    starGeo.setDrawRange(0, lowEndMode ? 88 : STAR_COUNT)
+  }, [snowGeo, starGeo, snowCount, lowEndMode])
 
   useEffect(() => {
     return () => {
@@ -150,9 +154,12 @@ export function WinterSnowfall({
 
   useFrame((_, rawDelta) => {
     const pr = gl.getPixelRatio()
+    const prChanged = Math.abs(pr - lastPrRef.current) > 1e-4
+    if (prChanged) lastPrRef.current = pr
+
     const sMat = snowMatRef.current
     if (sMat) {
-      sMat.uniforms.uPixelRatio.value = pr
+      if (prChanged) sMat.uniforms.uPixelRatio.value = pr
       if (playing) {
         const dt = Math.min(rawDelta, 0.05) * timeScale
         const liveSpd = useLiveSpeed && liveTelemetryRef?.current ? liveTelemetryRef.current.cartSpeed : cartSpeed
@@ -161,7 +168,7 @@ export function WinterSnowfall({
       }
     }
     const stMat = starMatRef.current
-    if (stMat) {
+    if (stMat && prChanged) {
       stMat.uniforms.uPixelRatio.value = pr
     }
   })

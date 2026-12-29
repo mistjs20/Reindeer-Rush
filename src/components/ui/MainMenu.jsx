@@ -47,6 +47,7 @@ function SnowCapSvg() {
 export function MainMenu({
   settings,
   records,
+  isTouchUi = false,
   onPlay,
   onOpenHowToPlay,
   onOpenOptions,
@@ -174,10 +175,21 @@ export function MainMenu({
 
         <div className="menu-footer-note">
           <span className="menu-key-tip">
-            <span className="toon-keycap" style={{ height: '26px', minWidth: '28px', fontSize: '0.72rem' }}>
-              ENTER
-            </span>
-            <span>Quick Start</span>
+            {isTouchUi ? (
+              <>
+                <span className="toon-keycap" style={{ height: '24px', minWidth: '28px', fontSize: '0.68rem' }}>
+                  SWIPE ↑↓
+                </span>
+                <span>Lane · Tap to Jump</span>
+              </>
+            ) : (
+              <>
+                <span className="toon-keycap" style={{ height: '26px', minWidth: '28px', fontSize: '0.72rem' }}>
+                  ENTER
+                </span>
+                <span>Quick Start</span>
+              </>
+            )}
           </span>
           <span className="menu-key-tip">
             <span>Graphics: {settings.graphicsPreset.toUpperCase()}</span>

@@ -34,7 +34,8 @@ const JUMP_V1 = 9.4
 const JUMP_V2 = 10.35
 const FAST_FALL_VY = -18.5
 const COYOTE_TIME = 0.13
-const JUMP_BUFFER_TIME = 0.14
+const JUMP_BUFFER_TIME = 0.16
+const DOUBLE_JUMP_MIN_AIR_TIME = 0.065
 const CANAL_SPLASH_Y = CANAL_WATER_Y + 0.22 // -0.73m relative to road bank
 const CANAL_WATER_RESCUE_VY = 10.6
 const JUMP_CLIP_SPEED = 1.48
@@ -132,6 +133,7 @@ export function SantaModel({
   const hitTimerRef = useRef(0)
   const invulnTimerRef = useRef(0)
   const jumpBufferRef = useRef(0)
+  const jumpQueueRef = useRef(0)
   const fastFallQueuedRef = useRef(false)
 
   // Keep unified full-body `Santa_Run` (or parked `Santa_Coffee_Idle` on Menu!) active cleanly on mount
@@ -178,11 +180,13 @@ export function SantaModel({
     }
   }, [actions, runClipKey, playing, timeScale, introDirectorRef])
 
-  // Queue Space / Jump input into the responsive arcade input buffer
+  // Queue Space / Tap Jump input into the responsive arcade input buffer (supports rapid mobile double-tap!)
   useEffect(() => {
     if (!enableLaneControl) return
     if (jumpSeq === lastHandledJumpSeqRef.current) return
+    const delta = Math.max(1, jumpSeq - lastHandledJumpSeqRef.current)
     lastHandledJumpSeqRef.current = jumpSeq
+    jumpQueueRef.current = Math.min(2, jumpQueueRef.current + delta)
     jumpBufferRef.current = JUMP_BUFFER_TIME
   }, [jumpSeq, enableLaneControl])
 
@@ -202,6 +206,7 @@ export function SantaModel({
     hitTimerRef.current = 0
     invulnTimerRef.current = 0
     jumpBufferRef.current = 0
+    jumpQueueRef.current = 0
     fastFallQueuedRef.current = false
 
     if (activeJumpClipRef.current) {
@@ -257,6 +262,7 @@ export function SantaModel({
     jumpY: 0,
     velY: 0,
     jumpCount: 0,
+    airTime: 0,
     grounded: true,
     onBoat: false,
     overWater: false,
@@ -349,6 +355,7 @@ export function SantaModel({
       p.jumpY = 0
       p.velY = 0
       p.jumpCount = 0
+      p.airTime = 0
       p.grounded = true
       p.onBoat = false
       p.overWater = false
@@ -394,6 +401,7 @@ export function SantaModel({
       p.jumpY = 0
       p.velY = 0
       p.jumpCount = 0
+      p.airTime = 0
       p.grounded = true
       p.onBoat = false
       p.overWater = false
@@ -574,6 +582,7 @@ export function SantaModel({
       // If Santa was running on a solid bank or boat and stepped off onto open water,
       // start falling cleanly while keeping a crisp COYOTE_TIME window for Space!
       if (p.grounded) {
+        p.airTime = 0
         if (overOpenWater) {
           p.grounded = false
           p.onBoat = false
@@ -596,28 +605,38 @@ export function SantaModel({
           p.activeBoatKey = null
           p.coyoteTimer = COYOTE_TIME
         }
-      } else if (p.coyoteTimer > 0) {
-        p.coyoteTimer = Math.max(0, p.coyoteTimer - dt)
+      } else {
+        p.airTime += dt
+        if (p.coyoteTimer > 0) {
+          p.coyoteTimer = Math.max(0, p.coyoteTimer - dt)
+        }
       }
 
-      // Handle buffered Space jump input (works from ground, from a drifting boat, during coyote time, or mid-air 2x jump!)
-      if (jumpBufferRef.current > 0) {
+      // Handle buffered Space / Tap jump input (supports instant single-tap jump, rapid mobile double-tap x2 jump,
+      // drifting boat hops, and coyote-time forgiveness — even on 25-30 FPS low-end phones!)
+      if (jumpBufferRef.current > 0 && jumpQueueRef.current > 0) {
         jumpBufferRef.current = Math.max(0, jumpBufferRef.current - dt)
+        if (jumpBufferRef.current <= 0) {
+          jumpQueueRef.current = 0
+        }
 
-        if (p.grounded || (p.jumpCount === 0 && p.coyoteTimer > 0)) {
+        if (jumpQueueRef.current > 0 && (p.grounded || (p.jumpCount === 0 && p.coyoteTimer > 0))) {
           // Single Jump #1 (from bank OR fresh Hop #2 right off a glowing river boat!)
-          jumpBufferRef.current = 0
+          jumpQueueRef.current = Math.max(0, jumpQueueRef.current - 1)
+          jumpBufferRef.current = jumpQueueRef.current > 0 ? JUMP_BUFFER_TIME : 0
           fastFallQueuedRef.current = false
           p.coyoteTimer = 0
           p.grounded = false
           p.onBoat = false
           p.activeBoatKey = null
           p.jumpCount = 1
+          p.airTime = 0
           p.velY = effV1
           p.jumpBurstSeq += 1
           enterJumpAnim(false)
-        } else if (p.jumpCount <= 1) {
+        } else if (jumpQueueRef.current > 0 && p.jumpCount <= 1 && p.airTime >= DOUBLE_JUMP_MIN_AIR_TIME) {
           // Mid-air Double Jump boost (clears the 2.04m commuter train or rescues a tight river jump!)
+          jumpQueueRef.current = 0
           jumpBufferRef.current = 0
           fastFallQueuedRef.current = false
           p.grounded = false

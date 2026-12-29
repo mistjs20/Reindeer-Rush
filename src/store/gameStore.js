@@ -1,4 +1,5 @@
 import { create } from 'zustand'
+import { INITIAL_HARDWARE } from '../utils/deviceProfile'
 
 const STORAGE_KEY = 'reindeer_rush_save_v1'
 
@@ -33,12 +34,13 @@ export const GRAPHICS_PRESETS = {
   low: {
     id: 'low',
     label: 'Low',
-    dpr: 0.85,
+    dpr: 0.8,
     bloomEnabled: false,
-    bloomIntensity: 0.45,
+    bloomIntensity: 0.4,
     bloomMsaa: 0,
     sunShadow: false,
     snowDensity: 'light',
+    lowEndMode: true,
     showBuildings: true,
     showTrafficLights: true,
     atmosphere: 'default',
@@ -52,6 +54,7 @@ export const GRAPHICS_PRESETS = {
     bloomMsaa: 0,
     sunShadow: false,
     snowDensity: 'normal',
+    lowEndMode: false,
     showBuildings: true,
     showTrafficLights: true,
     atmosphere: 'default',
@@ -65,6 +68,7 @@ export const GRAPHICS_PRESETS = {
     bloomMsaa: 2,
     sunShadow: false,
     snowDensity: 'normal',
+    lowEndMode: false,
     showBuildings: true,
     showTrafficLights: true,
     atmosphere: 'default',
@@ -78,6 +82,7 @@ export const GRAPHICS_PRESETS = {
     bloomMsaa: 4,
     sunShadow: true,
     snowDensity: 'blizzard',
+    lowEndMode: false,
     showBuildings: true,
     showTrafficLights: true,
     atmosphere: 'cinematic',
@@ -173,7 +178,7 @@ export const ATMOSPHERE_PRESETS = {
 
 export const SNOW_DENSITY_COUNTS = {
   off: 0,
-  light: 180,
+  light: 120,
   normal: 520,
   blizzard: 820,
 }
@@ -187,39 +192,49 @@ export const STARTING_BIOME_OPTIONS = [
   { id: 'shrine', label: 'Torii Shrine' },
 ]
 
-export const DEFAULT_SETTINGS = {
-  // Graphics
-  graphicsPreset: 'high',
-  dpr: 1.5,
-  bloomEnabled: true,
-  bloomIntensity: 0.62,
-  bloomMsaa: 2,
-  sunShadow: false,
-  snowDensity: 'normal',
-  atmosphere: 'default',
-  worldBrightness: 1.0,
-  showBuildings: true,
-  showTrafficLights: true,
-  showFps: true,
+function buildAutoDefaultSettings() {
+  const tier = INITIAL_HARDWARE.recommendedPreset
+  const isMobile = INITIAL_HARDWARE.isMobileDevice
+  const basePreset = GRAPHICS_PRESETS[tier] || GRAPHICS_PRESETS.high
 
-  // Gameplay
-  difficulty: 'classic',
-  startingBiome: 'city',
-  autoCycleBiomes: true,
-  laneCameraEnabled: true,
-  showLaneAlerts: true,
-  showControlHints: true,
+  return {
+    // Graphics (auto-tuned on first visit for low-end mobile / standard mobile / desktop!)
+    graphicsPreset: basePreset.id,
+    dpr: isMobile ? Math.min(basePreset.dpr, 1.0) : basePreset.dpr,
+    // Skip heavy multi-pass HDR Bloom by default on mobile GPUs for locked 60 FPS (toggleable in Options!)
+    bloomEnabled: isMobile ? false : basePreset.bloomEnabled,
+    bloomIntensity: basePreset.bloomIntensity,
+    bloomMsaa: isMobile ? 0 : basePreset.bloomMsaa,
+    sunShadow: basePreset.sunShadow,
+    snowDensity: isMobile && tier !== 'high' ? 'light' : basePreset.snowDensity,
+    lowEndMode: tier === 'low',
+    atmosphere: basePreset.atmosphere,
+    worldBrightness: 1.0,
+    showBuildings: basePreset.showBuildings,
+    showTrafficLights: basePreset.showTrafficLights,
+    showFps: true,
 
-  // Audio
-  masterVolume: 0.72,
-  musicVolume: 0.55,
-  sfxVolume: 0.85,
-  ambienceVolume: 0.72,
-  musicEnabled: true,
-  sfxEnabled: true,
-  ambienceEnabled: true,
-  alertsEnabled: true,
+    // Gameplay
+    difficulty: 'classic',
+    startingBiome: 'city',
+    autoCycleBiomes: true,
+    laneCameraEnabled: true,
+    showLaneAlerts: true,
+    showControlHints: true,
+
+    // Audio
+    masterVolume: 0.72,
+    musicVolume: 0.55,
+    sfxVolume: 0.85,
+    ambienceVolume: 0.72,
+    musicEnabled: true,
+    sfxEnabled: true,
+    ambienceEnabled: true,
+    alertsEnabled: true,
+  }
 }
+
+export const DEFAULT_SETTINGS = buildAutoDefaultSettings()
 
 const DEFAULT_RECORDS = {
   bestScore: 0,
@@ -270,7 +285,7 @@ export const useGameStore = create((set, get) => ({
     const next = { ...prev, ...patch }
 
     // If user manually tweaks a graphics knob without specifying a preset, mark preset as 'custom'
-    const gfxKeys = ['dpr', 'bloomEnabled', 'bloomIntensity', 'bloomMsaa', 'sunShadow', 'snowDensity', 'showBuildings', 'showTrafficLights']
+    const gfxKeys = ['dpr', 'bloomEnabled', 'bloomIntensity', 'bloomMsaa', 'sunShadow', 'snowDensity', 'lowEndMode', 'showBuildings', 'showTrafficLights']
     if (!('graphicsPreset' in patch) && gfxKeys.some((k) => k in patch)) {
       next.graphicsPreset = 'custom'
     }
@@ -300,6 +315,7 @@ export const useGameStore = create((set, get) => ({
       bloomMsaa: preset.bloomMsaa,
       sunShadow: preset.sunShadow,
       snowDensity: preset.snowDensity,
+      lowEndMode: Boolean(preset.lowEndMode),
       showBuildings: preset.showBuildings,
       showTrafficLights: preset.showTrafficLights,
       atmosphere: preset.atmosphere,

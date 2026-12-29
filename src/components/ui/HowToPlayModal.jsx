@@ -1,6 +1,123 @@
 import { soundEngine } from '../../utils/soundEngine'
 
-export function HowToPlayModal({ onClose, onPlayNow = null }) {
+export function HowToPlayModal({ isTouchUi = false, onClose, onPlayNow = null }) {
+  const touchSection = (
+    <div className="opt-section">
+      <span className="opt-section-title">Mobile Touch Controls</span>
+      <div className="htp-controls-grid">
+        <div className="htp-control-card">
+          <div className="htp-keys">
+            <span className="toon-keycap">SWIPE ↑</span>
+          </div>
+          <div className="opt-row-meta">
+            <span className="opt-label">Go Up (Right Lane)</span>
+            <span className="opt-desc">Swipe upward anywhere to shift to the upper lane</span>
+          </div>
+        </div>
+
+        <div className="htp-control-card">
+          <div className="htp-keys">
+            <span className="toon-keycap">SWIPE ↓</span>
+          </div>
+          <div className="opt-row-meta">
+            <span className="opt-label">Go Down Lane</span>
+            <span className="opt-desc">Swipe downward anywhere to shift to the lower lane</span>
+          </div>
+        </div>
+
+        <div className="htp-control-card">
+          <div className="htp-keys">
+            <span className="toon-keycap toon-keycap-gold">TAP</span>
+          </div>
+          <div className="opt-row-meta">
+            <span className="opt-label">Single Jump</span>
+            <span className="opt-desc">Tap the screen to leap cleanly over cars, bikes &amp; carts</span>
+          </div>
+        </div>
+
+        <div className="htp-control-card">
+          <div className="htp-keys">
+            <span className="toon-keycap toon-keycap-red">TAP</span>
+            <span className="htp-key-plus">×2</span>
+          </div>
+          <div className="opt-row-meta">
+            <span className="opt-label">Double Jump (×2)</span>
+            <span className="opt-desc">Double-tap mid-air to vault tall crossing trains!</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  )
+
+  const keyboardSection = (
+    <div className="opt-section">
+      <span className="opt-section-title">Keyboard Controls</span>
+      <div className="htp-controls-grid">
+        <div className="htp-control-card">
+          <div className="htp-keys">
+            <span className="toon-keycap">↑</span>
+            <span className="toon-keycap">↓</span>
+            <span className="htp-key-plus">/</span>
+            <span className="toon-keycap">W</span>
+            <span className="toon-keycap">S</span>
+          </div>
+          <div className="opt-row-meta">
+            <span className="opt-label">Switch Lanes</span>
+            <span className="opt-desc">Weave between Top, Center &amp; Bottom lanes</span>
+          </div>
+        </div>
+
+        <div className="htp-control-card">
+          <div className="htp-keys">
+            <span className="toon-keycap toon-keycap-gold">SPACE</span>
+          </div>
+          <div className="opt-row-meta">
+            <span className="opt-label">Single Jump</span>
+            <span className="opt-desc">Leap cleanly over taxis, trucks, bikes &amp; carts</span>
+          </div>
+        </div>
+
+        <div className="htp-control-card">
+          <div className="htp-keys">
+            <span className="toon-keycap toon-keycap-red">SPACE</span>
+            <span className="htp-key-plus">×2</span>
+          </div>
+          <div className="opt-row-meta">
+            <span className="opt-label">Mid-Air Double Jump</span>
+            <span className="opt-desc">Tap Space again in mid-air to vault tall trains!</span>
+          </div>
+        </div>
+
+        <div className="htp-control-card">
+          <div className="htp-keys">
+            <span className="toon-keycap">SHIFT</span>
+            <span className="htp-key-plus">/</span>
+            <span className="toon-keycap">C</span>
+          </div>
+          <div className="opt-row-meta">
+            <span className="opt-label">Fast-Fall Drop</span>
+            <span className="opt-desc">Drop fast mid-air for crisp river boat landings</span>
+          </div>
+        </div>
+
+        <div className="htp-control-card" style={{ gridColumn: '1 / -1' }}>
+          <div className="htp-keys">
+            <span className="toon-keycap">ESC</span>
+            <span className="htp-key-plus">/</span>
+            <span className="toon-keycap">P</span>
+          </div>
+          <div className="opt-row-meta">
+            <span className="opt-label">Pause &amp; Settings</span>
+            <span className="opt-desc">
+              Pause the chase anytime to adjust graphics, audio, or resume right where you
+              left off
+            </span>
+          </div>
+        </div>
+      </div>
+    </div>
+  )
+
   return (
     <div
       className="toon-overlay-screen toon-overlay-dim"
@@ -45,72 +162,8 @@ export function HowToPlayModal({ onClose, onPlayNow = null }) {
         </div>
 
         <div className="toon-modal-body">
-          <div className="opt-section">
-            <span className="opt-section-title">Control Buttons</span>
-            <div className="htp-controls-grid">
-              <div className="htp-control-card">
-                <div className="htp-keys">
-                  <span className="toon-keycap">↑</span>
-                  <span className="toon-keycap">↓</span>
-                  <span className="htp-key-plus">/</span>
-                  <span className="toon-keycap">W</span>
-                  <span className="toon-keycap">S</span>
-                </div>
-                <div className="opt-row-meta">
-                  <span className="opt-label">Switch Lanes</span>
-                  <span className="opt-desc">Weave between Top, Center &amp; Bottom lanes</span>
-                </div>
-              </div>
-
-              <div className="htp-control-card">
-                <div className="htp-keys">
-                  <span className="toon-keycap toon-keycap-gold">SPACE</span>
-                </div>
-                <div className="opt-row-meta">
-                  <span className="opt-label">Single Jump</span>
-                  <span className="opt-desc">Leap cleanly over taxis, trucks, bikes &amp; carts</span>
-                </div>
-              </div>
-
-              <div className="htp-control-card">
-                <div className="htp-keys">
-                  <span className="toon-keycap toon-keycap-red">SPACE</span>
-                  <span className="htp-key-plus">×2</span>
-                </div>
-                <div className="opt-row-meta">
-                  <span className="opt-label">Mid-Air Double Jump</span>
-                  <span className="opt-desc">Tap Space again in mid-air to vault tall trains!</span>
-                </div>
-              </div>
-
-              <div className="htp-control-card">
-                <div className="htp-keys">
-                  <span className="toon-keycap">SHIFT</span>
-                  <span className="htp-key-plus">/</span>
-                  <span className="toon-keycap">C</span>
-                </div>
-                <div className="opt-row-meta">
-                  <span className="opt-label">Fast-Fall Drop</span>
-                  <span className="opt-desc">Drop fast mid-air for crisp river boat landings</span>
-                </div>
-              </div>
-
-              <div className="htp-control-card" style={{ gridColumn: '1 / -1' }}>
-                <div className="htp-keys">
-                  <span className="toon-keycap">ESC</span>
-                  <span className="htp-key-plus">/</span>
-                  <span className="toon-keycap">P</span>
-                </div>
-                <div className="opt-row-meta">
-                  <span className="opt-label">Pause &amp; Settings</span>
-                  <span className="opt-desc">
-                    Pause the chase anytime to adjust graphics, audio, or resume right where you
-                    left off
-                  </span>
-                </div>
-              </div>
-            </div>
-          </div>
+          {isTouchUi ? touchSection : keyboardSection}
+          {isTouchUi ? null : touchSection}
 
           <div className="opt-section">
             <span className="opt-section-title">Chase Rules &amp; Hazards</span>

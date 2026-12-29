@@ -89,10 +89,11 @@ function wrapAngleDeg(deg) {
   return a
 }
 
-function getLaneCameraPreset(laneIndex) {
-  if (laneIndex <= -1) return LANE_CAMERA_PRESETS[-1]
-  if (laneIndex >= 1) return LANE_CAMERA_PRESETS[1]
-  return LANE_CAMERA_PRESETS[0]
+function getLaneCameraPreset(laneIndex, viewportProfile = null) {
+  const presets = viewportProfile?.lanePresets || LANE_CAMERA_PRESETS
+  if (laneIndex <= -1) return presets[-1]
+  if (laneIndex >= 1) return presets[1]
+  return presets[0]
 }
 
 function readLiveCameraSpherical(camera, controls) {
@@ -184,6 +185,8 @@ function CameraRig({
   santaPhysicsRef = null,
   introDirectorRef = null,
   liveTelemetryRef = null,
+  viewportProfile = null,
+  lowEndMode = false,
   initialTarget = DEFAULT_CAMERA_TARGET,
   cartZ = 0.6,
   playing = true,
@@ -199,17 +202,21 @@ function CameraRig({
   const lastAppliedResetRevRef = useRef(cameraState?.resetRevision ?? 0)
   const lastTargetLaneRef = useRef(null)
   const lastLaneCamEnabledRef = useRef(laneCameraEnabled)
+  const lastViewportKeyRef = useRef(
+    viewportProfile ? `${viewportProfile.layoutMode}:${viewportProfile.aspect.toFixed(2)}` : 'desktop',
+  )
 
+  const initialPreset = getLaneCameraPreset(0, viewportProfile)
   const tweenRef = useRef({
     active: false,
     useQuintic: true,
     elapsed: 0,
     duration: 0.78,
     syncAccum: 0,
-    start: { ...LANE_CAMERA_PRESETS[0] },
-    target: { ...LANE_CAMERA_PRESETS[0] },
+    start: { ...initialPreset },
+    target: { ...initialPreset },
     tangent: zeroVelocities(),
-    cur: { ...LANE_CAMERA_PRESETS[0] },
+    cur: { ...initialPreset },
     vel: zeroVelocities(),
   })
 
@@ -220,7 +227,7 @@ function CameraRig({
     pitch: 0,
     ty: 0,
     wasActive: false,
-    posed: { ...LANE_CAMERA_PRESETS[0] },
+    posed: { ...initialPreset },
   })
   const shakeRef = useRef({
     timer: 0,
@@ -352,26 +359,67 @@ function CameraRig({
     onOrbitSync([p.x, p.y, p.z], [t.x, t.y, t.z], camera.fov)
   }, [syncCameraUi, getThree, onOrbitSync])
 
-  // Trigger smooth ease whenever the active cart lane changes (all 6 lane pairs + mid-flight interruptions!)
-  // Also immediately syncs on mount/HMR or when re-enabling Lane Cam!
+  // Keep camera far clip plane tightened on Low-End Mode so distant tiles cull cleanly in night fog
   useEffect(() => {
+    const { camera } = getThree()
+    const targetFar = lowEndMode ? 84 : 180
+    if (Math.abs(camera.far - targetFar) > 0.5) {
+      camera.far = targetFar
+      camera.updateProjectionMatrix()
+    }
+  }, [lowEndMode, getThree])
+
+  // Trigger smooth ease whenever the active lane or mobile/desktop viewport aspect changes!
+  useEffect(() => {
+    const vpKey = viewportProfile
+      ? `${viewportProfile.layoutMode}:${viewportProfile.aspect.toFixed(2)}`
+      : 'desktop'
+    const viewportChanged = vpKey !== lastViewportKeyRef.current
     const laneChanged = targetLaneIndex !== lastTargetLaneRef.current
     const reEnabled = laneCameraEnabled && !lastLaneCamEnabledRef.current
     lastTargetLaneRef.current = targetLaneIndex
     lastLaneCamEnabledRef.current = laneCameraEnabled
+    lastViewportKeyRef.current = vpKey
 
-    if (!laneCameraEnabled) {
+    if (!laneCameraEnabled && !viewportChanged) {
       tweenRef.current.active = false
       tweenRef.current.vel = zeroVelocities()
       return
     }
-    if (!laneChanged && !reEnabled) return
+    if (!laneChanged && !reEnabled && !viewportChanged) return
     if (userDraggingRef.current) return
+
+    // Skip overriding while Yuki Cafe Menu / Heist Intro camera owns the view
+    if (introDirectorRef?.current?.camera?.active) return
+
+    const targetPreset = getLaneCameraPreset(targetLaneIndex, viewportProfile)
+    if (viewportChanged && !laneChanged) {
+      // Snap cleanly on phone rotation / window resize so players never fight a sluggish camera drift
+      tweenRef.current.active = false
+      tweenRef.current.vel = zeroVelocities()
+      tweenRef.current.cur = { ...targetPreset }
+      const pos = applyPoseToCamera(targetPreset)
+      if (syncCameraUi && onOrbitSync) {
+        onOrbitSync(pos, [targetPreset.tx, targetPreset.ty, targetPreset.tz], targetPreset.fov)
+      }
+      return
+    }
 
     const liveSpd = liveTelemetryRef?.current ? liveTelemetryRef.current.cartSpeed : cartSpeed
     const speedFactor = Math.max(0.95, Math.min(1.2, Math.sqrt(Math.max(1.0, liveSpd) / 6.2)))
-    beginEaseToPreset(getLaneCameraPreset(targetLaneIndex), speedFactor)
-  }, [targetLaneIndex, laneCameraEnabled, cartSpeed, liveTelemetryRef, beginEaseToPreset])
+    beginEaseToPreset(targetPreset, speedFactor)
+  }, [
+    targetLaneIndex,
+    laneCameraEnabled,
+    viewportProfile,
+    cartSpeed,
+    liveTelemetryRef,
+    introDirectorRef,
+    beginEaseToPreset,
+    applyPoseToCamera,
+    syncCameraUi,
+    onOrbitSync,
+  ])
 
   // Apply manual Camera Adjust UI slider edits directly without permanently disabling lane tracking
   useEffect(() => {
@@ -420,8 +468,8 @@ function CameraRig({
 
     userDraggingRef.current = false
     pointerDownRef.current = false
-    beginEaseToPreset(getLaneCameraPreset(targetLaneIndex), 1.0)
-  }, [cameraState, targetLaneIndex, beginEaseToPreset])
+    beginEaseToPreset(getLaneCameraPreset(targetLaneIndex, viewportProfile), 1.0)
+  }, [cameraState, targetLaneIndex, viewportProfile, beginEaseToPreset])
 
   useFrame((_, rawDelta) => {
     const tw = tweenRef.current
@@ -468,16 +516,18 @@ function CameraRig({
       cine.ty = 0
       cine.wasActive = false
       if (laneCameraEnabled) {
-        beginEaseToPreset(getLaneCameraPreset(targetLaneIndex), 1.2)
+        beginEaseToPreset(getLaneCameraPreset(targetLaneIndex, viewportProfile), 1.2)
       }
     }
 
     const dt = Math.min(rawDelta, 0.05) * (playing ? Math.max(0.6, Math.min(1.8, timeScale)) : 1.0)
 
     // 1. Evaluate temporary cinematic crossing & double-jump framing offset (always returns to exact 0!)
+    //    Scaled gently on narrow portrait screens so cam.x stays cleanly inside the near-side tree corridor!
     let targetCineDist = 0
     let targetCinePitch = 0
     let targetCineTy = 0
+    const cineScale = viewportProfile?.isPortrait ? 0.38 : viewportProfile?.isCompactLandscape ? 0.55 : 1.0
 
     if (laneCameraEnabled) {
       const crossings = roadProfileRef?.current?.crossings
@@ -491,12 +541,12 @@ function CameraRig({
             const rampOut = Math.max(0, Math.min(1, (relZ + 9.0) / 3.2))
             const env = rampIn * rampIn * (3 - 2 * rampIn) * (rampOut * rampOut * (3 - 2 * rampOut))
             if (c.closed) {
-              targetCineDist = Math.max(targetCineDist, 2.05 * env)
-              targetCinePitch = Math.max(targetCinePitch, 8.2 * env)
+              targetCineDist = Math.max(targetCineDist, 2.05 * cineScale * env)
+              targetCinePitch = Math.max(targetCinePitch, 8.2 * cineScale * env)
               targetCineTy = Math.max(targetCineTy, 0.48 * env)
             } else {
-              targetCineDist = Math.max(targetCineDist, 0.75 * env)
-              targetCinePitch = Math.max(targetCinePitch, 3.0 * env)
+              targetCineDist = Math.max(targetCineDist, 0.75 * cineScale * env)
+              targetCinePitch = Math.max(targetCinePitch, 3.0 * cineScale * env)
               targetCineTy = Math.max(targetCineTy, 0.12 * env)
             }
           }
@@ -512,8 +562,8 @@ function CameraRig({
             const rampIn = Math.max(0, Math.min(1, (14.0 - relZ) / 4.2))
             const rampOut = Math.max(0, Math.min(1, (relZ + 11.0) / 3.8))
             const env = rampIn * rampIn * (3 - 2 * rampIn) * (rampOut * rampOut * (3 - 2 * rampOut))
-            targetCineDist = Math.max(targetCineDist, 1.75 * env)
-            targetCinePitch = Math.max(targetCinePitch, 6.5 * env)
+            targetCineDist = Math.max(targetCineDist, 1.75 * cineScale * env)
+            targetCinePitch = Math.max(targetCinePitch, 6.5 * cineScale * env)
             targetCineTy = Math.max(targetCineTy, 0.3 * env)
           }
         }
@@ -522,8 +572,8 @@ function CameraRig({
       const santaJumpY = santaPhysicsRef?.current?.jumpY || 0
       if (santaJumpY > 1.75) {
         const jNorm = Math.min(1, (santaJumpY - 1.75) / 2.0)
-        targetCineDist = Math.max(targetCineDist, 0.85 * jNorm)
-        targetCinePitch = Math.max(targetCinePitch, 2.5 * jNorm)
+        targetCineDist = Math.max(targetCineDist, 0.85 * cineScale * jNorm)
+        targetCinePitch = Math.max(targetCinePitch, 2.5 * cineScale * jNorm)
         targetCineTy = Math.max(targetCineTy, 0.5 * jNorm)
       }
     }
@@ -900,9 +950,13 @@ function SharedLocalPointLight() {
   return <pointLight ref={lightRef} color="#ffaa3d" intensity={0} distance={20} decay={2} />
 }
 
-function ShadowMapToggleSync({ enabled }) {
+function ShadowMapToggleSync({ enabled, santaPhysicsRef = null, viewportProfile = null, lowEndMode = false }) {
   const getThree = useThree((s) => s.get)
   const prevRef = useRef(null)
+  const metaRef = useRef({ santaPhysicsRef, viewportProfile, lowEndMode })
+  useEffect(() => {
+    metaRef.current = { santaPhysicsRef, viewportProfile, lowEndMode }
+  }, [santaPhysicsRef, viewportProfile, lowEndMode])
 
   useEffect(() => {
     const { gl, scene } = getThree()
@@ -931,7 +985,9 @@ function ShadowMapToggleSync({ enabled }) {
   useEffect(() => {
     if (!import.meta.env.DEV) return undefined
     const getter = () => {
-      const { gl } = getThree()
+      const { gl, camera } = getThree()
+      const meta = metaRef.current
+      const sp = meta.santaPhysicsRef?.current
       return {
         calls: gl.info.render.calls,
         triangles: gl.info.render.triangles,
@@ -940,6 +996,18 @@ function ShadowMapToggleSync({ enabled }) {
         textures: gl.info.memory.textures,
         dpr: gl.getPixelRatio(),
         shadowMapEnabled: gl.shadowMap.enabled,
+        lowEndMode: Boolean(meta.lowEndMode),
+        layoutMode: meta.viewportProfile?.layoutMode || 'desktop',
+        cameraPos: [
+          Number(camera.position.x.toFixed(2)),
+          Number(camera.position.y.toFixed(2)),
+          Number(camera.position.z.toFixed(2)),
+        ],
+        cameraFov: Number(camera.fov.toFixed(1)),
+        cameraFar: Number(camera.far.toFixed(0)),
+        santaLane: sp ? sp.laneIndex : 0,
+        santaJumpCount: sp ? sp.jumpCount : 0,
+        santaJumpY: sp ? Number(sp.jumpY.toFixed(2)) : 0,
       }
     }
     window.__RR_STATS__ = getter
@@ -1039,6 +1107,56 @@ function RunDistanceTracker({
   return null
 }
 
+function AdaptiveResolutionScaler({ enabled, baseDpr, playing }) {
+  const getThree = useThree((s) => s.get)
+  const stateRef = useRef({
+    frames: 0,
+    elapsed: 0,
+    currentScale: 1.0,
+    lastBaseDpr: baseDpr,
+  })
+
+  // Reset adaptive multiplier cleanly whenever user changes DPR setting or disables Low-End/Mobile mode
+  useEffect(() => {
+    const st = stateRef.current
+    st.frames = 0
+    st.elapsed = 0
+    st.currentScale = 1.0
+    st.lastBaseDpr = baseDpr
+    const { gl } = getThree()
+    const target = Math.max(0.65, Math.min(window.devicePixelRatio || 1, baseDpr))
+    if (Math.abs(gl.getPixelRatio() - target) > 0.02) {
+      gl.setPixelRatio(target)
+    }
+  }, [enabled, baseDpr, getThree])
+
+  useFrame((_, rawDelta) => {
+    if (!enabled || !playing) return
+    const st = stateRef.current
+    if (st.currentScale <= 0.72) return
+    // Ignore tab-switch spikes (> 0.25s)
+    if (rawDelta > 0.25) return
+    st.frames += 1
+    st.elapsed += rawDelta
+    if (st.elapsed < 2.6) return
+
+    const avgFps = st.frames / st.elapsed
+    st.frames = 0
+    st.elapsed = 0
+
+    if (avgFps < 28) {
+      st.currentScale = Math.max(0.72, st.currentScale - 0.14)
+      const { gl } = getThree()
+      const nextDpr = Number(
+        Math.max(0.65, Math.min(window.devicePixelRatio || 1, st.lastBaseDpr * st.currentScale)).toFixed(2),
+      )
+      gl.setPixelRatio(nextDpr)
+    }
+  })
+
+  return null
+}
+
 function IntroDirector({
   introMode,
   resetSeq,
@@ -1048,12 +1166,18 @@ function IntroDirector({
   liveTelemetryRef,
   cartZ,
   santaZ,
+  viewportProfile,
   introDirectorRef,
   onIntroComplete,
 }) {
   const prevModeRef = useRef(null)
   const prevResetRef = useRef(resetSeq)
   const completedSentRef = useRef(false)
+  const viewportProfileRef = useRef(viewportProfile)
+
+  useEffect(() => {
+    viewportProfileRef.current = viewportProfile
+  }, [viewportProfile])
 
   const handleSoundEvent = useCallback((kind, arg) => {
     if (kind === 'tiptoe') soundEngine.playSneakTiptoe(arg)
@@ -1062,7 +1186,7 @@ function IntroDirector({
     else if (kind === 'startled') soundEngine.playSantaStartled()
   }, [])
 
-  // Immediately sync initial parked Yuki Cafe / intro state on mode transitions or replay resets!
+  // Immediately sync initial parked Yuki Cafe / intro state on mode transitions, viewport rotation, or replay resets!
   useEffect(() => {
     const st = introDirectorRef.current
     if (!st) return
@@ -1075,10 +1199,10 @@ function IntroDirector({
       resetIntroAudioFlags(st)
     }
     const targetSpd = liveTelemetryRef?.current ? liveTelemetryRef.current.baseSpeed : cartSpeed
-    evaluateIntroDirector(st, introMode, 0, targetSpd, cartZ, santaZ, null)
+    evaluateIntroDirector(st, introMode, 0, targetSpd, cartZ, santaZ, null, viewportProfile)
     prevModeRef.current = introMode
     prevResetRef.current = resetSeq
-  }, [introMode, resetSeq, cartSpeed, liveTelemetryRef, cartZ, santaZ, introDirectorRef])
+  }, [introMode, resetSeq, cartSpeed, liveTelemetryRef, cartZ, santaZ, viewportProfile, introDirectorRef])
 
   useEffect(() => {
     if (!import.meta.env.DEV) return undefined
@@ -1111,7 +1235,7 @@ function IntroDirector({
     if (!st) return
     const dt = playing ? Math.min(rawDelta, 0.05) * timeScale : 0
     const targetSpd = liveTelemetryRef?.current ? liveTelemetryRef.current.baseSpeed : cartSpeed
-    evaluateIntroDirector(st, introMode, dt, targetSpd, cartZ, santaZ, handleSoundEvent)
+    evaluateIntroDirector(st, introMode, dt, targetSpd, cartZ, santaZ, handleSoundEvent, viewportProfileRef.current)
     if (introMode === 'intro' && st.completed && !completedSentRef.current) {
       completedSentRef.current = true
       if (onIntroComplete) onIntroComplete()
@@ -1164,6 +1288,9 @@ export function ModelShowcaseScene({
   distanceSpanRef = null,
   snowCount = 520,
   bloomMsaa = 2,
+  lowEndMode = false,
+  targetDpr = 1.5,
+  viewportProfile = null,
   orbitEnabled = true,
   timeScale = 1,
   cartSpeed = 6.0,
@@ -1213,6 +1340,7 @@ export function ModelShowcaseScene({
       cartZ,
       Number((cartZ - santaDistance).toFixed(3)),
       null,
+      viewportProfile,
     )
     return st
   })
@@ -1261,10 +1389,10 @@ export function ModelShowcaseScene({
   const ambientIntensity = lightState?.ambientIntensity ?? 0.88
   const worldLight = lightState?.worldLight ?? 1.0
   const skyDarkness = lightState?.skyDarkness ?? 1.0
-  const fogNear = lightState?.fogNear ?? 24
-  const fogFar = lightState?.fogFar ?? 68
+  const fogNear = lowEndMode ? Math.min(lightState?.fogNear ?? 24, 20) : (lightState?.fogNear ?? 24)
+  const fogFar = lowEndMode ? Math.min(lightState?.fogFar ?? 68, 52) : (lightState?.fogFar ?? 68)
   const emissiveScale = lightState?.emissiveScale ?? 1.0
-  const lampCones = lightState?.lampCones ?? 1.0
+  const lampCones = lowEndMode ? 0.0 : (lightState?.lampCones ?? 1.0)
   const roadPools = lightState?.roadPools ?? 1.0
   const carBeams = lightState?.carBeams ?? 1.0
   const trainGlow = lightState?.trainGlow ?? 1.0
@@ -1274,7 +1402,9 @@ export function ModelShowcaseScene({
   const bloomThreshold = lightState?.bloomThreshold ?? 1.0
   const bloomSmoothing = lightState?.bloomSmoothing ?? 0.22
   const antlerShadow = lightState?.antlerShadow ?? false
-  const sunShadow = lightState?.sunShadow ?? false
+  const sunShadow = lowEndMode ? false : (lightState?.sunShadow ?? false)
+  const isMobileViewport = Boolean(viewportProfile?.isMobileLayout || viewportProfile?.isMobileDevice)
+  const useFastBloom = isMobileViewport || lowEndMode || bloomMsaa === 0
 
   const [secondaryReady, setSecondaryReady] = useState(false)
   useEffect(() => {
@@ -1314,8 +1444,16 @@ export function ModelShowcaseScene({
         liveTelemetryRef={liveTelemetryRef}
         cartZ={activeCartZ}
         santaZ={activeSantaZ}
+        viewportProfile={viewportProfile}
         introDirectorRef={introDirectorRef}
         onIntroComplete={onIntroComplete}
+      />
+
+      {/* Hysteresis-guarded adaptive resolution safeguard for low-end mobile GPUs */}
+      <AdaptiveResolutionScaler
+        enabled={lowEndMode || isMobileViewport}
+        baseDpr={targetDpr}
+        playing={playing && introMode === 'inactive'}
       />
 
       {/* Cozy midnight winter sky & atmospheric fog dynamically darkened by Sky Dark slider */}
@@ -1326,7 +1464,12 @@ export function ModelShowcaseScene({
       <AuroraSky roadProfileRef={roadProfileRef} playing={playing} timeScale={timeScale} />
 
       {/* Dynamically enable WebGL shadow-map passes & 9-tap PCF shaders ONLY when Sun Shadow is ON */}
-      <ShadowMapToggleSync enabled={sunShadow} />
+      <ShadowMapToggleSync
+        enabled={sunShadow}
+        santaPhysicsRef={santaPhysicsRef}
+        viewportProfile={viewportProfile}
+        lowEndMode={lowEndMode}
+      />
 
       {/* Single consolidated local accent light (train / crossing signal / canal boats -> 1 light instead of 3!) */}
       <SharedLocalPointLight />
@@ -1359,6 +1502,7 @@ export function ModelShowcaseScene({
         useLiveSpeed={introMode !== 'menu' && scrollStreet}
         timeScale={timeScale}
         snowCount={snowCount}
+        lowEndMode={lowEndMode}
       />
 
       <RunDistanceTracker
@@ -1389,6 +1533,7 @@ export function ModelShowcaseScene({
           roadProfileRef={roadProfileRef}
           introDirectorRef={introDirectorRef}
           deferSecondaryBiomes={!secondaryReady}
+          lowEndMode={lowEndMode}
           onActiveBiomeChange={onActiveBiomeChange}
         />
 
@@ -1546,6 +1691,7 @@ export function ModelShowcaseScene({
           resetSeq={resetSeq}
           allowPickup={allowGiftPickup}
           timeScale={timeScale}
+          lowEndMode={lowEndMode}
           enabled={fallingGifts && showSleigh && introMode !== 'menu'}
           onGiftCollected={mode === 'chase' ? onGiftCollected : null}
           onGiftMissed={mode === 'chase' ? onGiftMissed : null}
@@ -1606,6 +1752,7 @@ export function ModelShowcaseScene({
             cartSpeed={cartSpeed}
             liveTelemetryRef={liveTelemetryRef}
             timeScale={timeScale}
+            lowEndMode={lowEndMode}
             cartZ={activeCartZ}
             cartLaneIndex={cartLaneState ? cartLaneState.index : 0}
             cartPhysicsRef={lanePhysicsRef}
@@ -1637,19 +1784,31 @@ export function ModelShowcaseScene({
         santaPhysicsRef={mode === 'chase' || mode === 'santa' ? santaPhysicsRef : null}
         introDirectorRef={introDirectorRef}
         liveTelemetryRef={liveTelemetryRef}
-        initialTarget={introMode === 'menu' ? MENU_CAMERA_TARGET : DEFAULT_CAMERA_TARGET}
+        viewportProfile={viewportProfile}
+        lowEndMode={lowEndMode}
+        initialTarget={
+          introMode === 'menu'
+            ? (viewportProfile?.menuTarget || MENU_CAMERA_TARGET)
+            : (viewportProfile?.playTarget || DEFAULT_CAMERA_TARGET)
+        }
         cartZ={activeCartZ}
         playing={playing}
         timeScale={timeScale}
         cartSpeed={cartSpeed}
       />
 
-      {/* Selective Kawase Mipmap HDR Bloom targeting ONLY genuine light sources (> threshold luminance) */}
+      {/* Selective Kawase Mipmap HDR Bloom targeting ONLY genuine light sources (> threshold luminance).
+          Uses fast 3-level half-resolution mipmap chain on mobile / low-end / Medium presets (~75% less fillrate)! */}
       {bloomEnabled && (
-        <EffectComposer key={`msaa-${bloomMsaa}`} multisampling={bloomMsaa} frameBufferType={THREE.HalfFloatType}>
+        <EffectComposer
+          key={`msaa-${useFastBloom ? 0 : bloomMsaa}-${useFastBloom ? 'fast' : 'full'}`}
+          multisampling={useFastBloom ? 0 : bloomMsaa}
+          frameBufferType={THREE.HalfFloatType}
+        >
           <Bloom
             mipmapBlur
-            levels={5}
+            levels={useFastBloom ? 3 : 5}
+            resolutionScale={useFastBloom ? 0.5 : 1.0}
             luminanceThreshold={bloomThreshold}
             luminanceSmoothing={bloomSmoothing}
             intensity={bloomIntensity}

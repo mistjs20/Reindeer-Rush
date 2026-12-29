@@ -341,6 +341,7 @@ export function TrafficSystem({
   cartSpeed = 6.0,
   liveTelemetryRef = null,
   timeScale = 1.0,
+  lowEndMode = false,
   cartZ = 0.6,
   cartLaneIndex = 0,
   cartPhysicsRef = null,
@@ -1057,13 +1058,15 @@ export function TrafficSystem({
               />
             )}
 
-            <mesh
-              geometry={poolVisuals.tailGeo}
-              material={poolVisuals.taillightGlowMat}
-              position={[0, 0.022, sp.tailZ]}
-              scale={[sp.tailW, 1, sp.tailL]}
-              renderOrder={2}
-            />
+            {!lowEndMode && (
+              <mesh
+                geometry={poolVisuals.tailGeo}
+                material={poolVisuals.taillightGlowMat}
+                position={[0, 0.022, sp.tailZ]}
+                scale={[sp.tailW, 1, sp.tailL]}
+                renderOrder={2}
+              />
+            )}
           </group>
         )
       })}

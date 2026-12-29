@@ -220,7 +220,17 @@ export function evaluateIntroDirector(
   targetCartZ,
   targetSantaZ,
   onSoundEvent,
+  camProfile = null,
 ) {
+  const menuCamPos = camProfile?.menuPos || MENU_CAMERA_POS
+  const menuCamTarget = camProfile?.menuTarget || MENU_CAMERA_TARGET
+  const menuCamFov = camProfile?.menuFov ?? MENU_CAMERA_FOV
+  const heistCamPos = camProfile?.heistPos || HEIST_CAMERA_POS
+  const heistCamTarget = camProfile?.heistTarget || HEIST_CAMERA_TARGET
+  const playCamPos = camProfile?.playPos || PLAY_CAMERA_POS
+  const playCamTarget = camProfile?.playTarget || PLAY_CAMERA_TARGET
+  const playCamFov = camProfile?.playFov ?? PLAY_CAMERA_FOV
+
   st.mode = mode
 
   if (mode === 'inactive') {
@@ -261,13 +271,13 @@ export function evaluateIntroDirector(
     const drift1 = Math.sin(st.idleClock * 0.42)
     const drift2 = Math.cos(st.idleClock * 0.28)
     st.camera.active = true
-    st.camera.pos[0] = MENU_CAMERA_POS[0] + drift1 * 0.08
-    st.camera.pos[1] = MENU_CAMERA_POS[1] + drift2 * 0.04
-    st.camera.pos[2] = MENU_CAMERA_POS[2] + drift2 * 0.07
-    st.camera.target[0] = MENU_CAMERA_TARGET[0]
-    st.camera.target[1] = MENU_CAMERA_TARGET[1]
-    st.camera.target[2] = MENU_CAMERA_TARGET[2]
-    st.camera.fov = MENU_CAMERA_FOV
+    st.camera.pos[0] = menuCamPos[0] + drift1 * 0.08
+    st.camera.pos[1] = menuCamPos[1] + drift2 * 0.04
+    st.camera.pos[2] = menuCamPos[2] + drift2 * 0.07
+    st.camera.target[0] = menuCamTarget[0]
+    st.camera.target[1] = menuCamTarget[1]
+    st.camera.target[2] = menuCamTarget[2]
+    st.camera.fov = menuCamFov
 
     st.sleigh.override = true
     st.sleigh.clip = 'Sleigh_Idle'
@@ -576,25 +586,25 @@ export function evaluateIntroDirector(
 
   // 5. Silky C² single-take camera sweep:
   //    Menu Opposite-Curb Shot -> gentle heist dolly-in tracking Grinch's sneaky crossing & mid-road grin
-  //    -> seamless wide sweep straight into exact Play Camera at t = 7.30s!
+  //    -> seamless wide sweep straight into exact active Play Camera (Desktop or Mobile!) at t = INTRO_DURATION!
   const uToHeist = smootherstep(0.15, T_HOP_START, t)
   const uToPlay = smootherstep(T_HOP_START - 0.15, INTRO_DURATION, t)
 
-  const midPosX = THREE.MathUtils.lerp(MENU_CAMERA_POS[0], HEIST_CAMERA_POS[0], uToHeist)
-  const midPosY = THREE.MathUtils.lerp(MENU_CAMERA_POS[1], HEIST_CAMERA_POS[1], uToHeist)
-  const midPosZ = THREE.MathUtils.lerp(MENU_CAMERA_POS[2], HEIST_CAMERA_POS[2], uToHeist)
-  const midTgtX = THREE.MathUtils.lerp(MENU_CAMERA_TARGET[0], HEIST_CAMERA_TARGET[0], uToHeist)
-  const midTgtY = THREE.MathUtils.lerp(MENU_CAMERA_TARGET[1], HEIST_CAMERA_TARGET[1], uToHeist)
-  const midTgtZ = THREE.MathUtils.lerp(MENU_CAMERA_TARGET[2], HEIST_CAMERA_TARGET[2], uToHeist)
+  const midPosX = THREE.MathUtils.lerp(menuCamPos[0], heistCamPos[0], uToHeist)
+  const midPosY = THREE.MathUtils.lerp(menuCamPos[1], heistCamPos[1], uToHeist)
+  const midPosZ = THREE.MathUtils.lerp(menuCamPos[2], heistCamPos[2], uToHeist)
+  const midTgtX = THREE.MathUtils.lerp(menuCamTarget[0], heistCamTarget[0], uToHeist)
+  const midTgtY = THREE.MathUtils.lerp(menuCamTarget[1], heistCamTarget[1], uToHeist)
+  const midTgtZ = THREE.MathUtils.lerp(menuCamTarget[2], heistCamTarget[2], uToHeist)
 
   st.camera.active = true
-  st.camera.pos[0] = THREE.MathUtils.lerp(midPosX, PLAY_CAMERA_POS[0], uToPlay)
-  st.camera.pos[1] = THREE.MathUtils.lerp(midPosY, PLAY_CAMERA_POS[1], uToPlay)
-  st.camera.pos[2] = THREE.MathUtils.lerp(midPosZ, PLAY_CAMERA_POS[2], uToPlay)
-  st.camera.target[0] = THREE.MathUtils.lerp(midTgtX, PLAY_CAMERA_TARGET[0], uToPlay)
-  st.camera.target[1] = THREE.MathUtils.lerp(midTgtY, PLAY_CAMERA_TARGET[1], uToPlay)
-  st.camera.target[2] = THREE.MathUtils.lerp(midTgtZ, PLAY_CAMERA_TARGET[2], uToPlay)
-  st.camera.fov = THREE.MathUtils.lerp(MENU_CAMERA_FOV, PLAY_CAMERA_FOV, uToPlay)
+  st.camera.pos[0] = THREE.MathUtils.lerp(midPosX, playCamPos[0], uToPlay)
+  st.camera.pos[1] = THREE.MathUtils.lerp(midPosY, playCamPos[1], uToPlay)
+  st.camera.pos[2] = THREE.MathUtils.lerp(midPosZ, playCamPos[2], uToPlay)
+  st.camera.target[0] = THREE.MathUtils.lerp(midTgtX, playCamTarget[0], uToPlay)
+  st.camera.target[1] = THREE.MathUtils.lerp(midTgtY, playCamTarget[1], uToPlay)
+  st.camera.target[2] = THREE.MathUtils.lerp(midTgtZ, playCamTarget[2], uToPlay)
+  st.camera.fov = THREE.MathUtils.lerp(menuCamFov, playCamFov, uToPlay)
 
   if (t >= INTRO_DURATION) {
     st.completed = true

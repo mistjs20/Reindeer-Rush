@@ -11,7 +11,9 @@ body,
 #root {
   width: 100vw;
   height: 100vh;
+  height: 100dvh;
   overflow: hidden;
+  overscroll-behavior: none;
   background-color: #0d142a;
   color: #fff;
   font-family:
@@ -22,12 +24,22 @@ body,
     Roboto,
     sans-serif;
   -webkit-font-smoothing: antialiased;
+  -webkit-tap-highlight-color: transparent;
+  -webkit-touch-callout: none;
+  user-select: none;
+  -webkit-user-select: none;
 }
 
 .app {
   position: relative;
   width: 100%;
   height: 100%;
+  touch-action: none;
+}
+
+.app canvas {
+  display: block;
+  touch-action: none;
 }
 
 .hud {

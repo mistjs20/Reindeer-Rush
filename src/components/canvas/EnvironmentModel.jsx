@@ -309,6 +309,7 @@ export const EnvironmentModel = memo(function EnvironmentModel({
   roadProfileRef = null,
   introDirectorRef = null,
   deferSecondaryBiomes = false,
+  lowEndMode = false,
   onActiveBiomeChange = null,
   ...props
 }) {
@@ -334,16 +335,19 @@ export const EnvironmentModel = memo(function EnvironmentModel({
   }, [])
 
   // Gently stagger secondary biome GLB decoding 1-by-1 AFTER cold-start hero reveal using idle slices (zero FPS dip!)
+  // Uses wider spacing on Low-End devices so 2-4 core mobile CPUs never micro-stutter during Draco decode!
   useEffect(() => {
     if (deferSecondaryBiomes || unlockedLazyCount >= LAZY_BIOME_IDS.length) return undefined
-    const delay = unlockedLazyCount === 0 ? 550 : 420
+    const delay = lowEndMode
+      ? (unlockedLazyCount === 0 ? 1100 : 1200)
+      : (unlockedLazyCount === 0 ? 550 : 420)
     let idleHandle = null
     const timerId = window.setTimeout(() => {
       const unlockNext = () => {
         setUnlockedLazyCount((c) => Math.min(LAZY_BIOME_IDS.length, c + 1))
       }
       if (typeof window.requestIdleCallback === 'function') {
-        idleHandle = window.requestIdleCallback(unlockNext, { timeout: 600 })
+        idleHandle = window.requestIdleCallback(unlockNext, { timeout: lowEndMode ? 1200 : 600 })
       } else {
         unlockNext()
       }
@@ -354,7 +358,7 @@ export const EnvironmentModel = memo(function EnvironmentModel({
         window.cancelIdleCallback(idleHandle)
       }
     }
-  }, [deferSecondaryBiomes, unlockedLazyCount])
+  }, [deferSecondaryBiomes, unlockedLazyCount, lowEndMode])
 
   const activeLazyBiomeIds = useMemo(() => {
     const out = LAZY_BIOME_IDS.slice(0, unlockedLazyCount)

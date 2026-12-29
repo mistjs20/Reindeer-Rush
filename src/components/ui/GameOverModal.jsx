@@ -1,30 +1,38 @@
 import { soundEngine } from '../../utils/soundEngine'
 
-function getCrashPresentation(crashReason) {
+function getCrashPresentation(crashReason, isTouchUi = false) {
   if (!crashReason) {
     return {
       headline: 'Santa Took a Winter Tumble!',
-      tip: 'Use ↑ / ↓ (or W / S) to dodge lanes and SPACE to jump!',
+      tip: isTouchUi
+        ? 'Swipe ↑ / ↓ to switch lanes and Tap (×2) to jump!'
+        : 'Use ↑ / ↓ (or W / S) to dodge lanes and SPACE to jump!',
       badgeColor: 'htp-icon-red',
     }
   }
   if (crashReason.type === 'train') {
     return {
       headline: `Clipped by the ${crashReason.label}!`,
-      tip: 'Tip: Press SPACE twice in mid-air for a Double Jump over the train roof!',
+      tip: isTouchUi
+        ? 'Tip: Double-Tap in mid-air for a ×2 Jump cleanly over the train roof!'
+        : 'Tip: Press SPACE twice in mid-air for a Double Jump over the train roof!',
       badgeColor: 'htp-icon-red',
     }
   }
   if (crashReason.type === 'water') {
     return {
       headline: `Splashed into the ${crashReason.label}!`,
-      tip: 'Tip: Jump onto a glowing Gift Boat, then tap SPACE again to reach the far bank!',
+      tip: isTouchUi
+        ? 'Tip: Tap to jump onto a glowing Gift Boat, then tap again to reach the far bank!'
+        : 'Tip: Jump onto a glowing Gift Boat, then tap SPACE again to reach the far bank!',
       badgeColor: 'htp-icon-cyan',
     }
   }
   return {
     headline: `Bumped into a ${crashReason.label}!`,
-    tip: 'Tip: Watch the left-edge red arrows and weave lanes or single-jump with SPACE!',
+    tip: isTouchUi
+      ? 'Tip: Swipe ↑ / ↓ to dodge oncoming lanes or Tap to single-jump over traffic!'
+      : 'Tip: Watch the left-edge red arrows and weave lanes or single-jump with SPACE!',
     badgeColor: 'htp-icon-gold',
   }
 }
@@ -39,11 +47,12 @@ export function GameOverModal({
   isNewBestScore,
   isNewBestDistance,
   canQuickRestart = false,
+  isTouchUi = false,
   onPlayAgain,
   onOpenOptions,
   onMainMenu,
 }) {
-  const info = getCrashPresentation(crashReason)
+  const info = getCrashPresentation(crashReason, isTouchUi)
 
   return (
     <div
@@ -176,7 +185,7 @@ export function GameOverModal({
               </button>
             </div>
 
-            {canQuickRestart && (
+            {canQuickRestart && !isTouchUi && (
               <div style={{ textAlign: 'center', fontSize: '0.74rem', fontWeight: 800, color: '#5b6987' }}>
                 Press <strong>SPACE</strong> or <strong>ENTER</strong> to chase again!
               </div>

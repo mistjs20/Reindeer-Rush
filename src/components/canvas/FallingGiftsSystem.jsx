@@ -159,6 +159,7 @@ export function FallingGiftsSystem({
   resetSeq = 0,
   allowPickup = true,
   timeScale = 1.0,
+  lowEndMode = false,
   enabled = true,
   onGiftCollected = null,
   onGiftMissed = null,
@@ -511,8 +512,9 @@ export function FallingGiftsSystem({
     }
 
     const spawnSnowPuffs = (impactPos, roadY, backDir, rightDir, count = 4) => {
+      const targetCount = lowEndMode ? Math.max(1, Math.ceil(count * 0.5)) : count
       let spawned = 0
-      for (let pIdx = 0; pIdx < PUFF_POOL_SIZE && spawned < count; pIdx += 1) {
+      for (let pIdx = 0; pIdx < PUFF_POOL_SIZE && spawned < targetCount; pIdx += 1) {
         const pf = puffs[pIdx]
         if (pf.active) continue
         pf.active = true
@@ -525,7 +527,7 @@ export function FallingGiftsSystem({
           roadY + 0.06,
           impactPos.z + (Math.random() - 0.5) * 0.16,
         )
-        const angle = (spawned / count) * TWO_PI + Math.random() * 0.6
+        const angle = (spawned / targetCount) * TWO_PI + Math.random() * 0.6
         pf.vel
           .copy(backDir)
           .multiplyScalar(speed * 0.92 + Math.cos(angle) * 0.55)
@@ -537,7 +539,7 @@ export function FallingGiftsSystem({
 
     const spawnCollectSparkles = (originPos) => {
       let spawned = 0
-      const burstCount = 8
+      const burstCount = lowEndMode ? 4 : 8
       for (let k = 0; k < SPARKLE_POOL_SIZE && spawned < burstCount; k += 1) {
         const sp = sparkles[k]
         if (sp.active) continue

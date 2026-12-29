@@ -26,7 +26,7 @@ function ToonSwitch({ checked, onToggle, ariaLabel }) {
 }
 
 const DPR_OPTIONS = [
-  { val: 0.85, label: '0.85×' },
+  { val: 0.8, label: '0.8×' },
   { val: 1.0, label: '1.0×' },
   { val: 1.5, label: '1.5×' },
   { val: 2.0, label: '2.0×' },
@@ -214,6 +214,26 @@ export function OptionsModal({
                   />
                   <span className="toon-range-val">{Math.round(settings.worldBrightness * 100)}%</span>
                 </div>
+              </div>
+
+              <div className="opt-row">
+                <div className="opt-row-meta">
+                  <span className="opt-label">Low-End / Battery Saver Mode</span>
+                  <span className="opt-desc">
+                    Cuts transparent overdraw, fog distance, particles &amp; caps pixel ratio for older phones
+                  </span>
+                </div>
+                <ToonSwitch
+                  checked={Boolean(settings.lowEndMode)}
+                  onToggle={(val) =>
+                    onUpdateSettings(
+                      val
+                        ? { lowEndMode: true, bloomEnabled: false, sunShadow: false, dpr: Math.min(settings.dpr, 0.85) }
+                        : { lowEndMode: false },
+                    )
+                  }
+                  ariaLabel="Toggle Low-End Battery Saver Mode"
+                />
               </div>
 
               <div className="opt-row">
