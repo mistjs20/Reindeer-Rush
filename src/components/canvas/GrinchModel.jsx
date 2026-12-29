@@ -182,6 +182,7 @@ export function GrinchModel({
   const scratchRef = useRef(null)
   const seatDecompRef = useRef(null)
   const activeClipNameRef = useRef(null)
+  const lastAppliedActionTimeRef = useRef(-1)
   const { scene, animations } = useGLTF(ASSETS.models.grinch, DRACO_DECODER_PATH)
 
   const clonedScene = useMemo(() => {
@@ -252,15 +253,28 @@ export function GrinchModel({
 
     startGrinchAction(act, key === 'Grinch_Hop_In', playing ? timeScale : 0)
     activeClipNameRef.current = key
+    lastAppliedActionTimeRef.current = -1
 
     return () => {
       act.fadeOut(0.12)
       activeClipNameRef.current = null
+      lastAppliedActionTimeRef.current = -1
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [actions, names])
 
-  useFrame(() => {
+  // Sync play/pause & timeScale immediately (before useAnimations' mixer.update runs on the next frame!)
+  // so pausing or entering Game Over freezes the active clip cleanly on its last posed frame.
+  useEffect(() => {
+    const activeKey = activeClipNameRef.current
+    const act = activeKey ? actions[activeKey] : null
+    if (!act) return
+    const introG = introDirectorRef?.current?.grinch
+    const clipSpeed = introG && introG.override ? (introG.clipSpeed ?? 1) : 1
+    act.setEffectiveTimeScale(playing ? timeScale * clipSpeed : 0)
+  }, [actions, playing, timeScale, introDirectorRef])
+
+  useFrame((_, rawDelta) => {
     const root = groupRef.current
     if (!root) return
 
@@ -286,6 +300,7 @@ export function GrinchModel({
           prevAct.crossFadeTo(nextAct, fadeDur, false)
         }
         activeClipNameRef.current = resolvedKey
+        lastAppliedActionTimeRef.current = -1
       }
     } else if (activeClipNameRef.current && actions[activeClipNameRef.current]) {
       actions[activeClipNameRef.current].setEffectiveTimeScale(playing ? timeScale * clipSpeed : 0)
@@ -315,6 +330,24 @@ export function GrinchModel({
       root.quaternion.copy(sd.quat)
       root.scale.copy(sd.scale)
     }
+
+    // CRITICAL PAUSE / GAME-OVER GUARD:
+    // The spinal centrifugal lean & 2-bone arm IK below multiply additive rotations onto the
+    // mixer's freshly evaluated pose (`rig.Spine.quaternion.multiply(...)`). When paused, on
+    // Game Over (`playing === false`), or whenever `activeAction.time` did not advance, Three.js's
+    // AnimationMixer skips rewriting the bone quaternions — re-applying additive multipliers would
+    // accumulate every frame and spin Grinch uncontrollably!
+    const activeAct = activeClipNameRef.current ? actions[activeClipNameRef.current] : null
+    if (
+      !playing ||
+      timeScale <= 0 ||
+      rawDelta <= 1e-6 ||
+      !activeAct ||
+      activeAct.time === lastAppliedActionTimeRef.current
+    ) {
+      return
+    }
+    lastAppliedActionTimeRef.current = activeAct.time
 
     const rig = rigRef.current
     const phys = lanePhysicsRef?.current
