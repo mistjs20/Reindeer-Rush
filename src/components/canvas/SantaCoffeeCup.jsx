@@ -223,7 +223,7 @@ export function SantaCoffeeCup({ handBoneRef, introDirectorRef }) {
     steamClock: 0,
     tmpPalm: new THREE.Vector3(),
     tmpGripOff: new THREE.Vector3(),
-    tmpEuler: new THREE.Euler(0, 0, 0, 'YXZ'),
+    tmpEuler: new THREE.Euler(0, 0, 0, 'YZX'),
     tmpStepQuat: new THREE.Quaternion(),
     tmpAxis: new THREE.Vector3(),
   })
@@ -272,13 +272,20 @@ export function SantaCoffeeCup({ handBoneRef, introDirectorRef }) {
       let tiltX = 0.0
 
       if (reactU <= 0.001) {
-        // Relaxed coffee idle: sip tilt only engages smoothly as mitten approaches mustache height
+        // Relaxed coffee idle:
+        // - `sipS` smoothly swings the mug inward from -52 deg (chest hold) to -8 deg (directly at lips)
+        //   as Santa lifts his mitten from 0.94m up to 1.28m.
+        // - `pourS` keeps the hot coffee level while lifting past his beard, then smoothly tilts the
+        //   mug rim right beneath his mustache (-26 deg inward, -16 deg lip-back / base-forward) so
+        //   the rim reaches his mouth cleanly with ZERO beard overlap!
         const handRelY = st.tmpPalm.y - (dir.santa.y || 0)
-        const sipLift = THREE.MathUtils.clamp((handRelY - 1.04) / 0.22, 0, 1)
+        const sipLift = THREE.MathUtils.clamp((handRelY - 0.94) / 0.34, 0, 1)
         const sipSmooth = sipLift * sipLift * (3 - 2 * sipLift)
-        localYaw = -0.908 + 0.44 * sipSmooth
-        tiltZ = -0.40 * sipSmooth // tilts rim inward toward Santa's mustache/lips!
-        tiltX = -0.10 * sipSmooth
+        const pourLift = THREE.MathUtils.clamp((handRelY - 1.12) / 0.17, 0, 1)
+        const pourSmooth = pourLift * pourLift * (3 - 2 * pourLift)
+        localYaw = -0.908 + 0.768 * sipSmooth
+        tiltZ = -0.454 * pourSmooth
+        tiltX = -0.279 * pourSmooth
       } else {
         // Genuine double-take -> chest windup -> outward-right side-toss sweep (u = 0..0.48)
         const tossSweep = THREE.MathUtils.clamp((reactU - 0.30) / 0.18, 0, 1)
@@ -288,7 +295,7 @@ export function SantaCoffeeCup({ handBoneRef, introDirectorRef }) {
         tiltX = 0.14 * tossEase
       }
 
-      st.tmpEuler.set(tiltX, yaw + localYaw, tiltZ, 'YXZ')
+      st.tmpEuler.set(tiltX, yaw + localYaw, tiltZ, 'YZX')
       st.quat.setFromEuler(st.tmpEuler)
 
       // 3. Place mug center so `HANDLE_GRIP_LOCAL` sits IDENTICALLY on `tmpPalm` (ZERO float!)
