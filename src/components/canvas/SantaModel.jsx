@@ -344,7 +344,7 @@ export function SantaModel({
       p.glideElapsed = 0
       p.accelSmooth = 0
       p.yawSmooth = introSa.yaw
-      p.bankSmooth = 0
+      p.bankSmooth = introSa.bank || 0
       p.slopePitchSmooth = 0
       p.jumpY = 0
       p.velY = 0
@@ -359,7 +359,7 @@ export function SantaModel({
 
       const tiltGrp = bodyTiltRef.current
       if (tiltGrp) {
-        tiltGrp.rotation.set(0, 0, 0)
+        tiltGrp.rotation.set(0, 0, introSa.bank || 0)
         tiltGrp.visible = true
       }
 

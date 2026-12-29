@@ -104,6 +104,7 @@ export function ReindeerSleighModel({
   const activeLaneClipRef = useRef(null)
   const activeJumpClipRef = useRef(null)
   const activeIdleRef = useRef(false)
+  const wasIntroOverrideRef = useRef(false)
   const lastHandledSeqRef = useRef(laneState ? laneState.seq : 0)
   const lastHandledResetSeqRef = useRef(resetSeq)
   const pendingResetRef = useRef(false)
@@ -326,8 +327,9 @@ export function ReindeerSleighModel({
         activeIdleRef.current = true
       } else if (!wantIdle && activeIdleRef.current) {
         if (driveAct) {
+          const introRate = introOverride ? (introS.clipSpeed ?? 1) : 1
           driveAct.reset().setLoop(THREE.LoopRepeat, Infinity).setEffectiveWeight(1)
-          driveAct.setEffectiveTimeScale(playing ? timeScale : 0)
+          driveAct.setEffectiveTimeScale(playing ? timeScale * introRate : 0)
           driveAct.play()
           if (idleAct) {
             idleAct.crossFadeTo(driveAct, 0.22, false)
@@ -340,10 +342,20 @@ export function ReindeerSleighModel({
     }
 
     if (introOverride) {
+      wasIntroOverrideRef.current = true
+      pendingResetRef.current = false
+      if (!wantIdle) {
+        const driveKey = actions[actionName] ? actionName : names[0]
+        const driveAct = driveKey ? actions[driveKey] : null
+        if (driveAct) {
+          driveAct.setEffectiveTimeScale(playing ? timeScale * (introS.clipSpeed ?? 1) : 0)
+        }
+      }
+
       p.x = introS.x
-      p.velX = 0
-      p.accelX = 0
-      p.leanG = 0
+      p.velX = introS.velX || 0
+      p.accelX = introS.accelX || 0
+      p.leanG = introS.leanG || 0
       p.leanVel = 0
       p.yawSmooth = introS.yaw
       p.pitchSmooth = 0
@@ -359,15 +371,24 @@ export function ReindeerSleighModel({
         const out = lanePhysicsRef.current
         out.x = introS.x
         out.z = introS.z
-        out.velX = 0
-        out.accelX = 0
-        out.leanG = 0
-        out.driftSlip = 0
+        out.velX = introS.velX || 0
+        out.accelX = introS.accelX || 0
+        out.leanG = introS.leanG || 0
+        out.driftSlip = introS.driftSlip || 0
         out.laneIndex = 0
         out.jumpY = 0
         out.jumpVelY = 0
       }
       return
+    }
+
+    if (wasIntroOverrideRef.current) {
+      wasIntroOverrideRef.current = false
+      const driveKey = actions[actionName] ? actionName : names[0]
+      const driveAct = driveKey ? actions[driveKey] : null
+      if (driveAct) {
+        driveAct.setEffectiveTimeScale(playing ? timeScale : 0)
+      }
     }
 
     if (playing) {
