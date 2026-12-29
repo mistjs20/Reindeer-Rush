@@ -368,7 +368,7 @@ export function evaluateIntroDirector(
     // Aim Santa naturally along his diagonal sprint off the curb, then straighten smoothly to 0!
     const sprintHeading = Math.atan2(-0.05 - startX, 5.2) * Math.sin(Math.PI * uSprint)
     st.santa.clip = 'Santa_Run'
-    st.santa.clipSpeed = 1.12
+    st.santa.clipSpeed = 1.0
     st.santa.x = sx
     st.santa.y = sy
     st.santa.z = sz

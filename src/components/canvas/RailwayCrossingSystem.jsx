@@ -100,6 +100,7 @@ export function RailwayCrossingSystem({
   playing = true,
   resetSeq = 0,
   cartSpeed = 6.0,
+  liveTelemetryRef = null,
   timeScale = 1.0,
   enabled = true,
   trainGlowIntensity = 1.0,
@@ -248,7 +249,8 @@ export function RailwayCrossingSystem({
 
     const crossings = enabled && prof && prof.crossings ? prof.crossings : []
     const santaPhys = santaPhysicsRef?.current
-    const speed = Math.max(2.0, cartSpeed)
+    const rawSpd = liveTelemetryRef?.current ? liveTelemetryRef.current.cartSpeed : cartSpeed
+    const speed = Math.max(2.0, rawSpd)
     const blinkA = Math.floor(blinkClockRef.current * 5.2) % 2 === 0
     const stateMap = runtimeStateRef.current
 

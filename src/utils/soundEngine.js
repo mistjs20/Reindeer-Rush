@@ -72,6 +72,11 @@ class ReindeerRushSoundEngine {
     this.ambience.updateWorldState(patch)
   }
 
+  updateLiveSpeed(cartSpeed) {
+    this.music.setSpeedFactor(cartSpeed)
+    this.ambience.updateWorldState({ cartSpeed })
+  }
+
   // --- UI & Gameplay SFX ---
 
   playClick() {

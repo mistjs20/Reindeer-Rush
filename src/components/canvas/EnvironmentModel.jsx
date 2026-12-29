@@ -1,4 +1,4 @@
-import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { memo, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useFrame } from '@react-three/fiber'
 import { useGLTF } from '@react-three/drei'
 import * as THREE from 'three'
@@ -265,14 +265,41 @@ function LazyBiomeLoader({ biomeId, onBatchesReady }) {
 }
 
 /**
+ * Memoized single biome batch mesh with stable `args` array & stable ref callback so
+ * React NEVER detaches/re-attaches ~230 instancedMesh refs or diffs args on re-renders!
+ */
+const BiomeBatchMesh = memo(function BiomeBatchMesh({ batch, idx, onRegisterMesh }) {
+  const args = useMemo(
+    () => [batch.geometry, batch.material, batch.maxCount],
+    [batch.geometry, batch.material, batch.maxCount],
+  )
+  const setRef = useCallback(
+    (el) => {
+      onRegisterMesh(idx, el)
+    },
+    [idx, onRegisterMesh],
+  )
+  return (
+    <instancedMesh
+      ref={setRef}
+      args={args}
+      castShadow={batch.castShadow}
+      receiveShadow={batch.receiveShadow}
+      frustumCulled={false}
+    />
+  )
+})
+
+/**
  * GPU-instanced, per-material merged multi-biome endless streaming environment supporting
  * seamless transitions (`City` ↔ `Metro` ↔ `Bamboo` ↔ `River` ↔ `Canal` ↔ `Shrine` ↔ `Crossing`)
  * with progressive non-blocking biome loading, dynamic curved Metro viaducts, and downhill Shrine.
  */
-export function EnvironmentModel({
+export const EnvironmentModel = memo(function EnvironmentModel({
   playing = true,
   scrolling = true,
   cartSpeed = 6.0,
+  liveTelemetryRef = null,
   timeScale = 1.0,
   cartZ = 0.6,
   showBuildings = true,
@@ -281,6 +308,7 @@ export function EnvironmentModel({
   biomeCommand = null,
   roadProfileRef = null,
   introDirectorRef = null,
+  deferSecondaryBiomes = false,
   onActiveBiomeChange = null,
   ...props
 }) {
@@ -300,9 +328,42 @@ export function EnvironmentModel({
   }, [cityBatches])
 
   const [lazyBatchesMap, setLazyBatchesMap] = useState({})
+  const [unlockedLazyCount, setUnlockedLazyCount] = useState(0)
   const handleLazyBatchesReady = useCallback((biomeId, batches) => {
     setLazyBatchesMap((prev) => (prev[biomeId] === batches ? prev : { ...prev, [biomeId]: batches }))
   }, [])
+
+  // Gently stagger secondary biome GLB decoding 1-by-1 AFTER cold-start hero reveal using idle slices (zero FPS dip!)
+  useEffect(() => {
+    if (deferSecondaryBiomes || unlockedLazyCount >= LAZY_BIOME_IDS.length) return undefined
+    const delay = unlockedLazyCount === 0 ? 550 : 420
+    let idleHandle = null
+    const timerId = window.setTimeout(() => {
+      const unlockNext = () => {
+        setUnlockedLazyCount((c) => Math.min(LAZY_BIOME_IDS.length, c + 1))
+      }
+      if (typeof window.requestIdleCallback === 'function') {
+        idleHandle = window.requestIdleCallback(unlockNext, { timeout: 600 })
+      } else {
+        unlockNext()
+      }
+    }, delay)
+    return () => {
+      window.clearTimeout(timerId)
+      if (idleHandle !== null && typeof window.cancelIdleCallback === 'function') {
+        window.cancelIdleCallback(idleHandle)
+      }
+    }
+  }, [deferSecondaryBiomes, unlockedLazyCount])
+
+  const activeLazyBiomeIds = useMemo(() => {
+    const out = LAZY_BIOME_IDS.slice(0, unlockedLazyCount)
+    const cmdBiome = biomeCommand?.biome
+    if (cmdBiome && cmdBiome !== 'city' && LAZY_BIOME_IDS.includes(cmdBiome) && !out.includes(cmdBiome)) {
+      out.push(cmdBiome)
+    }
+    return out
+  }, [unlockedLazyCount, biomeCommand])
 
   const allBatches = useMemo(() => {
     const out = [...cityBatches]
@@ -328,6 +389,14 @@ export function EnvironmentModel({
 
   const scrollGroupRef = useRef(null)
   const meshRefs = useRef([])
+  const handleRegisterMesh = useCallback((idx, el) => {
+    meshRefs.current[idx] = el
+    if (el && !el.userData.rrInit) {
+      el.userData.rrInit = true
+      el.visible = false
+      el.count = 0
+    }
+  }, [])
   const lastCommandSeqRef = useRef(0)
 
   const streamRef = useRef({
@@ -452,7 +521,7 @@ export function EnvironmentModel({
     }
   }, [allBatches, autoCycleBiomes, showBuildings, showTrafficLights])
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     syncBiomeInstances()
   }, [syncBiomeInstances])
 
@@ -562,7 +631,8 @@ export function EnvironmentModel({
 
     const introDir = introDirectorRef?.current
     const introActive = Boolean(introDir && introDir.mode !== 'inactive')
-    const liveSpeed = introActive ? introDir.roadSpeed : Math.max(0, cartSpeed)
+    const baseSpeed = liveTelemetryRef?.current ? liveTelemetryRef.current.cartSpeed : cartSpeed
+    const liveSpeed = introActive ? introDir.roadSpeed : Math.max(0, baseSpeed)
 
     if (!scrolling && !introActive) {
       if (st.scrollOffset !== 0) {
@@ -762,8 +832,8 @@ export function EnvironmentModel({
 
   return (
     <group name="Endless_MultiBiome_Environment" {...props}>
-      {/* Background non-blocking progressive loaders for non-starting biomes */}
-      {LAZY_BIOME_IDS.map((id) => (
+      {/* Background staggered non-blocking loaders for non-starting biomes */}
+      {activeLazyBiomeIds.map((id) => (
         <Suspense key={id} fallback={null}>
           <LazyBiomeLoader biomeId={id} onBatchesReady={handleLazyBatchesReady} />
         </Suspense>
@@ -771,21 +841,12 @@ export function EnvironmentModel({
 
       <group ref={scrollGroupRef}>
         {allBatches.map((batch, idx) => (
-          <instancedMesh
-            key={batch.key}
-            ref={(el) => {
-              meshRefs.current[idx] = el
-            }}
-            args={[batch.geometry, batch.material, batch.maxCount]}
-            castShadow={batch.castShadow}
-            receiveShadow={batch.receiveShadow}
-            frustumCulled={false}
-          />
+          <BiomeBatchMesh key={batch.key} batch={batch} idx={idx} onRegisterMesh={handleRegisterMesh} />
         ))}
       </group>
     </group>
   )
-}
+})
 
 // Preload ONLY the starting City biome eagerly so cold Time-to-First-Frame stays ultra-fast!
 useGLTF.preload(BIOME_MAP.city.modelUrl, DRACO_DECODER_PATH)

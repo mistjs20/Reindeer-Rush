@@ -271,6 +271,11 @@ export function SleighGiftsInstanced({
       }
     }
 
+    boxMesh.visible = true
+    ribbonMesh.visible = true
+    if (boxOutlineMesh) boxOutlineMesh.visible = true
+    if (bowMesh) bowMesh.visible = bowCursor > 0
+    if (bowOutlineMesh) bowOutlineMesh.visible = bowCursor > 0
     boxMesh.instanceMatrix.needsUpdate = true
     ribbonMesh.instanceMatrix.needsUpdate = true
     if (boxOutlineMesh) boxOutlineMesh.instanceMatrix.needsUpdate = true
@@ -284,14 +289,26 @@ export function SleighGiftsInstanced({
   return (
     <group name="Sleigh_Gifts_Instanced">
       <instancedMesh
-        ref={boxMeshRef}
+        ref={(el) => {
+          boxMeshRef.current = el
+          if (el && !el.userData.rrInit) {
+            el.userData.rrInit = true
+            el.visible = false
+          }
+        }}
         args={[resources.boxGeo, resources.instancedMat, gifts.length]}
         castShadow
         receiveShadow
         frustumCulled={false}
       />
       <instancedMesh
-        ref={ribbonMeshRef}
+        ref={(el) => {
+          ribbonMeshRef.current = el
+          if (el && !el.userData.rrInit) {
+            el.userData.rrInit = true
+            el.visible = false
+          }
+        }}
         args={[resources.ribbonGeo, resources.instancedMat, gifts.length]}
         castShadow
         receiveShadow
@@ -299,14 +316,26 @@ export function SleighGiftsInstanced({
       />
       {resources.boxOutlineGeo && resources.outlineMat && (
         <instancedMesh
-          ref={boxOutlineMeshRef}
+          ref={(el) => {
+            boxOutlineMeshRef.current = el
+            if (el && !el.userData.rrInit) {
+              el.userData.rrInit = true
+              el.visible = false
+            }
+          }}
           args={[resources.boxOutlineGeo, resources.outlineMat, gifts.length]}
           frustumCulled={false}
         />
       )}
       {bowGifts.length > 0 && resources.bowGeo && (
         <instancedMesh
-          ref={bowMeshRef}
+          ref={(el) => {
+            bowMeshRef.current = el
+            if (el && !el.userData.rrInit) {
+              el.userData.rrInit = true
+              el.visible = false
+            }
+          }}
           args={[resources.bowGeo, resources.instancedMat, bowGifts.length]}
           castShadow
           receiveShadow
@@ -315,7 +344,13 @@ export function SleighGiftsInstanced({
       )}
       {bowGifts.length > 0 && resources.bowOutlineGeo && resources.outlineMat && (
         <instancedMesh
-          ref={bowOutlineMeshRef}
+          ref={(el) => {
+            bowOutlineMeshRef.current = el
+            if (el && !el.userData.rrInit) {
+              el.userData.rrInit = true
+              el.visible = false
+            }
+          }}
           args={[resources.bowOutlineGeo, resources.outlineMat, bowGifts.length]}
           frustumCulled={false}
         />

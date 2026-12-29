@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef } from 'react'
 import { createPortal, useFrame } from '@react-three/fiber'
 import { useAnimations, useGLTF } from '@react-three/drei'
 import * as THREE from 'three'
@@ -57,6 +57,7 @@ export function ReindeerSleighModel({
   resetSeq = 0,
   timeScale = 1,
   cartSpeed = 6.0,
+  liveTelemetryRef = null,
   laneState = null,
   enableLaneControl = false,
   antlerCastShadow = true,
@@ -106,6 +107,21 @@ export function ReindeerSleighModel({
   const lastHandledSeqRef = useRef(laneState ? laneState.seq : 0)
   const lastHandledResetSeqRef = useRef(resetSeq)
   const pendingResetRef = useRef(false)
+
+  // Snap Reindeer & Sleigh immediately to parked Yuki Cafe (or initial position) BEFORE Frame 0 (zero center-lane flash!)
+  useLayoutEffect(() => {
+    const grp = groupRef.current
+    if (!grp) return
+    const introS = introDirectorRef?.current?.sleigh
+    if (introS && introS.override) {
+      grp.position.set(introS.x, introS.y, introS.z)
+      grp.rotation.set(0, introS.yaw, 0)
+    } else {
+      grp.position.set(position[0] || 0, position[1] || 0, position[2] || 0)
+    }
+    grp.updateMatrixWorld(true)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [introDirectorRef])
 
   // Keep base `Sleigh_Drive` (or parked `Sleigh_Idle` on Menu!) running cleanly on mount
   useEffect(() => {
@@ -356,10 +372,11 @@ export function ReindeerSleighModel({
 
     if (playing) {
       const dt = Math.min(rawDelta, 0.05) * timeScale
+      const liveSpeed = liveTelemetryRef?.current ? liveTelemetryRef.current.cartSpeed : cartSpeed
 
       // 1. Primary 2nd-order lane-change spring across 3.25m lanes
-      //    Scales cleanly with `cartSpeed` so auto-dodge clears obstacles even at 14 m/s!
-      const speedBoost = Math.max(1.0, cartSpeed / 6.5)
+      //    Scales cleanly with live speed so auto-dodge clears obstacles even at 14 m/s!
+      const speedBoost = Math.max(1.0, liveSpeed / 6.5)
       const effStiff = POS_STIFFNESS * speedBoost * speedBoost * 0.72 + POS_STIFFNESS * 0.28
       const effDamp = POS_DAMPING * Math.sqrt(effStiff / POS_STIFFNESS)
       const disp = targetX - p.x
@@ -388,12 +405,12 @@ export function ReindeerSleighModel({
       }
 
       // 3. Subtle root heading yaw tracking live diagonal path (complements Blender's sleigh drift yaw!)
-      const speedRef = Math.max(4.5, cartSpeed)
+      const speedRef = Math.max(4.5, liveSpeed)
       const targetYaw = THREE.MathUtils.clamp(Math.atan2(p.velX, speedRef) * 0.18, -0.22, 0.22)
       p.yawSmooth += (targetYaw - p.yawSmooth) * Math.min(1, dt * 14.0)
 
       // 4. Automatic Flying-Reindeer Jump over CLOSED railway crossings AND wide horizontal River Canals!
-      const speed = Math.max(1.5, cartSpeed)
+      const speed = Math.max(1.5, liveSpeed)
       const driveKey = actions[actionName] ? actionName : names[0]
       const driveAct = driveKey ? actions[driveKey] : null
 
@@ -568,8 +585,10 @@ export function ReindeerSleighModel({
     }
   })
 
+  // Note: `groupRef.current.position` is driven imperatively by `useLayoutEffect` & `useFrame`
+  // (never pass inline `position={position}` to JSX, otherwise React re-renders overwrite live position for 1 frame!).
   return (
-    <group ref={groupRef} position={position} {...props}>
+    <group ref={groupRef} {...props}>
       <primitive object={clonedScene} />
       {sleighMotionRoot
         ? createPortal(

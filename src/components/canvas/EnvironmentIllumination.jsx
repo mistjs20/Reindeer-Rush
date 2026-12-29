@@ -471,13 +471,27 @@ export function EnvironmentIllumination({
   return (
     <group ref={scrollGroupRef} name="Environment_Volumetric_Illumination">
       <instancedMesh
-        ref={coneMeshRef}
+        ref={(el) => {
+          coneMeshRef.current = el
+          if (el && !el.userData.rrInit) {
+            el.userData.rrInit = true
+            el.visible = false
+            el.count = 0
+          }
+        }}
         args={[coneGeo, coneMat, maxCones]}
         frustumCulled={false}
         renderOrder={2}
       />
       <instancedMesh
-        ref={poolMeshRef}
+        ref={(el) => {
+          poolMeshRef.current = el
+          if (el && !el.userData.rrInit) {
+            el.userData.rrInit = true
+            el.visible = false
+            el.count = 0
+          }
+        }}
         args={[poolGeo, poolMat, maxPools]}
         frustumCulled={false}
         renderOrder={1}

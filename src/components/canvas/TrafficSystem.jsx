@@ -339,6 +339,7 @@ export function TrafficSystem({
   playing = true,
   resetSeq = 0,
   cartSpeed = 6.0,
+  liveTelemetryRef = null,
   timeScale = 1.0,
   cartZ = 0.6,
   cartLaneIndex = 0,
@@ -501,7 +502,7 @@ export function TrafficSystem({
         const grp = rootRefs.current[i]
         if (grp) grp.visible = false
       }
-      spawnDistCountdownRef.current = 5.0
+      spawnDistCountdownRef.current = 12.0
       if (onLaneThreatsChange && lastThreatMaskRef.current !== 0) {
         lastThreatMaskRef.current = 0
         onLaneThreatsChange(0)
@@ -516,7 +517,8 @@ export function TrafficSystem({
 
     clockRef.current += dt
     const tClock = clockRef.current
-    const speed = Math.max(0.5, cartSpeed)
+    const rawSpeed = liveTelemetryRef?.current ? liveTelemetryRef.current.cartSpeed : cartSpeed
+    const speed = Math.max(0.5, rawSpeed)
     const prof = roadProfileRef?.current
     const crossings = prof?.crossings
     const canals = prof?.canals

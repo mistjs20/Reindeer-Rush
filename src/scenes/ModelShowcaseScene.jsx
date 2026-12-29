@@ -1,4 +1,4 @@
-import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
 import { OrbitControls } from '@react-three/drei'
 import { Bloom, EffectComposer, ToneMapping } from '@react-three/postprocessing'
@@ -13,6 +13,7 @@ import {
 import {
   createIntroDirectorState,
   evaluateIntroDirector,
+  MENU_CAMERA_TARGET,
   resetIntroAudioFlags,
 } from '../config/introCutscene'
 import { syncGlobalToonLighting } from '../utils/toonMaterial'
@@ -46,14 +47,14 @@ const DEFAULT_YAW = Math.atan2(DEFAULT_DX, DEFAULT_DZ) * RAD2DEG
 const DEFAULT_PITCH =
   Math.asin(Math.max(-0.999, Math.min(0.999, DEFAULT_DY / DEFAULT_DISTANCE))) * RAD2DEG
 
-// Player-lane camera presets (spherical around default target):
-// - Top lane (-1):    Zoom 8.6m,  Rotate 44° (preserves incoming sightline while tracking Santa)
-// - Middle lane (0):  Exact default camera settings (9.0m, 50°, pos [6.29, 2.56, 5.60])
-// - Bottom lane (+1): Zoom 9.8m,  Rotate 56°
+// Symmetric player-lane camera presets (spherical around default target):
+// - Top lane (-1):    Symmetric -0.55m zoom, -5° yaw
+// - Middle lane (0):  Exact default camera settings (pos [6.29, 2.56, 5.60])
+// - Bottom lane (+1): Symmetric +0.55m zoom, +5° yaw (eliminates Up vs Down parallax speed mismatch!)
 const LANE_CAMERA_PRESETS = {
   [-1]: {
-    distance: 8.6,
-    yaw: 44.0,
+    distance: Number((DEFAULT_DISTANCE - 0.55).toFixed(2)),
+    yaw: Number((DEFAULT_YAW - 5.0).toFixed(1)),
     pitch: DEFAULT_PITCH,
     tx: DEFAULT_CAMERA_TARGET[0],
     ty: DEFAULT_CAMERA_TARGET[1],
@@ -70,8 +71,8 @@ const LANE_CAMERA_PRESETS = {
     fov: DEFAULT_CAMERA_FOV,
   },
   1: {
-    distance: 9.8,
-    yaw: 56.0,
+    distance: Number((DEFAULT_DISTANCE + 0.55).toFixed(2)),
+    yaw: Number((DEFAULT_YAW + 5.0).toFixed(1)),
     pitch: DEFAULT_PITCH,
     tx: DEFAULT_CAMERA_TARGET[0],
     ty: DEFAULT_CAMERA_TARGET[1],
@@ -182,6 +183,8 @@ function CameraRig({
   roadProfileRef = null,
   santaPhysicsRef = null,
   introDirectorRef = null,
+  liveTelemetryRef = null,
+  initialTarget = DEFAULT_CAMERA_TARGET,
   cartZ = 0.6,
   playing = true,
   timeScale = 1,
@@ -227,7 +230,10 @@ function CameraRig({
   const wasIntroCamRef = useRef(false)
 
   useEffect(() => {
-    if (hitSeq === shakeRef.current.lastHitSeq) return
+    if (hitSeq <= shakeRef.current.lastHitSeq) {
+      shakeRef.current.lastHitSeq = hitSeq
+      return
+    }
     shakeRef.current.lastHitSeq = hitSeq
     shakeRef.current.timer = 0.24
   }, [hitSeq])
@@ -309,9 +315,9 @@ function CameraRig({
         return
       }
 
-      // Scale duration naturally across 1-lane (0.78s), 2-lane (1.00s), and far Reset (1.25s) transitions
-      const baseDuration = Math.max(0.48, Math.min(1.25, 0.56 + 0.22 * spanNorm))
-      const duration = Math.max(0.42, baseDuration / speedFactor)
+      // Consistent crisp duration across 1-lane (~0.56s), 2-lane (~0.72s), and far Reset (~1.1s) transitions
+      const baseDuration = Math.max(0.42, Math.min(1.12, 0.44 + 0.19 * spanNorm))
+      const duration = Math.max(0.38, baseDuration / speedFactor)
 
       const useQuintic = !tw.active || maxVel < 1e-3
       const tangent = zeroVelocities()
@@ -362,9 +368,10 @@ function CameraRig({
     if (!laneChanged && !reEnabled) return
     if (userDraggingRef.current) return
 
-    const speedFactor = Math.max(0.85, Math.min(1.35, Math.sqrt(Math.max(1.0, cartSpeed) / 6.0)))
+    const liveSpd = liveTelemetryRef?.current ? liveTelemetryRef.current.cartSpeed : cartSpeed
+    const speedFactor = Math.max(0.95, Math.min(1.2, Math.sqrt(Math.max(1.0, liveSpd) / 6.2)))
     beginEaseToPreset(getLaneCameraPreset(targetLaneIndex), speedFactor)
-  }, [targetLaneIndex, laneCameraEnabled, cartSpeed, beginEaseToPreset])
+  }, [targetLaneIndex, laneCameraEnabled, cartSpeed, liveTelemetryRef, beginEaseToPreset])
 
   // Apply manual Camera Adjust UI slider edits directly without permanently disabling lane tracking
   useEffect(() => {
@@ -424,6 +431,8 @@ function CameraRig({
     // Subway-Surfers Yuki Cafe Establishing / Heist Intro Camera override (zero-pop handoff at t = 3.70s!)
     const introCam = introDirectorRef?.current?.camera
     if (introCam && introCam.active) {
+      shakeRef.current.timer = 0
+      shakeRef.current.wasActive = false
       const { camera } = getThree()
       const controls = controlsRef.current
       applyingFromRigRef.current = true
@@ -644,12 +653,39 @@ function CameraRig({
     onOrbitSync([p.x, p.y, p.z], [t.x, t.y, t.z], camera.fov)
   }, [getThree, onOrbitSync])
 
+  // Ensure Frame-0 camera immediately faces Yuki Cafe on initial menu mount (zero snap!)
+  useLayoutEffect(() => {
+    const introCam = introDirectorRef?.current?.camera
+    if (!introCam || !introCam.active) return
+    const { camera } = getThree()
+    const controls = controlsRef.current
+    applyingFromRigRef.current = true
+    camera.position.set(introCam.pos[0], introCam.pos[1], introCam.pos[2])
+    if (Math.abs(camera.fov - introCam.fov) > 1e-3) {
+      camera.fov = introCam.fov
+      camera.updateProjectionMatrix()
+    }
+    if (controls) {
+      const prevDamping = controls.enableDamping
+      controls.enableDamping = false
+      controls.target.set(introCam.target[0], introCam.target[1], introCam.target[2])
+      controls.update()
+      controls.enableDamping = prevDamping
+    } else {
+      camera.lookAt(introCam.target[0], introCam.target[1], introCam.target[2])
+    }
+    applyingFromRigRef.current = false
+    wasIntroCamRef.current = true
+  }, [getThree, introDirectorRef])
+
+  const [fixedInitialTarget] = useState(() => [...initialTarget])
+
   return (
     <OrbitControls
       ref={controlsRef}
       makeDefault
       enabled={orbitEnabled}
-      target={DEFAULT_CAMERA_TARGET}
+      target={fixedInitialTarget}
       minDistance={2.2}
       maxDistance={35}
       maxPolarAngle={Math.PI / 2 - 0.03}
@@ -830,7 +866,18 @@ function CharacterGroundShadows({
         </>
       )}
       {showSanta && <mesh ref={santaRef} geometry={geo} material={santaMat} renderOrder={1} />}
-      <mesh ref={grinchRef} geometry={geo} material={grinchMat} renderOrder={1} visible={false} />
+      <mesh
+        ref={(el) => {
+          grinchRef.current = el
+          if (el && !el.userData.rrInit) {
+            el.userData.rrInit = true
+            el.visible = false
+          }
+        }}
+        geometry={geo}
+        material={grinchMat}
+        renderOrder={1}
+      />
     </group>
   )
 }
@@ -927,9 +974,27 @@ function SpatialAmbienceSync({ roadProfileRef, cartZ }) {
   return null
 }
 
-function RunDistanceTracker({ active, playing, cartSpeed, timeScale, resetSeq, onDistanceUpdate }) {
+function setTelemetryFields(tel, distance, cartSpeed) {
+  Object.assign(tel, { distance, cartSpeed })
+}
+
+/**
+ * Zero-re-render run distance & smooth speed-ramp tracker!
+ * Updates `liveTelemetryRef.current` (`distance`, `cartSpeed`), mutates the HUD distance DOM text
+ * node directly (`0` React re-renders/sec during gameplay!), and refreshes music/ambience tempo
+ * gently at 2.5 Hz instead of hammering React state 6–11 times every second!
+ */
+function RunDistanceTracker({
+  active,
+  playing,
+  timeScale,
+  resetSeq,
+  liveTelemetryRef,
+  distanceSpanRef,
+}) {
   const accumRef = useRef(0)
   const lastIntRef = useRef(0)
+  const audioSyncAccumRef = useRef(0)
   const lastResetRef = useRef(resetSeq)
 
   useEffect(() => {
@@ -937,17 +1002,37 @@ function RunDistanceTracker({ active, playing, cartSpeed, timeScale, resetSeq, o
     lastResetRef.current = resetSeq
     accumRef.current = 0
     lastIntRef.current = 0
-    if (onDistanceUpdate) onDistanceUpdate(0)
-  }, [resetSeq, onDistanceUpdate])
+    audioSyncAccumRef.current = 0
+    const tel = liveTelemetryRef?.current
+    if (tel) {
+      setTelemetryFields(tel, 0, tel.baseSpeed)
+    }
+    if (distanceSpanRef?.current) {
+      distanceSpanRef.current.textContent = '0m'
+    }
+  }, [resetSeq, liveTelemetryRef, distanceSpanRef])
 
   useFrame((_, rawDelta) => {
-    if (!active || !playing) return
+    const tel = liveTelemetryRef?.current
+    if (!active || !playing || !tel) return
     const dt = Math.min(rawDelta, 0.05) * timeScale
-    accumRef.current += Math.max(0, cartSpeed) * dt
+    const ramp = Math.min(1, accumRef.current / Math.max(1, tel.rampMeters))
+    const liveSpeed = tel.baseSpeed + (tel.maxSpeed - tel.baseSpeed) * ramp
+
+    accumRef.current += Math.max(0, liveSpeed) * dt
     const meters = Math.floor(accumRef.current)
+    setTelemetryFields(tel, meters, liveSpeed)
     if (meters !== lastIntRef.current) {
       lastIntRef.current = meters
-      if (onDistanceUpdate) onDistanceUpdate(meters)
+      if (distanceSpanRef?.current) {
+        distanceSpanRef.current.textContent = `${meters}m`
+      }
+    }
+
+    audioSyncAccumRef.current += dt
+    if (audioSyncAccumRef.current >= 0.4) {
+      audioSyncAccumRef.current = 0
+      soundEngine.updateLiveSpeed(liveSpeed)
     }
   })
 
@@ -960,6 +1045,7 @@ function IntroDirector({
   playing,
   timeScale,
   cartSpeed,
+  liveTelemetryRef,
   cartZ,
   santaZ,
   introDirectorRef,
@@ -988,10 +1074,11 @@ function IntroDirector({
       completedSentRef.current = false
       resetIntroAudioFlags(st)
     }
-    evaluateIntroDirector(st, introMode, 0, cartSpeed, cartZ, santaZ, null)
+    const targetSpd = liveTelemetryRef?.current ? liveTelemetryRef.current.baseSpeed : cartSpeed
+    evaluateIntroDirector(st, introMode, 0, targetSpd, cartZ, santaZ, null)
     prevModeRef.current = introMode
     prevResetRef.current = resetSeq
-  }, [introMode, resetSeq, cartSpeed, cartZ, santaZ, introDirectorRef])
+  }, [introMode, resetSeq, cartSpeed, liveTelemetryRef, cartZ, santaZ, introDirectorRef])
 
   useEffect(() => {
     if (!import.meta.env.DEV) return undefined
@@ -1023,10 +1110,33 @@ function IntroDirector({
     const st = introDirectorRef.current
     if (!st) return
     const dt = playing ? Math.min(rawDelta, 0.05) * timeScale : 0
-    evaluateIntroDirector(st, introMode, dt, cartSpeed, cartZ, santaZ, handleSoundEvent)
+    const targetSpd = liveTelemetryRef?.current ? liveTelemetryRef.current.baseSpeed : cartSpeed
+    evaluateIntroDirector(st, introMode, dt, targetSpd, cartZ, santaZ, handleSoundEvent)
     if (introMode === 'intro' && st.completed && !completedSentRef.current) {
       completedSentRef.current = true
       if (onIntroComplete) onIntroComplete()
+    }
+  })
+
+  return null
+}
+
+/**
+ * Mounted INSIDE the hero `<Suspense>` so it only activates once `city.glb`, `santa.glb`,
+ * `grinch.glb`, `reindeer-sleigh.glb`, and `gift.glb` have all loaded & built their meshes.
+ * Waits 3 rendered frames so WebGL shader compilation, animation posing & bloom buffers finish
+ * cleanly behind the boot curtain — guaranteeing ZERO startup flicker or pop-in!
+ */
+function HeroSceneReadySignal({ onReady }) {
+  const framesRef = useRef(0)
+  const firedRef = useRef(false)
+
+  useFrame(() => {
+    if (firedRef.current) return
+    framesRef.current += 1
+    if (framesRef.current >= 8) {
+      firedRef.current = true
+      if (onReady) onReady()
     }
   })
 
@@ -1043,12 +1153,15 @@ export function ModelShowcaseScene({
   mode = 'chase',
   introMode = 'inactive',
   onIntroComplete = null,
+  onSceneReady = null,
+  sceneReady = false,
   playing = true,
   resetSeq = 0,
   santaInvincible = false,
   allowGiftPickup = true,
   trackDistance = false,
-  onDistanceUpdate = null,
+  liveTelemetryRef = null,
+  distanceSpanRef = null,
   snowCount = 520,
   bloomMsaa = 2,
   orbitEnabled = true,
@@ -1163,6 +1276,13 @@ export function ModelShowcaseScene({
   const antlerShadow = lightState?.antlerShadow ?? false
   const sunShadow = lightState?.sunShadow ?? false
 
+  const [secondaryReady, setSecondaryReady] = useState(false)
+  useEffect(() => {
+    if (!sceneReady) return undefined
+    const id = window.setTimeout(() => setSecondaryReady(true), 420)
+    return () => window.clearTimeout(id)
+  }, [sceneReady])
+
   // Sync live world-darkness, emissive gain, local bounce & car-beam uniforms directly on GPU
   useEffect(() => {
     syncGlobalToonLighting({
@@ -1191,6 +1311,7 @@ export function ModelShowcaseScene({
         playing={playing}
         timeScale={timeScale}
         cartSpeed={cartSpeed}
+        liveTelemetryRef={liveTelemetryRef}
         cartZ={activeCartZ}
         santaZ={activeSantaZ}
         introDirectorRef={introDirectorRef}
@@ -1229,21 +1350,13 @@ export function ModelShowcaseScene({
         shadow-radius={1.8}
       />
 
-      {/* Clean per-character grounded toon shadows (zero dark streaks/boxes from transparent lights!) */}
-      <CharacterGroundShadows
-        mode={mode}
-        roadProfileRef={roadProfileRef}
-        lanePhysicsRef={lanePhysicsRef}
-        santaPhysicsRef={santaPhysicsRef}
-        introDirectorRef={introDirectorRef}
-        cartZ={activeCartZ}
-      />
-
       <WinterSnowfall
         playing={playing}
         cartSpeed={
           introMode === 'menu' ? 0.65 : scrollStreet ? cartSpeed : 1.2
         }
+        liveTelemetryRef={liveTelemetryRef}
+        useLiveSpeed={introMode !== 'menu' && scrollStreet}
         timeScale={timeScale}
         snowCount={snowCount}
       />
@@ -1251,19 +1364,22 @@ export function ModelShowcaseScene({
       <RunDistanceTracker
         active={trackDistance}
         playing={playing}
-        cartSpeed={cartSpeed}
         timeScale={timeScale}
         resetSeq={resetSeq}
-        onDistanceUpdate={onDistanceUpdate}
+        liveTelemetryRef={liveTelemetryRef}
+        distanceSpanRef={distanceSpanRef}
       />
 
       <SpatialAmbienceSync roadProfileRef={roadProfileRef} cartZ={activeCartZ} />
 
+      {/* HERO SUSPENSE: City street + Santa + Grinch + Reindeer/Sleigh + Coffee Cup + Ground Shadows
+          all appear together on the exact same warmed frame behind the boot curtain! */}
       <Suspense fallback={null}>
         <EnvironmentModel
           playing={playing}
           scrolling={scrollStreet}
           cartSpeed={cartSpeed}
+          liveTelemetryRef={liveTelemetryRef}
           timeScale={timeScale}
           cartZ={activeCartZ}
           showBuildings={showBuildings}
@@ -1272,6 +1388,7 @@ export function ModelShowcaseScene({
           biomeCommand={biomeCommand}
           roadProfileRef={roadProfileRef}
           introDirectorRef={introDirectorRef}
+          deferSecondaryBiomes={!secondaryReady}
           onActiveBiomeChange={onActiveBiomeChange}
         />
 
@@ -1284,42 +1401,14 @@ export function ModelShowcaseScene({
           poolIntensity={roadPools}
         />
 
-        {/* Articulated 6-car Christmas Metro Train gliding overhead along straight & curved viaduct tracks */}
-        <MetroTrainSystem
+        {/* Clean per-character grounded toon shadows (mounted INSIDE hero Suspense so they never float in empty space!) */}
+        <CharacterGroundShadows
+          mode={mode}
           roadProfileRef={roadProfileRef}
-          playing={playing}
-          scrolling={scrollStreet}
-          cartSpeed={cartSpeed}
-          timeScale={timeScale}
-          visible={showBuildings}
-          trainGlowIntensity={trainGlow}
-        />
-
-        {/* Ground-level Japanese winter Railway Crossing & passing 6-car Commuter Train at biome transitions */}
-        <RailwayCrossingSystem
-          roadProfileRef={roadProfileRef}
-          santaPhysicsRef={mode === 'chase' ? santaPhysicsRef : null}
+          lanePhysicsRef={lanePhysicsRef}
+          santaPhysicsRef={santaPhysicsRef}
+          introDirectorRef={introDirectorRef}
           cartZ={activeCartZ}
-          playing={playing}
-          resetSeq={resetSeq}
-          cartSpeed={cartSpeed}
-          timeScale={timeScale}
-          enabled={mode === 'chase' || mode === 'sleigh'}
-          trainGlowIntensity={trainGlow}
-          onSantaHit={mode === 'chase' ? onSantaHit : null}
-          onSantaDodged={mode === 'chase' ? onSantaDodged : null}
-          onTrainWarningChange={mode === 'chase' ? onTrainWarningChange : null}
-        />
-
-        {/* Horizontal Winter Canal Crossing with drifting glowing Christmas Gift Boats & snow-capped Ice Floes */}
-        <CanalBoatsSystem
-          roadProfileRef={roadProfileRef}
-          santaPhysicsRef={mode === 'chase' || mode === 'santa' ? santaPhysicsRef : null}
-          cartZ={activeCartZ}
-          playing={playing}
-          timeScale={timeScale}
-          glowIntensity={trainGlow}
-          onRiverWarningChange={mode === 'chase' || mode === 'santa' ? onRiverWarningChange : null}
         />
 
         {mode === 'chase' && (
@@ -1330,6 +1419,7 @@ export function ModelShowcaseScene({
               resetSeq={resetSeq}
               timeScale={timeScale}
               cartSpeed={cartSpeed}
+              liveTelemetryRef={liveTelemetryRef}
               laneState={cartLaneState}
               enableLaneControl
               antlerCastShadow={antlerShadow}
@@ -1357,6 +1447,7 @@ export function ModelShowcaseScene({
               invincible={santaInvincible}
               timeScale={timeScale}
               cartSpeed={cartSpeed}
+              liveTelemetryRef={liveTelemetryRef}
               laneState={santaLaneState}
               enableLaneControl
               jumpSeq={santaJumpSeq}
@@ -1442,24 +1533,6 @@ export function ModelShowcaseScene({
           />
         )}
 
-        {/* Stylized Japanese oncoming traffic (Taxi, Kei Truck, Kei Van, Delivery Bike, Yatai Cart) + Cart Auto-Dodge AI */}
-        <TrafficSystem
-          enabled={obstaclesEnabled && (mode === 'chase' || mode === 'sleigh')}
-          playing={playing}
-          resetSeq={resetSeq}
-          cartSpeed={cartSpeed}
-          timeScale={timeScale}
-          cartZ={activeCartZ}
-          cartLaneIndex={cartLaneState ? cartLaneState.index : 0}
-          cartPhysicsRef={lanePhysicsRef}
-          santaPhysicsRef={mode === 'chase' ? santaPhysicsRef : null}
-          roadProfileRef={roadProfileRef}
-          onCartAutoLaneChange={onCartAutoLaneChange}
-          onLaneThreatsChange={mode === 'chase' ? onLaneThreatsChange : null}
-          onSantaHit={mode === 'chase' ? onSantaHit : null}
-          onSantaDodged={mode === 'chase' ? onSantaDodged : null}
-        />
-
         {/* Unlimited random-color collectible floating gifts + sleigh runner & Santa boot snow-cut spray */}
         <FallingGiftsSystem
           anchorRef={dropAnchorRef}
@@ -1467,6 +1540,7 @@ export function ModelShowcaseScene({
           santaPhysicsRef={mode === 'chase' || mode === 'santa' ? santaPhysicsRef : null}
           roadProfileRef={roadProfileRef}
           introDirectorRef={introDirectorRef}
+          liveTelemetryRef={liveTelemetryRef}
           cartSpeed={cartSpeed}
           playing={playing}
           resetSeq={resetSeq}
@@ -1476,7 +1550,74 @@ export function ModelShowcaseScene({
           onGiftCollected={mode === 'chase' ? onGiftCollected : null}
           onGiftMissed={mode === 'chase' ? onGiftMissed : null}
         />
+
+        <HeroSceneReadySignal onReady={onSceneReady} />
       </Suspense>
+
+      {/* SECONDARY SYSTEMS SUSPENSE: Traffic vehicles, Metro train, Railway Crossing & Canal Boats
+          stream cleanly right after hero reveal so cold-start NEVER stutters! */}
+      {secondaryReady && (
+        <Suspense fallback={null}>
+          {/* Articulated 6-car Christmas Metro Train gliding overhead along straight & curved viaduct tracks */}
+          <MetroTrainSystem
+            roadProfileRef={roadProfileRef}
+            playing={playing}
+            scrolling={scrollStreet}
+            cartSpeed={cartSpeed}
+            liveTelemetryRef={liveTelemetryRef}
+            timeScale={timeScale}
+            visible={showBuildings}
+            trainGlowIntensity={trainGlow}
+          />
+
+          {/* Ground-level Japanese winter Railway Crossing & passing 6-car Commuter Train at biome transitions */}
+          <RailwayCrossingSystem
+            roadProfileRef={roadProfileRef}
+            santaPhysicsRef={mode === 'chase' ? santaPhysicsRef : null}
+            cartZ={activeCartZ}
+            playing={playing}
+            resetSeq={resetSeq}
+            cartSpeed={cartSpeed}
+            liveTelemetryRef={liveTelemetryRef}
+            timeScale={timeScale}
+            enabled={mode === 'chase' || mode === 'sleigh'}
+            trainGlowIntensity={trainGlow}
+            onSantaHit={mode === 'chase' ? onSantaHit : null}
+            onSantaDodged={mode === 'chase' ? onSantaDodged : null}
+            onTrainWarningChange={mode === 'chase' ? onTrainWarningChange : null}
+          />
+
+          {/* Horizontal Winter Canal Crossing with drifting glowing Christmas Gift Boats & snow-capped Ice Floes */}
+          <CanalBoatsSystem
+            roadProfileRef={roadProfileRef}
+            santaPhysicsRef={mode === 'chase' || mode === 'santa' ? santaPhysicsRef : null}
+            cartZ={activeCartZ}
+            playing={playing}
+            timeScale={timeScale}
+            glowIntensity={trainGlow}
+            onRiverWarningChange={mode === 'chase' || mode === 'santa' ? onRiverWarningChange : null}
+          />
+
+          {/* Stylized Japanese oncoming traffic (Taxi, Kei Truck, Kei Van, Delivery Bike, Yatai Cart) + Cart Auto-Dodge AI */}
+          <TrafficSystem
+            enabled={obstaclesEnabled && (mode === 'chase' || mode === 'sleigh')}
+            playing={playing}
+            resetSeq={resetSeq}
+            cartSpeed={cartSpeed}
+            liveTelemetryRef={liveTelemetryRef}
+            timeScale={timeScale}
+            cartZ={activeCartZ}
+            cartLaneIndex={cartLaneState ? cartLaneState.index : 0}
+            cartPhysicsRef={lanePhysicsRef}
+            santaPhysicsRef={mode === 'chase' ? santaPhysicsRef : null}
+            roadProfileRef={roadProfileRef}
+            onCartAutoLaneChange={onCartAutoLaneChange}
+            onLaneThreatsChange={mode === 'chase' ? onLaneThreatsChange : null}
+            onSantaHit={mode === 'chase' ? onSantaHit : null}
+            onSantaDodged={mode === 'chase' ? onSantaDodged : null}
+          />
+        </Suspense>
+      )}
 
       <CameraRig
         cameraState={cameraState}
@@ -1495,6 +1636,8 @@ export function ModelShowcaseScene({
         roadProfileRef={roadProfileRef}
         santaPhysicsRef={mode === 'chase' || mode === 'santa' ? santaPhysicsRef : null}
         introDirectorRef={introDirectorRef}
+        liveTelemetryRef={liveTelemetryRef}
+        initialTarget={introMode === 'menu' ? MENU_CAMERA_TARGET : DEFAULT_CAMERA_TARGET}
         cartZ={activeCartZ}
         playing={playing}
         timeScale={timeScale}

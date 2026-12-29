@@ -66,7 +66,14 @@ void main() {
  * 0 per-frame vertex buffer uploads!). Flakes drift gently diagonally downward & backward along `-Z`
  * synced smoothly with `cartSpeed`.
  */
-export function WinterSnowfall({ playing = true, cartSpeed = 6.0, timeScale = 1.0, snowCount = 520 }) {
+export function WinterSnowfall({
+  playing = true,
+  cartSpeed = 6.0,
+  liveTelemetryRef = null,
+  useLiveSpeed = false,
+  timeScale = 1.0,
+  snowCount = 520,
+}) {
   const snowMatRef = useRef(null)
   const starMatRef = useRef(null)
   const gl = useThree((s) => s.gl)
@@ -148,8 +155,9 @@ export function WinterSnowfall({ playing = true, cartSpeed = 6.0, timeScale = 1.
       sMat.uniforms.uPixelRatio.value = pr
       if (playing) {
         const dt = Math.min(rawDelta, 0.05) * timeScale
+        const liveSpd = useLiveSpeed && liveTelemetryRef?.current ? liveTelemetryRef.current.cartSpeed : cartSpeed
         sMat.uniforms.uTime.value += dt
-        sMat.uniforms.uScrollZ.value += Math.max(0.8, cartSpeed * 0.42) * dt
+        sMat.uniforms.uScrollZ.value += Math.max(0.8, liveSpd * 0.42) * dt
       }
     }
     const stMat = starMatRef.current

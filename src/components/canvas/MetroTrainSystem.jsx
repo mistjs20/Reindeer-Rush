@@ -80,6 +80,7 @@ export function MetroTrainSystem({
   playing = true,
   scrolling = true,
   cartSpeed = 6.0,
+  liveTelemetryRef = null,
   timeScale = 1.0,
   visible = true,
   trainGlowIntensity = 1.0,
@@ -217,7 +218,8 @@ export function MetroTrainSystem({
     }
 
     const dt = playing ? Math.min(rawDelta, 0.05) * timeScale : 0
-    const worldScroll = scrolling && playing ? Math.max(0, cartSpeed) * dt : 0
+    const liveSpd = liveTelemetryRef?.current ? liveTelemetryRef.current.cartSpeed : cartSpeed
+    const worldScroll = scrolling && playing ? Math.max(0, liveSpd) * dt : 0
 
     // 1. Dispatch a passing 6-car Christmas Metro Train cleanly whenever Metro track is visible!
     if (!st.active) {

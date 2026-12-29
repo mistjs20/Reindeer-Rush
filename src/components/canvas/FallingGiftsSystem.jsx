@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import { useGLTF } from '@react-three/drei'
 import * as THREE from 'three'
@@ -153,6 +153,7 @@ export function FallingGiftsSystem({
   santaPhysicsRef = null,
   roadProfileRef = null,
   introDirectorRef = null,
+  liveTelemetryRef = null,
   cartSpeed = 6.0,
   playing = true,
   resetSeq = 0,
@@ -306,6 +307,36 @@ export function FallingGiftsSystem({
     lastResetSeqRef.current = resetSeq
     pendingResetRef.current = true
   }, [resetSeq])
+
+  // Zero out all instanced pool matrices BEFORE Frame 0 so no default (0,0,0) gift/halo/puff ever flashes!
+  useLayoutEffect(() => {
+    const giftMeshes = [
+      boxInstRef.current,
+      ribInstRef.current,
+      boxOutInstRef.current,
+      bowInstRef.current,
+      bowOutInstRef.current,
+      haloInstRef.current,
+    ]
+    for (let m = 0; m < giftMeshes.length; m += 1) {
+      const mesh = giftMeshes[m]
+      if (!mesh) continue
+      for (let i = 0; i < GIFT_POOL_SIZE; i += 1) mesh.setMatrixAt(i, ZERO_MAT)
+      mesh.instanceMatrix.needsUpdate = true
+    }
+    const puffMeshes = [puffInstRef.current, puffOutInstRef.current]
+    for (let m = 0; m < puffMeshes.length; m += 1) {
+      const mesh = puffMeshes[m]
+      if (!mesh) continue
+      for (let i = 0; i < PUFF_POOL_SIZE; i += 1) mesh.setMatrixAt(i, ZERO_MAT)
+      mesh.instanceMatrix.needsUpdate = true
+    }
+    const sp = sparkleInstRef.current
+    if (sp) {
+      for (let i = 0; i < SPARKLE_POOL_SIZE; i += 1) sp.setMatrixAt(i, ZERO_MAT)
+      sp.instanceMatrix.needsUpdate = true
+    }
+  }, [parts])
 
   useFrame((_, rawDelta) => {
     if (!parts) return
@@ -464,7 +495,8 @@ export function FallingGiftsSystem({
     const effectiveEnabled = enabled && (!introActive || introDir.giftsEnabled)
 
     const anchor = anchorRef?.current
-    const speed = Math.max(0.5, introActive ? Math.max(0.5, introDir.roadSpeed) : cartSpeed)
+    const baseSpd = liveTelemetryRef?.current ? liveTelemetryRef.current.cartSpeed : cartSpeed
+    const speed = Math.max(0.5, introActive ? Math.max(0.5, introDir.roadSpeed) : baseSpd)
     const prof = roadProfileRef?.current
     const canals = prof?.canals
 

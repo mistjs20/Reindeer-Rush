@@ -29,6 +29,7 @@ export function ScoreHUD({
   score = 0,
   scoreSeq = 0,
   distance = 0,
+  distanceSpanRef = null,
   combo = 0,
   bestScore = 0,
   activeBiome = 'city',
@@ -151,8 +152,8 @@ export function ScoreHUD({
           </div>
 
           {isGameMode && (
-            <div className="toon-dist-pill" aria-label={`Distance run: ${distance} meters`}>
-              <span>{distance}m</span>
+            <div className="toon-dist-pill" aria-label="Distance run">
+              <span ref={distanceSpanRef}>{distance}m</span>
             </div>
           )}
         </div>

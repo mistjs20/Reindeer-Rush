@@ -212,7 +212,16 @@ export function SantaCoffeeCup({ handBoneRef, introDirectorRef }) {
   })
 
   return (
-    <group ref={cupGroupRef} name="Santa_YukiCafe_CoffeeCup" visible={false}>
+    <group
+      ref={(el) => {
+        cupGroupRef.current = el
+        if (el && !el.userData.rrInit) {
+          el.userData.rrInit = true
+          el.visible = false
+        }
+      }}
+      name="Santa_YukiCafe_CoffeeCup"
+    >
       <group ref={cupBodyRef}>
         {/* Festive red takeaway mug body + toon outline */}
         <mesh geometry={resources.cupGeo} material={resources.redMat} castShadow />

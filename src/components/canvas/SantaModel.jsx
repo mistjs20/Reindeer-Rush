@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import { useAnimations, useGLTF } from '@react-three/drei'
 import * as THREE from 'three'
@@ -17,12 +17,9 @@ import { soundEngine } from '../../utils/soundEngine'
 // Exact lane spacing matched to the 3-lane road (9.75m total -> 3.25m per lane)
 const LANE_WIDTH = (SHARED_ROAD_HALF_WIDTH * 2) / 3
 
-// Snappy, responsive arcade lane-change spring (~0.40s agile weave at 6 m/s, scaling cleanly with cartSpeed!)
-const SANTA_STIFFNESS = 84.0
-const SANTA_DAMPING = 17.6
-
-// Playback speed multiplier for the 1.25s (31-frame) Blender lane-change clips (~0.77s weave aligned with Santa's cut)
-const SANTA_LANE_CLIP_SPEED = 1.62
+// Frame-rate-independent, uniform-speed arcade lane glide (~0.24s per full lane — identical speed
+// going Up, Down, early vs late run, double-tapping, or reversing mid-lane at any FPS!)
+const LANE_GLIDE_DURATION = 0.24
 
 // Brief stumble & blink feedback + post-hit invulnerability grace period so overlapping hazards never double-hit
 const HIT_RECOIL_DURATION = 0.62
@@ -43,14 +40,6 @@ const CANAL_WATER_RESCUE_VY = 10.6
 const JUMP_CLIP_SPEED = 1.48
 const DOUBLE_JUMP_CLIP_SPEED = 1.32
 
-const LEG_BONE_RE = /^(Thigh|Shin|Foot)_(L|R)\./
-const FULL_BODY_CLIPS = new Set([
-  'Santa_Jump',
-  'Santa_DoubleJump',
-  'Santa_Coffee_Idle',
-  'Santa_Startled_Chase',
-])
-
 function startSantaClip(action, isOneShot, rate) {
   action.reset()
   action.setLoop(isOneShot ? THREE.LoopOnce : THREE.LoopRepeat, isOneShot ? 1 : Infinity)
@@ -60,50 +49,12 @@ function startSantaClip(action, isOneShot, rate) {
   action.play()
 }
 
-function isLegTrack(trackName) {
-  return LEG_BONE_RE.test(trackName)
-}
-
-/**
- * Splits `Santa_Run` & lane-shift clips into a continuous lower-body leg loop
- * (`Santa_Run_Legs`, which NEVER pauses, resets, or phase-snaps across lane changes)
- * plus upper-body clips (`Santa_Run_Upper`, `Santa_Lane_Up_Upper`, `Santa_Lane_Down_Upper`),
- * while preserving `Santa_Jump` & `Santa_DoubleJump` as FULL-BODY clips so Santa's legs
- * leap & tuck heroically in mid-air instead of running on air!
- */
-function buildSplitSantaClips(sourceClips, baseRunName) {
-  if (!sourceClips || sourceClips.length === 0) return []
-  const runClip = sourceClips.find((c) => c.name === baseRunName) || sourceClips[0]
-  if (!runClip) return sourceClips
-
-  const out = []
-
-  // 1. Unbroken continuous leg-stride clip (keeps legs 100% glitch-free across any lane-change timing!)
-  const legTracks = runClip.tracks.filter((t) => isLegTrack(t.name))
-  if (legTracks.length > 0) {
-    out.push(new THREE.AnimationClip('Santa_Run_Legs', runClip.duration, legTracks))
-  }
-
-  // 2. Full-body Jump clips + Upper-body Run/Lane clips
-  for (let i = 0; i < sourceClips.length; i += 1) {
-    const clip = sourceClips[i]
-    if (FULL_BODY_CLIPS.has(clip.name)) {
-      out.push(clip)
-    } else {
-      const upperTracks = clip.tracks.filter((t) => !isLegTrack(t.name))
-      out.push(new THREE.AnimationClip(`${clip.name}_Upper`, clip.duration, upperTracks))
-    }
-  }
-
-  return out
-}
-
 /**
  * Standalone player-controlled animated Santa model (`santa.glb`).
- * Runs an unbroken continuous lower-body leg loop paired with smooth upper-body
- * NLA lane-change crossfading (`Santa_Lane_Up`, `Santa_Lane_Down`), a graceful
- * 2nd-order lane-change spring across the 3 road lanes (`-3.25 / 0 / +3.25`),
- * diagonal sprint cut yaw, and comic obstacle hit-stumble feedback.
+ * Keeps full-body `Santa_Run` running at a rock-solid constant cadence across every
+ * Up/Down lane shift (zero arm/leg speed-up or phase snapping!), paired with a crisp
+ * frame-rate-independent smoothstep lane glide, diagonal steering yaw, subtle push-off
+ * bank, single/double jump arcs, boat landings, and hit-stumble feedback.
  */
 export function SantaModel({
   actionName = 'Santa_Run',
@@ -112,6 +63,7 @@ export function SantaModel({
   invincible = false,
   timeScale = 1,
   cartSpeed = 6.0,
+  liveTelemetryRef = null,
   laneState = null,
   enableLaneControl = false,
   jumpSeq = 0,
@@ -131,41 +83,47 @@ export function SantaModel({
   const bodyTiltRef = useRef(null)
   const { scene, animations } = useGLTF(ASSETS.models.santa, DRACO_DECODER_PATH)
 
-  const clonedScene = useMemo(() => {
+  const { clonedScene, handRBone } = useMemo(() => {
     const clone = cloneSkinned(scene)
     applyToonMaterials(clone)
-    return clone
-  }, [scene])
-
-  useEffect(() => {
-    if (!onHandBoneReady) return undefined
     let handBone = null
-    clonedScene.traverse((obj) => {
+    clone.traverse((obj) => {
       if (obj.isBone && obj.name === 'Hand_R') {
         handBone = obj
       }
     })
-    onHandBoneReady(handBone)
+    return { clonedScene: clone, handRBone: handBone }
+  }, [scene])
+
+  useLayoutEffect(() => {
+    if (!onHandBoneReady) return undefined
+    onHandBoneReady(handRBone)
     return () => {
       onHandBoneReady(null)
     }
-  }, [clonedScene, onHandBoneReady])
+  }, [handRBone, onHandBoneReady])
 
-  const splitClips = useMemo(
-    () => buildSplitSantaClips(animations, actionName),
-    [animations, actionName],
-  )
+  // Snap Santa immediately to parked Yuki Cafe (or initial position) BEFORE Frame 0 so he NEVER flashes at (0,0,0)!
+  useLayoutEffect(() => {
+    const grp = groupRef.current
+    if (!grp) return
+    const introSa = introDirectorRef?.current?.santa
+    if (introSa && introSa.override) {
+      grp.position.set(introSa.x, introSa.y, introSa.z)
+      grp.rotation.set(0, introSa.yaw, 0)
+    } else {
+      grp.position.set(position[0] || 0, position[1] || 0, position[2] || 0)
+    }
+    grp.updateMatrixWorld(true)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [introDirectorRef])
 
-  const { actions, names, mixer } = useAnimations(splitClips, groupRef)
+  const { actions, names } = useAnimations(animations, groupRef)
 
-  const upperRunKey = actions[`${actionName}_Upper`]
-    ? `${actionName}_Upper`
-    : names.find((n) => n.endsWith('_Upper')) || names[0]
+  const runClipKey = actions[actionName] ? actionName : names[0]
 
-  const activeLaneClipRef = useRef(null)
   const activeJumpClipRef = useRef(null)
   const activeIntroClipRef = useRef(null)
-  const lastHandledSeqRef = useRef(laneState ? laneState.seq : 0)
   const lastHandledJumpSeqRef = useRef(jumpSeq)
   const lastHandledFastFallSeqRef = useRef(fastFallSeq)
   const lastHandledHitSeqRef = useRef(hitSeq)
@@ -176,10 +134,9 @@ export function SantaModel({
   const jumpBufferRef = useRef(0)
   const fastFallQueuedRef = useRef(false)
 
-  // Keep continuous leg stride + base upper-body run (or parked `Santa_Coffee_Idle` on Menu!) active cleanly on mount
+  // Keep unified full-body `Santa_Run` (or parked `Santa_Coffee_Idle` on Menu!) active cleanly on mount
   useEffect(() => {
-    const legsAct = actions.Santa_Run_Legs || null
-    const runAct = upperRunKey ? actions[upperRunKey] : null
+    const runAct = runClipKey ? actions[runClipKey] : null
     const idleAct = actions.Santa_Coffee_Idle || null
     const startCoffee = Boolean(
       introDirectorRef?.current?.santa?.override &&
@@ -190,37 +147,23 @@ export function SantaModel({
     if (startCoffee && idleAct) {
       idleAct.reset().setLoop(THREE.LoopRepeat, Infinity).setEffectiveWeight(1).play()
       activeIntroClipRef.current = idleAct
-    } else {
-      if (legsAct) {
-        legsAct.reset().setLoop(THREE.LoopRepeat, Infinity).setEffectiveWeight(1).play()
-      }
-      if (runAct) {
-        runAct.reset().setLoop(THREE.LoopRepeat, Infinity).setEffectiveWeight(1).play()
-      }
+    } else if (runAct) {
+      runAct.reset().setLoop(THREE.LoopRepeat, Infinity).setEffectiveWeight(1).play()
     }
 
     return () => {
-      if (legsAct) legsAct.fadeOut(0.15)
       if (runAct) runAct.fadeOut(0.15)
       if (idleAct) idleAct.fadeOut(0.15)
       activeIntroClipRef.current = null
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [actions, upperRunKey])
+  }, [actions, runClipKey])
 
-  // Sync play/pause & timeScale across leg loop, base upper run, and any active lane-change clip
+  // Sync play/pause & timeScale cleanly across `Santa_Run`, active jump, and intro clips
   useEffect(() => {
-    const legsAct = actions.Santa_Run_Legs || null
-    if (legsAct) {
-      legsAct.setEffectiveTimeScale(playing ? timeScale : 0)
-    }
-    const runAct = upperRunKey ? actions[upperRunKey] : null
+    const runAct = runClipKey ? actions[runClipKey] : null
     if (runAct) {
       runAct.setEffectiveTimeScale(playing ? timeScale : 0)
-    }
-    const laneAct = activeLaneClipRef.current
-    if (laneAct) {
-      laneAct.setEffectiveTimeScale(playing ? timeScale * SANTA_LANE_CLIP_SPEED : 0)
     }
     const jumpAct = activeJumpClipRef.current
     if (jumpAct) {
@@ -233,7 +176,7 @@ export function SantaModel({
       const rate = introDirectorRef?.current?.santa?.clipSpeed ?? 1
       introAct.setEffectiveTimeScale(playing ? timeScale * rate : 0)
     }
-  }, [actions, upperRunKey, playing, timeScale, introDirectorRef])
+  }, [actions, runClipKey, playing, timeScale, introDirectorRef])
 
   // Queue Space / Jump input into the responsive arcade input buffer
   useEffect(() => {
@@ -251,61 +194,6 @@ export function SantaModel({
     fastFallQueuedRef.current = true
   }, [fastFallSeq, enableLaneControl])
 
-  // Trigger smooth Blender `Santa_Lane_Up_Upper` / `Santa_Lane_Down_Upper` clips on ArrowUp/ArrowDown
-  // while `Santa_Run_Legs` continues running seamlessly underneath with ZERO leg phase snapping!
-  useEffect(() => {
-    if (!enableLaneControl || !laneState) return
-    if (laneState.seq === lastHandledSeqRef.current) return
-    lastHandledSeqRef.current = laneState.seq
-
-    if (laneState.dir === 0) return
-    // While airborne, lateral air-steering works smoothly via physics without interrupting Jump/DoubleJump clips!
-    if (activeJumpClipRef.current) return
-
-    const runAct = upperRunKey ? actions[upperRunKey] : null
-    const laneClipKey = laneState.dir < 0 ? 'Santa_Lane_Up_Upper' : 'Santa_Lane_Down_Upper'
-    const laneAct = actions[laneClipKey]
-    if (!laneAct) return
-
-    const prevLaneAct = activeLaneClipRef.current
-    if (prevLaneAct && prevLaneAct !== laneAct) {
-      prevLaneAct.fadeOut(0.14)
-    }
-
-    laneAct.reset()
-    laneAct.setLoop(THREE.LoopOnce, 1)
-    laneAct.setEffectiveTimeScale(playing ? timeScale * SANTA_LANE_CLIP_SPEED : 0)
-    laneAct.setEffectiveWeight(1)
-    laneAct.play()
-
-    if (runAct) {
-      runAct.crossFadeTo(laneAct, 0.14, false)
-    }
-    activeLaneClipRef.current = laneAct
-  }, [actions, upperRunKey, enableLaneControl, laneState, playing, timeScale])
-
-  // Smoothly crossfade upper body back to `Santa_Run_Upper` once the lane-change clip completes
-  useEffect(() => {
-    if (!mixer) return undefined
-    const handleFinished = (evt) => {
-      if (evt.action !== activeLaneClipRef.current) return
-      const runAct = upperRunKey ? actions[upperRunKey] : null
-      if (runAct) {
-        runAct.reset()
-        runAct.setLoop(THREE.LoopRepeat, Infinity)
-        runAct.setEffectiveWeight(1)
-        runAct.setEffectiveTimeScale(playing ? timeScale : 0)
-        runAct.play()
-        evt.action.crossFadeTo(runAct, 0.18, false)
-      }
-      activeLaneClipRef.current = null
-    }
-    mixer.addEventListener('finished', handleFinished)
-    return () => {
-      mixer.removeEventListener('finished', handleFinished)
-    }
-  }, [mixer, actions, upperRunKey, playing, timeScale])
-
   // Flag a clean full physics & animation reset whenever a fresh run starts (`resetSeq`)
   useEffect(() => {
     if (resetSeq === lastHandledResetSeqRef.current) return
@@ -320,16 +208,11 @@ export function SantaModel({
       activeJumpClipRef.current.fadeOut(0.08)
       activeJumpClipRef.current = null
     }
-    if (activeLaneClipRef.current) {
-      activeLaneClipRef.current.fadeOut(0.08)
-      activeLaneClipRef.current = null
-    }
     if (activeIntroClipRef.current) {
       activeIntroClipRef.current.fadeOut(0.08)
       activeIntroClipRef.current = null
     }
-    const legsAct = actions.Santa_Run_Legs || null
-    const runAct = upperRunKey ? actions[upperRunKey] : null
+    const runAct = runClipKey ? actions[runClipKey] : null
     const coffeeAct = actions.Santa_Coffee_Idle || null
     const startWithCoffee = Boolean(
       introDirectorRef?.current?.santa?.override &&
@@ -338,27 +221,22 @@ export function SantaModel({
     )
 
     if (startWithCoffee && coffeeAct) {
-      if (legsAct) legsAct.fadeOut(0.05)
       if (runAct) runAct.fadeOut(0.05)
       startSantaClip(coffeeAct, false, playing ? timeScale : 0)
       activeIntroClipRef.current = coffeeAct
-    } else {
-      if (legsAct) {
-        legsAct.reset().setLoop(THREE.LoopRepeat, Infinity).setEffectiveWeight(1)
-        legsAct.setEffectiveTimeScale(playing ? timeScale : 0)
-        legsAct.play()
-      }
-      if (runAct) {
-        runAct.reset().setLoop(THREE.LoopRepeat, Infinity).setEffectiveWeight(1)
-        runAct.setEffectiveTimeScale(playing ? timeScale : 0)
-        runAct.play()
-      }
+    } else if (runAct) {
+      runAct.reset().setLoop(THREE.LoopRepeat, Infinity).setEffectiveWeight(1)
+      runAct.setEffectiveTimeScale(playing ? timeScale : 0)
+      runAct.play()
     }
-  }, [resetSeq, actions, upperRunKey, playing, timeScale, introDirectorRef])
+  }, [resetSeq, actions, runClipKey, playing, timeScale, introDirectorRef])
 
-  // Trigger comic stumble, blink recoil & post-hit invulnerability frames whenever Santa hits an obstacle
+  // Trigger comic stumble, blink recoil & post-hit invulnerability ONLY when hitSeq strictly increases!
   useEffect(() => {
-    if (hitSeq === lastHandledHitSeqRef.current) return
+    if (hitSeq <= lastHandledHitSeqRef.current) {
+      lastHandledHitSeqRef.current = hitSeq
+      return
+    }
     lastHandledHitSeqRef.current = hitSeq
     hitTimerRef.current = HIT_RECOIL_DURATION
     invulnTimerRef.current = HIT_IFRAMES_DURATION
@@ -367,6 +245,11 @@ export function SantaModel({
   const physRef = useRef({
     x: position[0] || 0,
     velX: 0,
+    gliding: false,
+    glideFromX: position[0] || 0,
+    glideToX: position[0] || 0,
+    glideElapsed: 0,
+    glideDuration: LANE_GLIDE_DURATION,
     accelSmooth: 0,
     yawSmooth: 0,
     bankSmooth: 0,
@@ -411,8 +294,7 @@ export function SantaModel({
     const currentIntroName = activeIntroClipRef.current?.getClip()?.name || null
 
     if (desiredIntroFullBody !== currentIntroName) {
-      const legsAct = actions.Santa_Run_Legs || null
-      const runAct = upperRunKey ? actions[upperRunKey] : null
+      const runAct = runClipKey ? actions[runClipKey] : null
       const prevIntroAct = activeIntroClipRef.current
 
       if (desiredIntroFullBody && actions[desiredIntroFullBody]) {
@@ -420,10 +302,6 @@ export function SantaModel({
         const isOneShot = desiredIntroFullBody === 'Santa_Startled_Chase'
         const clipRate = introSa.clipSpeed ?? 1
 
-        if (activeLaneClipRef.current) {
-          activeLaneClipRef.current.fadeOut(0.08)
-          activeLaneClipRef.current = null
-        }
         if (activeJumpClipRef.current) {
           activeJumpClipRef.current.fadeOut(0.08)
           activeJumpClipRef.current = null
@@ -434,21 +312,15 @@ export function SantaModel({
         if (prevIntroAct && prevIntroAct !== nextAct) {
           prevIntroAct.crossFadeTo(nextAct, 0.1, false)
         } else {
-          if (legsAct) legsAct.fadeOut(0.12)
           if (runAct) runAct.fadeOut(0.12)
           nextAct.fadeIn(0.12)
         }
         activeIntroClipRef.current = nextAct
       } else if (prevIntroAct) {
-        // Crossfade seamlessly from `Santa_Startled_Chase` straight into running chase (`Santa_Run`)!
+        // Crossfade seamlessly from `Santa_Startled_Chase` straight into constant-cadence `Santa_Run`!
         prevIntroAct.fadeOut(0.14)
         activeIntroClipRef.current = null
         const runRate = introOverride ? (introSa.clipSpeed ?? 1) : 1
-        if (legsAct) {
-          legsAct.reset().setLoop(THREE.LoopRepeat, Infinity).setEffectiveWeight(1)
-          legsAct.setEffectiveTimeScale(playing ? timeScale * runRate : 0)
-          legsAct.fadeIn(0.14).play()
-        }
         if (runAct) {
           runAct.reset().setLoop(THREE.LoopRepeat, Infinity).setEffectiveWeight(1)
           runAct.setEffectiveTimeScale(playing ? timeScale * runRate : 0)
@@ -461,8 +333,15 @@ export function SantaModel({
     }
 
     if (introOverride) {
+      pendingResetRef.current = false
+      hitTimerRef.current = 0
+      invulnTimerRef.current = 0
       p.x = introSa.x
       p.velX = 0
+      p.gliding = false
+      p.glideFromX = introSa.x
+      p.glideToX = introSa.x
+      p.glideElapsed = 0
       p.accelSmooth = 0
       p.yawSmooth = introSa.yaw
       p.bankSmooth = 0
@@ -504,6 +383,10 @@ export function SantaModel({
       pendingResetRef.current = false
       p.x = baseX
       p.velX = 0
+      p.gliding = false
+      p.glideFromX = baseX
+      p.glideToX = baseX
+      p.glideElapsed = 0
       p.accelSmooth = 0
       p.yawSmooth = 0
       p.bankSmooth = 0
@@ -530,65 +413,72 @@ export function SantaModel({
 
     if (playing) {
       const dt = Math.min(rawDelta, 0.05) * timeScale
+      const liveSpeed = liveTelemetryRef?.current ? liveTelemetryRef.current.cartSpeed : cartSpeed
 
-      // 1. Snappy, speed-scaled 2nd-order lane-change spring (~0.40s weave at 6 m/s, crisp even at 14 m/s!)
-      const speedBoost = Math.max(1.0, cartSpeed / 6.0)
-      const effStiff = SANTA_STIFFNESS * (0.65 * speedBoost * speedBoost + 0.35)
-      const effDamp = SANTA_DAMPING * Math.sqrt(effStiff / SANTA_STIFFNESS)
-      const disp = targetX - p.x
-      const accelX = effStiff * disp - effDamp * p.velX
-      p.velX += accelX * dt
-      p.x += p.velX * dt
+      // 1. Exact analytical, frame-rate-independent smoothstep lane glide:
+      //    Identical snappy pace going Up, Down, early vs late run, double-tapping, or mid-lane reversals!
+      let accelX = 0
+      if (Math.abs(targetX - p.glideToX) > 1e-4) {
+        p.glideFromX = p.x
+        p.glideToX = targetX
+        p.glideElapsed = 0
+        const distRatio = Math.abs(targetX - p.x) / LANE_WIDTH
+        p.glideDuration = THREE.MathUtils.clamp(
+          LANE_GLIDE_DURATION * Math.pow(Math.max(0.05, distRatio), 0.82),
+          0.08,
+          0.42,
+        )
+        p.gliding = Math.abs(targetX - p.x) > 0.0015
+      }
 
-      // Speed-normalized jump time scale (`V*k`, `G*k²`) keeps peak height exact (1.70m / ~3.5m)
-      // while preventing high-speed overshooting or low-speed undershooting on canal boats!
-      const jumpK = THREE.MathUtils.clamp(0.62 * (cartSpeed / 6.0) + 0.38, 0.78, 1.55)
-      const effV1 = JUMP_V1 * jumpK
-      const effV2 = JUMP_V2 * jumpK
-      const effGravity = JUMP_GRAVITY * jumpK * jumpK
+      if (p.gliding) {
+        p.glideElapsed = Math.min(p.glideDuration, p.glideElapsed + dt)
+        const T = p.glideDuration
+        const u = T > 1e-5 ? p.glideElapsed / T : 1
+        const span = p.glideToX - p.glideFromX
+        const s = u * u * (3 - 2 * u)
+        const ds = 6 * u * (1 - u)
+        const d2s = 6 - 12 * u
 
-      if (Math.abs(targetX - p.x) < 0.0015 && Math.abs(p.velX) < 0.003) {
+        p.x = p.glideFromX + span * s
+        p.velX = (span * ds) / T
+        accelX = (span * d2s) / (T * T)
+
+        if (u >= 1) {
+          p.x = p.glideToX
+          p.velX = 0
+          accelX = 0
+          p.gliding = false
+        }
+      } else {
         p.x = targetX
         p.velX = 0
       }
 
-      // 2. Real physics-driven diagonal steering + VERY subtle acceleration-driven micro-bank!
-      //    - Heading follows Santa's actual diagonal velocity vector (~10 deg max, crisp & athletic).
-      //    - Lateral body lean follows filtered lateral ACCELERATION (F = m*a), NOT constant velocity:
-      //      brief ~2.2 deg push-off lean into the turn -> nearly upright mid-glide -> micro braking catch!
-      const speedRef = Math.max(6.5, cartSpeed * 1.15)
-      const targetYaw = THREE.MathUtils.clamp(Math.atan2(p.velX, speedRef) * 0.28, -0.18, 0.18)
+      // Speed-normalized jump time scale (`V*k`, `G*k²`) keeps peak height exact (1.70m / ~3.5m)
+      // while preventing high-speed overshooting or low-speed undershooting on canal boats!
+      const jumpK = THREE.MathUtils.clamp(0.62 * (liveSpeed / 6.0) + 0.38, 0.78, 1.55)
+      const effV1 = JUMP_V1 * jumpK
+      const effV2 = JUMP_V2 * jumpK
+      const effGravity = JUMP_GRAVITY * jumpK * jumpK
+
+      // 2. Real physics-driven diagonal steering + subtle acceleration-driven micro-bank!
+      //    `Santa_Run` keeps its exact constant 1.0x stride & arm swing with ZERO speed-up or slowdown,
+      //    while Santa cuts cleanly along his diagonal heading (~12 deg max) with a subtle ~3 deg push-off lean!
+      const speedRef = Math.max(8.5, liveSpeed * 1.35)
+      const targetYaw = THREE.MathUtils.clamp(Math.atan2(p.velX, speedRef) * 0.28, -0.21, 0.21)
       const accelClamped = THREE.MathUtils.clamp(accelX, -42.0, 42.0)
-      p.accelSmooth += (accelClamped - p.accelSmooth) * Math.min(1, dt * 8.5)
-      const targetBank = THREE.MathUtils.clamp(-p.accelSmooth * 0.0011, -0.042, 0.042)
-      const lerpAmt = Math.min(1, dt * 11.0)
+      p.accelSmooth += (accelClamped - p.accelSmooth) * Math.min(1, dt * 11.0)
+      const targetBank = THREE.MathUtils.clamp(-p.accelSmooth * 0.0012, -0.052, 0.052)
+      const lerpAmt = Math.min(1, dt * 15.0)
       p.yawSmooth += (targetYaw - p.yawSmooth) * lerpAmt
       p.bankSmooth += (targetBank - p.bankSmooth) * lerpAmt
 
-      // 3. Kick smoothly back into Santa_Run_Upper right before one-shot lane clip ends
-      const laneAct = activeLaneClipRef.current
-      if (laneAct && p.jumpCount === 0) {
-        const clipDur = laneAct.getClip().duration
-        if (laneAct.time >= clipDur - 0.16) {
-          const runAct = upperRunKey ? actions[upperRunKey] : null
-          if (runAct) {
-            runAct.reset()
-            runAct.setLoop(THREE.LoopRepeat, Infinity)
-            runAct.setEffectiveWeight(1)
-            runAct.setEffectiveTimeScale(timeScale)
-            runAct.play()
-            laneAct.crossFadeTo(runAct, 0.16, false)
-          }
-          activeLaneClipRef.current = null
-        }
-      }
-
-      // 4. Arcade Single-Jump (`Space` x1 -> 1.70m peak, ~4.34m horizontal span) & Mid-Air Double-Jump (`Space` x2)
+      // 3. Arcade Single-Jump (`Space` x1 -> 1.70m peak, ~4.34m horizontal span) & Mid-Air Double-Jump (`Space` x2)
       //    PLUS Horizontal River Canal Two-Hop Boat-Landing Physics!
       //    Bank -> Space (Jump 1) -> Land on drifting glowing Gift Boat (resets jumpCount = 0 + buoyant dip & ripple!)
       //    -> Space (Jump 2) -> Far Snow Bank!
-      const legsAct = actions.Santa_Run_Legs || null
-      const runAct = upperRunKey ? actions[upperRunKey] : null
+      const runAct = runClipKey ? actions[runClipKey] : null
 
       if (p.waterSplashCooldown > 0) {
         p.waterSplashCooldown = Math.max(0, p.waterSplashCooldown - dt)
@@ -658,11 +548,6 @@ export function SantaModel({
             clipAct.fadeIn(0.07)
           }
         } else {
-          if (activeLaneClipRef.current) {
-            activeLaneClipRef.current.fadeOut(0.08)
-            activeLaneClipRef.current = null
-          }
-          if (legsAct) legsAct.fadeOut(0.08)
           if (runAct) runAct.fadeOut(0.08)
           clipAct.reset()
           clipAct.setLoop(THREE.LoopOnce, 1)
@@ -678,11 +563,6 @@ export function SantaModel({
         if (prevJump) {
           prevJump.fadeOut(0.11)
           activeJumpClipRef.current = null
-        }
-        if (legsAct) {
-          legsAct.reset().setLoop(THREE.LoopRepeat, Infinity).setEffectiveWeight(1)
-          legsAct.setEffectiveTimeScale(timeScale)
-          legsAct.fadeIn(0.11).play()
         }
         if (runAct) {
           runAct.reset().setLoop(THREE.LoopRepeat, Infinity).setEffectiveWeight(1)
@@ -851,7 +731,7 @@ export function SantaModel({
                 ? 'bridge'
                 : 'snow'
           soundEngine.playFootstep(surface)
-          p.stepTimer = THREE.MathUtils.clamp(1.62 / Math.max(4.5, cartSpeed), 0.16, 0.34)
+          p.stepTimer = THREE.MathUtils.clamp(1.62 / Math.max(4.5, liveSpeed), 0.16, 0.34)
         }
       }
 
@@ -905,8 +785,10 @@ export function SantaModel({
     }
   })
 
+  // Note: `groupRef.current.position` is driven imperatively by `useLayoutEffect` & `useFrame`
+  // (never pass inline `position={position}` to JSX, otherwise React re-renders overwrite live position for 1 frame!).
   return (
-    <group ref={groupRef} position={position} {...props}>
+    <group ref={groupRef} {...props}>
       <group ref={bodyTiltRef}>
         <primitive object={clonedScene} />
       </group>

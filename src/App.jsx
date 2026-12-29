@@ -11,6 +11,7 @@ import { OptionsModal } from './components/ui/OptionsModal'
 import { PauseModal } from './components/ui/PauseModal'
 import { GameOverModal } from './components/ui/GameOverModal'
 import { pickRandomNextBiome } from './config/environments/biomes'
+import { MENU_CAMERA_FOV, MENU_CAMERA_POS } from './config/introCutscene'
 import {
   ATMOSPHERE_PRESETS,
   DIFFICULTY_PRESETS,
@@ -125,12 +126,22 @@ function App() {
 
   // Core game phase state machine: 'menu' | 'intro' | 'playing' | 'paused' | 'crashing' | 'gameover'
   const [gamePhase, setGamePhase] = useState('menu')
+  const [sceneReady, setSceneReady] = useState(false)
   const [activeModal, setActiveModal] = useState(null) // null | 'howtoplay' | 'options'
   const [devStudioOpen, setDevStudioOpen] = useState(false)
   const [runId, setRunId] = useState(0)
 
-  // Active run telemetry
+  // Active run telemetry: live distance & speed live in `liveTelemetryRef` (0 React re-renders/sec!)
+  // `runDistance` is snapshotted ONLY on Pause or Game Over for modal display!
   const [runDistance, setRunDistance] = useState(0)
+  const distanceSpanRef = useRef(null)
+  const liveTelemetryRef = useRef({
+    distance: 0,
+    cartSpeed: (DIFFICULTY_PRESETS[settings.difficulty] || DIFFICULTY_PRESETS.classic).baseSpeed,
+    baseSpeed: (DIFFICULTY_PRESETS[settings.difficulty] || DIFFICULTY_PRESETS.classic).baseSpeed,
+    maxSpeed: (DIFFICULTY_PRESETS[settings.difficulty] || DIFFICULTY_PRESETS.classic).maxSpeed,
+    rampMeters: (DIFFICULTY_PRESETS[settings.difficulty] || DIFFICULTY_PRESETS.classic).rampMeters,
+  })
   const [giftScore, setGiftScore] = useState({ count: 0, seq: 0, combo: 0, maxCombo: 0 })
   const [crashReason, setCrashReason] = useState(null)
   const [runResultFlags, setRunResultFlags] = useState({
@@ -299,13 +310,36 @@ function App() {
       ? 0.24
       : 1.0
 
+  // Base speed prop stays CONSTANT during active gameplay (live ramp runs inside `liveTelemetryRef` with 0 re-renders!)
   const effectiveCartSpeed = useMemo(() => {
     if (devStudioOpen) return studioCartSpeed
     if (gamePhase === 'menu') return 5.4
     const diff = DIFFICULTY_PRESETS[settings.difficulty] || DIFFICULTY_PRESETS.classic
-    const ramp = Math.min(1, runDistance / diff.rampMeters)
-    return Number((diff.baseSpeed + (diff.maxSpeed - diff.baseSpeed) * ramp).toFixed(2))
-  }, [devStudioOpen, studioCartSpeed, gamePhase, settings.difficulty, runDistance])
+    return diff.baseSpeed
+  }, [devStudioOpen, studioCartSpeed, gamePhase, settings.difficulty])
+
+  // Sync difficulty / Dev Studio speed bounds into `liveTelemetryRef` without triggering per-meter re-renders
+  useEffect(() => {
+    const tel = liveTelemetryRef.current
+    if (devStudioOpen) {
+      tel.baseSpeed = studioCartSpeed
+      tel.maxSpeed = studioCartSpeed
+      tel.rampMeters = 1
+      tel.cartSpeed = studioCartSpeed
+    } else if (gamePhase === 'menu') {
+      tel.baseSpeed = 5.4
+      tel.maxSpeed = 5.4
+      tel.rampMeters = 1
+      tel.cartSpeed = 5.4
+    } else {
+      const diff = DIFFICULTY_PRESETS[settings.difficulty] || DIFFICULTY_PRESETS.classic
+      tel.baseSpeed = diff.baseSpeed
+      tel.maxSpeed = diff.maxSpeed
+      tel.rampMeters = diff.rampMeters
+      const ramp = Math.min(1, tel.distance / Math.max(1, diff.rampMeters))
+      tel.cartSpeed = diff.baseSpeed + (diff.maxSpeed - diff.baseSpeed) * ramp
+    }
+  }, [devStudioOpen, studioCartSpeed, gamePhase, settings.difficulty])
 
   // Drive live BGM state (Menu Waltz vs Chase Anthem vs Paused Muffle) & biome ambience beds!
   useEffect(() => {
@@ -384,8 +418,11 @@ function App() {
       setCanQuickRestart(false)
       setRunResultFlags({ isNewBestScore: false, isNewBestDistance: false })
       setRunDistance(0)
+      liveTelemetryRef.current.distance = 0
+      liveTelemetryRef.current.cartSpeed = liveTelemetryRef.current.baseSpeed
+      if (distanceSpanRef.current) distanceSpanRef.current.textContent = '0m'
       setGiftScore({ count: 0, seq: 0, combo: 0, maxCombo: 0 })
-      setSantaStats({ dodged: 0, hits: 0, hitSeq: 0, hitFlash: false })
+      setSantaStats((prev) => ({ dodged: 0, hits: 0, hitSeq: prev.hitSeq, hitFlash: false }))
       setSantaLaneState((prev) => ({ index: 0, dir: 0, seq: prev.seq + 1 }))
       setCartLaneState((prev) => ({ index: 0, dir: 0, seq: prev.seq + 1 }))
       setSantaJumpCount(0)
@@ -455,6 +492,7 @@ function App() {
     setTrainWarning(false)
     setRiverWarning(false)
     setLaneThreats(0)
+    setSantaStats((prev) => (prev.hitFlash ? { ...prev, hitFlash: false } : prev))
     setSantaLaneState((prev) => ({ index: 0, dir: 0, seq: prev.seq + 1 }))
     setCartLaneState((prev) => ({ index: 0, dir: 0, seq: prev.seq + 1 }))
     setActiveBiome(startBiome)
@@ -575,9 +613,11 @@ function App() {
       setGamePhase('crashing')
       soundEngine.playCrash(normalizedReason.type)
 
+      const liveDist = liveTelemetryRef.current.distance
+      setRunDistance(liveDist)
       const saved = recordRunResult({
         score: state.score,
-        distance: state.distance,
+        distance: liveDist,
         maxCombo: state.maxCombo,
       })
       setRunResultFlags({
@@ -729,6 +769,7 @@ function App() {
 
       if (isPauseKey) {
         soundEngine.playClick()
+        setRunDistance(liveTelemetryRef.current.distance)
         setGamePhase('paused')
       } else if (isJumpKey) {
         triggerSantaJump()
@@ -902,6 +943,17 @@ function App() {
     [updateSettings, gamePhase, devStudioOpen, handleSelectBiome],
   )
 
+  const handleSceneReady = useCallback(() => {
+    setSceneReady(true)
+  }, [])
+
+  // Initial Canvas camera matches Yuki Cafe establishing view on Frame 0 so there is ZERO camera jump!
+  const [initialCanvasCam] = useState(() =>
+    (settings.startingBiome || 'city') === 'city'
+      ? { position: [...MENU_CAMERA_POS], fov: MENU_CAMERA_FOV, near: 0.1, far: 180 }
+      : { position: [...DEFAULT_POS], fov: DEFAULT_FOV, near: 0.1, far: 180 },
+  )
+
   const isMuted =
     (!settings.musicEnabled && !settings.sfxEnabled && !settings.ambienceEnabled) ||
     settings.masterVolume <= 0.005
@@ -915,7 +967,7 @@ function App() {
       <Canvas
         shadows={false}
         dpr={canvasDpr}
-        camera={{ position: DEFAULT_POS, fov: DEFAULT_FOV, near: 0.1, far: 180 }}
+        camera={initialCanvasCam}
         gl={{
           antialias: true,
           powerPreference: 'high-performance',
@@ -927,12 +979,15 @@ function App() {
           mode={effectiveMode}
           introMode={introSceneMode}
           onIntroComplete={handleIntroComplete}
+          onSceneReady={handleSceneReady}
+          sceneReady={sceneReady}
           playing={effectivePlaying}
           resetSeq={runId}
           santaInvincible={isMenuAttract || isIntroCutscene}
           allowGiftPickup={devStudioOpen || gamePhase === 'playing'}
           trackDistance={!devStudioOpen && gamePhase === 'playing'}
-          onDistanceUpdate={setRunDistance}
+          liveTelemetryRef={liveTelemetryRef}
+          distanceSpanRef={distanceSpanRef}
           snowCount={snowCount}
           bloomMsaa={settings.bloomMsaa}
           orbitEnabled={devStudioOpen}
@@ -1049,6 +1104,7 @@ function App() {
           score={giftScore.count}
           scoreSeq={giftScore.seq}
           distance={runDistance}
+          distanceSpanRef={distanceSpanRef}
           combo={giftScore.combo}
           bestScore={records.bestScore}
           activeBiome={activeBiome}
@@ -1064,7 +1120,10 @@ function App() {
           riverWarning={riverWarning}
           santaOnBoat={santaOnBoat}
           hitFlash={santaStats.hitFlash}
-          onPause={() => setGamePhase('paused')}
+          onPause={() => {
+            setRunDistance(liveTelemetryRef.current.distance)
+            setGamePhase('paused')
+          }}
           onToggleMute={handleToggleMute}
         />
       )}
@@ -1091,8 +1150,8 @@ function App() {
         </div>
       )}
 
-      {/* Main Title Menu on Site Start */}
-      {!devStudioOpen && gamePhase === 'menu' && !activeModal && (
+      {/* Main Title Menu on Site Start (reveals cleanly once 3D Yuki Cafe scene is 100% loaded & warmed!) */}
+      {sceneReady && !devStudioOpen && gamePhase === 'menu' && !activeModal && (
         <MainMenu
           settings={settings}
           records={records}
@@ -1156,7 +1215,19 @@ function App() {
         />
       )}
 
-      <FpsCounter visible={settings.showFps} />
+      <FpsCounter visible={sceneReady && settings.showFps} />
+
+      {/* Festive Cel-Shaded Boot Curtain — fades away smoothly once all hero GLBs & shaders are warmed! */}
+      <div
+        className={`boot-loading-curtain${sceneReady ? ' boot-loading-curtain-hidden' : ''}`}
+        aria-hidden={sceneReady}
+      >
+        <div className="boot-loading-card">
+          <div className="boot-loading-spinner" />
+          <div className="boot-loading-title">REINDEER RUSH</div>
+          <div className="boot-loading-sub">Brewing hot coffee at Yuki Café…</div>
+        </div>
+      </div>
     </main>
   )
 }

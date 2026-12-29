@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import { useAnimations, useGLTF } from '@react-three/drei'
 import * as THREE from 'three'
@@ -228,6 +228,17 @@ export function GrinchModel({
       rigRef.current = null
     }
   }, [clonedScene])
+
+  // Snap Grinch immediately to parked Yuki Cafe peeking nook before Frame 0 so he NEVER flashes at origin!
+  useLayoutEffect(() => {
+    const root = groupRef.current
+    const introG = introDirectorRef?.current?.grinch
+    if (!root || !introG || !introG.override || introG.mountedOnSeat) return
+    root.position.set(introG.x, introG.y, introG.z)
+    root.rotation.set(0, introG.yaw, 0)
+    root.scale.set(1, 1, 1)
+    root.updateMatrixWorld(true)
+  }, [introDirectorRef])
 
   // Start default clip cleanly on mount
   useEffect(() => {
