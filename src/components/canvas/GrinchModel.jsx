@@ -250,7 +250,7 @@ export function GrinchModel({
     const act = key ? actions[key] : null
     if (!act) return undefined
 
-    startGrinchAction(act, key === 'Grinch_Hop_In' || key === 'Grinch_Sneak_Peek', playing ? timeScale : 0)
+    startGrinchAction(act, key === 'Grinch_Hop_In', playing ? timeScale : 0)
     activeClipNameRef.current = key
 
     return () => {
@@ -276,13 +276,11 @@ export function GrinchModel({
       const prevAct = activeClipNameRef.current ? actions[activeClipNameRef.current] : null
       const nextAct = actions[resolvedKey]
       if (nextAct) {
-        const isOneShot = resolvedKey === 'Grinch_Hop_In' || resolvedKey === 'Grinch_Sneak_Peek'
+        const isOneShot = resolvedKey === 'Grinch_Hop_In'
         const fadeDur =
           activeClipNameRef.current === 'Grinch_Hop_In' && resolvedKey === 'Grinch_SleighRide'
             ? 0.08
-            : resolvedKey === 'Grinch_Sneak_Peek'
-              ? 0.10
-              : 0.14
+            : 0.14
         startGrinchAction(nextAct, isOneShot, playing ? timeScale * clipSpeed : 0)
         if (prevAct && prevAct !== nextAct) {
           prevAct.crossFadeTo(nextAct, fadeDur, false)
