@@ -956,6 +956,7 @@ function RunDistanceTracker({ active, playing, cartSpeed, timeScale, resetSeq, o
 
 function IntroDirector({
   introMode,
+  resetSeq,
   playing,
   timeScale,
   cartSpeed,
@@ -965,6 +966,7 @@ function IntroDirector({
   onIntroComplete,
 }) {
   const prevModeRef = useRef(null)
+  const prevResetRef = useRef(resetSeq)
   const completedSentRef = useRef(false)
 
   const handleSoundEvent = useCallback((kind, arg) => {
@@ -974,17 +976,12 @@ function IntroDirector({
     else if (kind === 'startled') soundEngine.playSantaStartled()
   }, [])
 
-  // Immediately sync initial parked Yuki Cafe / intro state on mode transitions (zero 1-frame flash!)
+  // Immediately sync initial parked Yuki Cafe / intro state on mode transitions or replay resets!
   useEffect(() => {
     const st = introDirectorRef.current
     if (!st) return
-    if (introMode === 'intro' && prevModeRef.current !== 'intro') {
-      st.time = 0
-      st.scrollAccum = 0
-      st.completed = false
-      completedSentRef.current = false
-      resetIntroAudioFlags(st)
-    } else if (introMode === 'menu') {
+    const resetChanged = resetSeq !== prevResetRef.current
+    if ((introMode === 'intro' && (prevModeRef.current !== 'intro' || resetChanged)) || introMode === 'menu') {
       st.time = 0
       st.scrollAccum = 0
       st.completed = false
@@ -993,7 +990,8 @@ function IntroDirector({
     }
     evaluateIntroDirector(st, introMode, 0, cartSpeed, cartZ, santaZ, null)
     prevModeRef.current = introMode
-  }, [introMode, cartSpeed, cartZ, santaZ, introDirectorRef])
+    prevResetRef.current = resetSeq
+  }, [introMode, resetSeq, cartSpeed, cartZ, santaZ, introDirectorRef])
 
   useEffect(() => {
     if (!import.meta.env.DEV) return undefined
@@ -1189,6 +1187,7 @@ export function ModelShowcaseScene({
       {/* Frame-first Subway-Surfers Yuki Cafe Intro Director (evaluates BEFORE environment, actors & camera!) */}
       <IntroDirector
         introMode={mode === 'chase' ? introMode : 'inactive'}
+        resetSeq={resetSeq}
         playing={playing}
         timeScale={timeScale}
         cartSpeed={cartSpeed}

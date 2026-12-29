@@ -67,7 +67,6 @@ export function PauseModal({
               type="button"
               className="toon-btn toon-btn-green toon-btn-full"
               onClick={() => {
-                soundEngine.playStartFanfare()
                 onRestart()
               }}
             >

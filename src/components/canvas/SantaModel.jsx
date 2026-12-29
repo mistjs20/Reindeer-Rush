@@ -330,17 +330,31 @@ export function SantaModel({
     }
     const legsAct = actions.Santa_Run_Legs || null
     const runAct = upperRunKey ? actions[upperRunKey] : null
-    if (legsAct) {
-      legsAct.reset().setLoop(THREE.LoopRepeat, Infinity).setEffectiveWeight(1)
-      legsAct.setEffectiveTimeScale(playing ? timeScale : 0)
-      legsAct.play()
+    const coffeeAct = actions.Santa_Coffee_Idle || null
+    const startWithCoffee = Boolean(
+      introDirectorRef?.current?.santa?.override &&
+        introDirectorRef.current.santa.clip === 'Santa_Coffee_Idle' &&
+        coffeeAct,
+    )
+
+    if (startWithCoffee && coffeeAct) {
+      if (legsAct) legsAct.fadeOut(0.05)
+      if (runAct) runAct.fadeOut(0.05)
+      startSantaClip(coffeeAct, false, playing ? timeScale : 0)
+      activeIntroClipRef.current = coffeeAct
+    } else {
+      if (legsAct) {
+        legsAct.reset().setLoop(THREE.LoopRepeat, Infinity).setEffectiveWeight(1)
+        legsAct.setEffectiveTimeScale(playing ? timeScale : 0)
+        legsAct.play()
+      }
+      if (runAct) {
+        runAct.reset().setLoop(THREE.LoopRepeat, Infinity).setEffectiveWeight(1)
+        runAct.setEffectiveTimeScale(playing ? timeScale : 0)
+        runAct.play()
+      }
     }
-    if (runAct) {
-      runAct.reset().setLoop(THREE.LoopRepeat, Infinity).setEffectiveWeight(1)
-      runAct.setEffectiveTimeScale(playing ? timeScale : 0)
-      runAct.play()
-    }
-  }, [resetSeq, actions, upperRunKey, playing, timeScale])
+  }, [resetSeq, actions, upperRunKey, playing, timeScale, introDirectorRef])
 
   // Trigger comic stumble, blink recoil & post-hit invulnerability frames whenever Santa hits an obstacle
   useEffect(() => {

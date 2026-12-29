@@ -355,10 +355,10 @@ function App() {
     : isGamePlaying && !activeModal
 
   // Start or restart a clean gameplay run!
-  // `playIntro = true` launches the seamless 3.70s Subway-Surfers Yuki Cafe heist right from Main Menu;
-  // `playIntro = false` (Play Again / Restart) jumps straight into arcade chase with zero delay!
+  // Always begins from Yuki Cafe (Santa sipping coffee -> Grinch steals sleigh -> chase!) when
+  // `startingBiome === 'city'`; press SPACE / click SKIP INTRO anytime for instant chase!
   const startNewRun = useCallback(
-    (playIntro = false) => {
+    (playIntro = true) => {
       if (crashTimeoutRef.current) {
         window.clearTimeout(crashTimeoutRef.current)
         crashTimeoutRef.current = null
@@ -370,6 +370,7 @@ function App() {
 
       const startBiome = settings.startingBiome || 'city'
       const useCityIntro = Boolean(playIntro && startBiome === 'city')
+      const needsWorldReset = liveRunRef.current.gamePhase !== 'menu' || !useCityIntro
 
       soundEngine.unlock()
       if (!useCityIntro) {
@@ -404,6 +405,8 @@ function App() {
           ...prev,
           resetRevision: (prev.resetRevision || 0) + 1,
         }))
+      }
+      if (needsWorldReset) {
         setRunId((id) => id + 1)
       }
       setGamePhase(useCityIntro ? 'intro' : 'playing')
@@ -415,8 +418,8 @@ function App() {
     startNewRun(true)
   }, [startNewRun])
 
-  const handleQuickRestartRun = useCallback(() => {
-    startNewRun(false)
+  const handleReplayRun = useCallback(() => {
+    startNewRun(true)
   }, [startNewRun])
 
   const handleIntroComplete = useCallback(() => {
@@ -709,7 +712,7 @@ function App() {
       if (gamePhase === 'gameover') {
         if (canQuickRestart && (isEnterKey || isJumpKey) && !e.repeat) {
           e.preventDefault()
-          handleQuickRestartRun()
+          handleReplayRun()
         } else if (e.key === 'Escape' && !e.repeat) {
           e.preventDefault()
           soundEngine.playClick()
@@ -747,7 +750,7 @@ function App() {
     triggerSantaJump,
     triggerSantaFastFall,
     handlePlayFromMenu,
-    handleQuickRestartRun,
+    handleReplayRun,
     handleSkipIntro,
     returnToMainMenu,
   ])
@@ -1109,7 +1112,7 @@ function App() {
           dodged={santaStats.dodged}
           biomeLabel={BIOME_LABELS[activeBiome] || 'Winter Road'}
           onResume={() => setGamePhase('playing')}
-          onRestart={handleQuickRestartRun}
+          onRestart={handleReplayRun}
           onOpenHowToPlay={() => setActiveModal('howtoplay')}
           onOpenOptions={() => setActiveModal('options')}
           onQuitToMenu={returnToMainMenu}
@@ -1128,7 +1131,7 @@ function App() {
           isNewBestScore={runResultFlags.isNewBestScore}
           isNewBestDistance={runResultFlags.isNewBestDistance}
           canQuickRestart={canQuickRestart}
-          onPlayAgain={handleQuickRestartRun}
+          onPlayAgain={handleReplayRun}
           onOpenOptions={() => setActiveModal('options')}
           onMainMenu={returnToMainMenu}
         />
