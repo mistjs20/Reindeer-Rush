@@ -123,7 +123,7 @@ function App() {
   const resetSettings = useGameStore((s) => s.resetSettings)
   const recordRunResult = useGameStore((s) => s.recordRunResult)
 
-  // Core game phase state machine: 'menu' | 'playing' | 'paused' | 'crashing' | 'gameover'
+  // Core game phase state machine: 'menu' | 'intro' | 'playing' | 'paused' | 'crashing' | 'gameover'
   const [gamePhase, setGamePhase] = useState('menu')
   const [activeModal, setActiveModal] = useState(null) // null | 'howtoplay' | 'options'
   const [devStudioOpen, setDevStudioOpen] = useState(false)
@@ -276,11 +276,22 @@ function App() {
   // Effective live scene parameters derived from Game Mode vs Dev Studio
   const isGamePlaying = !devStudioOpen && gamePhase === 'playing'
   const isMenuAttract = !devStudioOpen && gamePhase === 'menu'
+  const isIntroCutscene = !devStudioOpen && gamePhase === 'intro'
   const isCrashing = !devStudioOpen && gamePhase === 'crashing'
+
+  // Subway-Surfers parked Yuki Cafe scene & seamless heist intro when starting in Yuki City!
+  const introSceneMode =
+    !devStudioOpen && activeBiome === 'city'
+      ? gamePhase === 'menu'
+        ? 'menu'
+        : gamePhase === 'intro'
+          ? 'intro'
+          : 'inactive'
+      : 'inactive'
 
   const effectivePlaying = devStudioOpen
     ? studioPlaying
-    : gamePhase === 'playing' || gamePhase === 'menu' || gamePhase === 'crashing'
+    : gamePhase === 'playing' || gamePhase === 'menu' || gamePhase === 'intro' || gamePhase === 'crashing'
 
   const effectiveTimeScale = devStudioOpen
     ? studioTimeScale
@@ -344,47 +355,83 @@ function App() {
     : isGamePlaying && !activeModal
 
   // Start or restart a clean gameplay run!
-  const startNewRun = useCallback(() => {
-    if (crashTimeoutRef.current) {
-      window.clearTimeout(crashTimeoutRef.current)
-      crashTimeoutRef.current = null
-    }
-    if (quickRestartTimerRef.current) {
-      window.clearTimeout(quickRestartTimerRef.current)
-      quickRestartTimerRef.current = null
-    }
+  // `playIntro = true` launches the seamless 3.70s Subway-Surfers Yuki Cafe heist right from Main Menu;
+  // `playIntro = false` (Play Again / Restart) jumps straight into arcade chase with zero delay!
+  const startNewRun = useCallback(
+    (playIntro = false) => {
+      if (crashTimeoutRef.current) {
+        window.clearTimeout(crashTimeoutRef.current)
+        crashTimeoutRef.current = null
+      }
+      if (quickRestartTimerRef.current) {
+        window.clearTimeout(quickRestartTimerRef.current)
+        quickRestartTimerRef.current = null
+      }
 
-    const startBiome = settings.startingBiome || 'city'
-    setDevStudioOpen(false)
-    setMode('chase')
-    setActiveModal(null)
-    setCrashReason(null)
-    setCanQuickRestart(false)
-    setRunResultFlags({ isNewBestScore: false, isNewBestDistance: false })
-    setRunDistance(0)
-    setGiftScore({ count: 0, seq: 0, combo: 0, maxCombo: 0 })
-    setSantaStats({ dodged: 0, hits: 0, hitSeq: 0, hitFlash: false })
-    setSantaLaneState((prev) => ({ index: 0, dir: 0, seq: prev.seq + 1 }))
-    setCartLaneState((prev) => ({ index: 0, dir: 0, seq: prev.seq + 1 }))
-    setSantaJumpCount(0)
-    setSantaOnBoat(false)
-    setTrainWarning(false)
-    setRiverWarning(false)
-    setLaneThreats(0)
-    setActiveBiome(startBiome)
-    lastMainBiomeRef.current = startBiome
-    setBiomeCommand((prev) => ({
-      type: 'immediate',
-      biome: startBiome,
-      seq: prev.seq + 1,
-    }))
+      const startBiome = settings.startingBiome || 'city'
+      const useCityIntro = Boolean(playIntro && startBiome === 'city')
+
+      soundEngine.unlock()
+      if (!useCityIntro) {
+        soundEngine.playStartFanfare()
+      }
+
+      setDevStudioOpen(false)
+      setMode('chase')
+      setActiveModal(null)
+      setCrashReason(null)
+      setCanQuickRestart(false)
+      setRunResultFlags({ isNewBestScore: false, isNewBestDistance: false })
+      setRunDistance(0)
+      setGiftScore({ count: 0, seq: 0, combo: 0, maxCombo: 0 })
+      setSantaStats({ dodged: 0, hits: 0, hitSeq: 0, hitFlash: false })
+      setSantaLaneState((prev) => ({ index: 0, dir: 0, seq: prev.seq + 1 }))
+      setCartLaneState((prev) => ({ index: 0, dir: 0, seq: prev.seq + 1 }))
+      setSantaJumpCount(0)
+      setSantaOnBoat(false)
+      setTrainWarning(false)
+      setRiverWarning(false)
+      setLaneThreats(0)
+      setActiveBiome(startBiome)
+      lastMainBiomeRef.current = startBiome
+      setBiomeCommand((prev) => ({
+        type: 'immediate',
+        biome: startBiome,
+        seq: prev.seq + 1,
+      }))
+      if (!useCityIntro) {
+        setCameraState((prev) => ({
+          ...prev,
+          resetRevision: (prev.resetRevision || 0) + 1,
+        }))
+        setRunId((id) => id + 1)
+      }
+      setGamePhase(useCityIntro ? 'intro' : 'playing')
+    },
+    [settings.startingBiome],
+  )
+
+  const handlePlayFromMenu = useCallback(() => {
+    startNewRun(true)
+  }, [startNewRun])
+
+  const handleQuickRestartRun = useCallback(() => {
+    startNewRun(false)
+  }, [startNewRun])
+
+  const handleIntroComplete = useCallback(() => {
+    setGamePhase((prev) => (prev === 'intro' ? 'playing' : prev))
+  }, [])
+
+  const handleSkipIntro = useCallback(() => {
+    soundEngine.playStartFanfare()
     setCameraState((prev) => ({
       ...prev,
       resetRevision: (prev.resetRevision || 0) + 1,
     }))
     setRunId((id) => id + 1)
     setGamePhase('playing')
-  }, [settings.startingBiome])
+  }, [])
 
   const returnToMainMenu = useCallback(() => {
     if (crashTimeoutRef.current) {
@@ -637,8 +684,15 @@ function App() {
       if (gamePhase === 'menu') {
         if (isEnterKey && !e.repeat) {
           e.preventDefault()
-          soundEngine.playStartFanfare()
-          startNewRun()
+          handlePlayFromMenu()
+        }
+        return
+      }
+
+      if (gamePhase === 'intro') {
+        if ((isJumpKey || isEnterKey || e.key === 'Escape') && !e.repeat) {
+          e.preventDefault()
+          handleSkipIntro()
         }
         return
       }
@@ -655,8 +709,7 @@ function App() {
       if (gamePhase === 'gameover') {
         if (canQuickRestart && (isEnterKey || isJumpKey) && !e.repeat) {
           e.preventDefault()
-          soundEngine.playStartFanfare()
-          startNewRun()
+          handleQuickRestartRun()
         } else if (e.key === 'Escape' && !e.repeat) {
           e.preventDefault()
           soundEngine.playClick()
@@ -693,7 +746,9 @@ function App() {
     moveSantaLane,
     triggerSantaJump,
     triggerSantaFastFall,
-    startNewRun,
+    handlePlayFromMenu,
+    handleQuickRestartRun,
+    handleSkipIntro,
     returnToMainMenu,
   ])
 
@@ -867,9 +922,11 @@ function App() {
       >
         <ModelShowcaseScene
           mode={effectiveMode}
+          introMode={introSceneMode}
+          onIntroComplete={handleIntroComplete}
           playing={effectivePlaying}
           resetSeq={runId}
-          santaInvincible={isMenuAttract}
+          santaInvincible={isMenuAttract || isIntroCutscene}
           allowGiftPickup={devStudioOpen || gamePhase === 'playing'}
           trackDistance={!devStudioOpen && gamePhase === 'playing'}
           onDistanceUpdate={setRunDistance}
@@ -1016,12 +1073,27 @@ function App() {
         </div>
       )}
 
+      {/* Opening Heist Cutscene Skip Pill */}
+      {isIntroCutscene && (
+        <div className="intro-skip-bar">
+          <button
+            type="button"
+            className="toon-btn toon-btn-navy toon-btn-sm intro-skip-pill"
+            onClick={handleSkipIntro}
+          >
+            <span>SKIP INTRO</span>
+            <span className="intro-skip-key">SPACE</span>
+            <span>▸</span>
+          </button>
+        </div>
+      )}
+
       {/* Main Title Menu on Site Start */}
       {!devStudioOpen && gamePhase === 'menu' && !activeModal && (
         <MainMenu
           settings={settings}
           records={records}
-          onPlay={startNewRun}
+          onPlay={handlePlayFromMenu}
           onOpenHowToPlay={() => setActiveModal('howtoplay')}
           onOpenOptions={() => setActiveModal('options')}
           onOpenDevStudio={openDevStudio}
@@ -1037,7 +1109,7 @@ function App() {
           dodged={santaStats.dodged}
           biomeLabel={BIOME_LABELS[activeBiome] || 'Winter Road'}
           onResume={() => setGamePhase('playing')}
-          onRestart={startNewRun}
+          onRestart={handleQuickRestartRun}
           onOpenHowToPlay={() => setActiveModal('howtoplay')}
           onOpenOptions={() => setActiveModal('options')}
           onQuitToMenu={returnToMainMenu}
@@ -1056,7 +1128,7 @@ function App() {
           isNewBestScore={runResultFlags.isNewBestScore}
           isNewBestDistance={runResultFlags.isNewBestDistance}
           canQuickRestart={canQuickRestart}
-          onPlayAgain={startNewRun}
+          onPlayAgain={handleQuickRestartRun}
           onOpenOptions={() => setActiveModal('options')}
           onMainMenu={returnToMainMenu}
         />
@@ -1066,7 +1138,7 @@ function App() {
       {!devStudioOpen && activeModal === 'howtoplay' && (
         <HowToPlayModal
           onClose={() => setActiveModal(null)}
-          onPlayNow={gamePhase === 'menu' ? startNewRun : null}
+          onPlayNow={gamePhase === 'menu' ? handlePlayFromMenu : null}
         />
       )}
 

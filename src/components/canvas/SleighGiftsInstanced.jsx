@@ -47,7 +47,12 @@ const Q_B2G_INV = Q_B2G.clone().invert()
  * running the exact Blender-verified lively gallop-synced bounce with zero
  * per-frame allocations.
  */
-export function SleighGiftsInstanced({ playing = true, timeScale = 1, lanePhysicsRef = null }) {
+export function SleighGiftsInstanced({
+  playing = true,
+  timeScale = 1,
+  lanePhysicsRef = null,
+  introDirectorRef = null,
+}) {
   const { scene } = useGLTF(ASSETS.models.gift, DRACO_DECODER_PATH)
 
   const gifts = sleighGiftsLayout.gifts
@@ -165,8 +170,13 @@ export function SleighGiftsInstanced({ playing = true, timeScale = 1, lanePhysic
       }
     }
 
-    if (playing) {
-      const dt = Math.min(rawDelta, 0.05) * timeScale
+    const shakeScale =
+      introDirectorRef?.current && introDirectorRef.current.mode !== 'inactive'
+        ? introDirectorRef.current.sleighShakeScale
+        : 1.0
+
+    if (playing && shakeScale > 0.001) {
+      const dt = Math.min(rawDelta, 0.05) * timeScale * shakeScale
       phaseRef.current = (phaseRef.current + dt) % loopDuration
     }
 
@@ -174,9 +184,9 @@ export function SleighGiftsInstanced({ playing = true, timeScale = 1, lanePhysic
     const tau = TWO_PI * u
     const beatMain = 0.5 * (1.0 - Math.cos(10.0 * tau))
     const beatRipple = 0.5 * (1.0 - Math.cos(5.0 * tau + 0.9))
-    const hop = Math.pow(beatMain, 1.35) * 0.78 + beatRipple * 0.22
-    const sin5 = Math.sin(5.0 * tau)
-    const cos5 = Math.cos(5.0 * tau)
+    const hop = (Math.pow(beatMain, 1.35) * 0.78 + beatRipple * 0.22) * shakeScale
+    const sin5 = Math.sin(5.0 * tau) * shakeScale
+    const cos5 = Math.cos(5.0 * tau) * shakeScale
 
     const s = scratchRef.current
     const boxOutlineMesh = boxOutlineMeshRef.current

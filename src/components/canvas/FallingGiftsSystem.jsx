@@ -152,6 +152,7 @@ export function FallingGiftsSystem({
   lanePhysicsRef = null,
   santaPhysicsRef = null,
   roadProfileRef = null,
+  introDirectorRef = null,
   cartSpeed = 6.0,
   playing = true,
   resetSeq = 0,
@@ -458,8 +459,12 @@ export function FallingGiftsSystem({
     const dt = Math.min(rawDelta, 0.05) * timeScale
     if (dt <= 0) return
 
+    const introDir = introDirectorRef?.current
+    const introActive = Boolean(introDir && introDir.mode !== 'inactive')
+    const effectiveEnabled = enabled && (!introActive || introDir.giftsEnabled)
+
     const anchor = anchorRef?.current
-    const speed = Math.max(0.5, cartSpeed)
+    const speed = Math.max(0.5, introActive ? Math.max(0.5, introDir.roadSpeed) : cartSpeed)
     const prof = roadProfileRef?.current
     const canals = prof?.canals
 
@@ -552,8 +557,8 @@ export function FallingGiftsSystem({
 
     let paletteDirty = false
 
-    // 2. One-by-one collectible spawn timer (pauses cleanly when sleigh leaps directly over open canal)
-    if (hasAnchor) {
+    // 2. One-by-one collectible spawn timer (pauses cleanly when sleigh is parked or over open canal)
+    if (hasAnchor && effectiveEnabled) {
       spawnTimerRef.current -= dt
       if (spawnTimerRef.current <= 0) {
         const overOpenCanal = isOverCanal(s.worldPos.z, 0.5)

@@ -44,7 +44,21 @@ const JUMP_CLIP_SPEED = 1.48
 const DOUBLE_JUMP_CLIP_SPEED = 1.32
 
 const LEG_BONE_RE = /^(Thigh|Shin|Foot)_(L|R)\./
-const FULL_BODY_CLIPS = new Set(['Santa_Jump', 'Santa_DoubleJump'])
+const FULL_BODY_CLIPS = new Set([
+  'Santa_Jump',
+  'Santa_DoubleJump',
+  'Santa_Coffee_Idle',
+  'Santa_Startled_Chase',
+])
+
+function startSantaClip(action, isOneShot, rate) {
+  action.reset()
+  action.setLoop(isOneShot ? THREE.LoopOnce : THREE.LoopRepeat, isOneShot ? 1 : Infinity)
+  Object.assign(action, { clampWhenFinished: isOneShot })
+  action.setEffectiveWeight(1)
+  action.setEffectiveTimeScale(rate)
+  action.play()
+}
 
 function isLegTrack(trackName) {
   return LEG_BONE_RE.test(trackName)
@@ -105,9 +119,11 @@ export function SantaModel({
   onJumpStateChange = null,
   onBoatStateChange = null,
   onSantaHit = null,
+  onHandBoneReady = null,
   hitSeq = 0,
   santaPhysicsRef = null,
   roadProfileRef = null,
+  introDirectorRef = null,
   position = [0, 0, 0],
   ...props
 }) {
@@ -120,6 +136,20 @@ export function SantaModel({
     applyToonMaterials(clone)
     return clone
   }, [scene])
+
+  useEffect(() => {
+    if (!onHandBoneReady) return undefined
+    let handBone = null
+    clonedScene.traverse((obj) => {
+      if (obj.isBone && obj.name === 'Hand_R') {
+        handBone = obj
+      }
+    })
+    onHandBoneReady(handBone)
+    return () => {
+      onHandBoneReady(null)
+    }
+  }, [clonedScene, onHandBoneReady])
 
   const splitClips = useMemo(
     () => buildSplitSantaClips(animations, actionName),
@@ -134,6 +164,7 @@ export function SantaModel({
 
   const activeLaneClipRef = useRef(null)
   const activeJumpClipRef = useRef(null)
+  const activeIntroClipRef = useRef(null)
   const lastHandledSeqRef = useRef(laneState ? laneState.seq : 0)
   const lastHandledJumpSeqRef = useRef(jumpSeq)
   const lastHandledFastFallSeqRef = useRef(fastFallSeq)
@@ -145,22 +176,36 @@ export function SantaModel({
   const jumpBufferRef = useRef(0)
   const fastFallQueuedRef = useRef(false)
 
-  // Keep continuous leg stride + base upper-body run active cleanly on mount
+  // Keep continuous leg stride + base upper-body run (or parked `Santa_Coffee_Idle` on Menu!) active cleanly on mount
   useEffect(() => {
     const legsAct = actions.Santa_Run_Legs || null
     const runAct = upperRunKey ? actions[upperRunKey] : null
+    const idleAct = actions.Santa_Coffee_Idle || null
+    const startCoffee = Boolean(
+      introDirectorRef?.current?.santa?.override &&
+        introDirectorRef.current.santa.clip === 'Santa_Coffee_Idle' &&
+        idleAct,
+    )
 
-    if (legsAct) {
-      legsAct.reset().setLoop(THREE.LoopRepeat, Infinity).setEffectiveWeight(1).play()
-    }
-    if (runAct) {
-      runAct.reset().setLoop(THREE.LoopRepeat, Infinity).setEffectiveWeight(1).play()
+    if (startCoffee && idleAct) {
+      idleAct.reset().setLoop(THREE.LoopRepeat, Infinity).setEffectiveWeight(1).play()
+      activeIntroClipRef.current = idleAct
+    } else {
+      if (legsAct) {
+        legsAct.reset().setLoop(THREE.LoopRepeat, Infinity).setEffectiveWeight(1).play()
+      }
+      if (runAct) {
+        runAct.reset().setLoop(THREE.LoopRepeat, Infinity).setEffectiveWeight(1).play()
+      }
     }
 
     return () => {
       if (legsAct) legsAct.fadeOut(0.15)
       if (runAct) runAct.fadeOut(0.15)
+      if (idleAct) idleAct.fadeOut(0.15)
+      activeIntroClipRef.current = null
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [actions, upperRunKey])
 
   // Sync play/pause & timeScale across leg loop, base upper run, and any active lane-change clip
@@ -183,7 +228,12 @@ export function SantaModel({
         jumpAct.getClip().name === 'Santa_DoubleJump' ? DOUBLE_JUMP_CLIP_SPEED : JUMP_CLIP_SPEED
       jumpAct.setEffectiveTimeScale(playing ? timeScale * rate : 0)
     }
-  }, [actions, upperRunKey, playing, timeScale])
+    const introAct = activeIntroClipRef.current
+    if (introAct) {
+      const rate = introDirectorRef?.current?.santa?.clipSpeed ?? 1
+      introAct.setEffectiveTimeScale(playing ? timeScale * rate : 0)
+    }
+  }, [actions, upperRunKey, playing, timeScale, introDirectorRef])
 
   // Queue Space / Jump input into the responsive arcade input buffer
   useEffect(() => {
@@ -274,6 +324,10 @@ export function SantaModel({
       activeLaneClipRef.current.fadeOut(0.08)
       activeLaneClipRef.current = null
     }
+    if (activeIntroClipRef.current) {
+      activeIntroClipRef.current.fadeOut(0.08)
+      activeIntroClipRef.current = null
+    }
     const legsAct = actions.Santa_Run_Legs || null
     const runAct = upperRunKey ? actions[upperRunKey] : null
     if (legsAct) {
@@ -332,6 +386,105 @@ export function SantaModel({
     const targetX = baseX + targetLane * LANE_WIDTH
 
     const p = physRef.current
+    const introSa = introDirectorRef?.current?.santa
+    const introOverride = Boolean(introSa && introSa.override)
+
+    // Handle Subway-Surfers Opening Cutscene clips (`Santa_Coffee_Idle` -> `Santa_Startled_Chase` -> `Santa_Run`)!
+    const desiredIntroFullBody =
+      introOverride && (introSa.clip === 'Santa_Coffee_Idle' || introSa.clip === 'Santa_Startled_Chase')
+        ? introSa.clip
+        : null
+    const currentIntroName = activeIntroClipRef.current?.getClip()?.name || null
+
+    if (desiredIntroFullBody !== currentIntroName) {
+      const legsAct = actions.Santa_Run_Legs || null
+      const runAct = upperRunKey ? actions[upperRunKey] : null
+      const prevIntroAct = activeIntroClipRef.current
+
+      if (desiredIntroFullBody && actions[desiredIntroFullBody]) {
+        const nextAct = actions[desiredIntroFullBody]
+        const isOneShot = desiredIntroFullBody === 'Santa_Startled_Chase'
+        const clipRate = introSa.clipSpeed ?? 1
+
+        if (activeLaneClipRef.current) {
+          activeLaneClipRef.current.fadeOut(0.08)
+          activeLaneClipRef.current = null
+        }
+        if (activeJumpClipRef.current) {
+          activeJumpClipRef.current.fadeOut(0.08)
+          activeJumpClipRef.current = null
+        }
+
+        startSantaClip(nextAct, isOneShot, playing ? timeScale * clipRate : 0)
+
+        if (prevIntroAct && prevIntroAct !== nextAct) {
+          prevIntroAct.crossFadeTo(nextAct, 0.1, false)
+        } else {
+          if (legsAct) legsAct.fadeOut(0.12)
+          if (runAct) runAct.fadeOut(0.12)
+          nextAct.fadeIn(0.12)
+        }
+        activeIntroClipRef.current = nextAct
+      } else if (prevIntroAct) {
+        // Crossfade seamlessly from `Santa_Startled_Chase` straight into running chase (`Santa_Run`)!
+        prevIntroAct.fadeOut(0.14)
+        activeIntroClipRef.current = null
+        const runRate = introOverride ? (introSa.clipSpeed ?? 1) : 1
+        if (legsAct) {
+          legsAct.reset().setLoop(THREE.LoopRepeat, Infinity).setEffectiveWeight(1)
+          legsAct.setEffectiveTimeScale(playing ? timeScale * runRate : 0)
+          legsAct.fadeIn(0.14).play()
+        }
+        if (runAct) {
+          runAct.reset().setLoop(THREE.LoopRepeat, Infinity).setEffectiveWeight(1)
+          runAct.setEffectiveTimeScale(playing ? timeScale * runRate : 0)
+          runAct.fadeIn(0.14).play()
+        }
+      }
+    } else if (activeIntroClipRef.current) {
+      const clipRate = introSa?.clipSpeed ?? 1
+      activeIntroClipRef.current.setEffectiveTimeScale(playing ? timeScale * clipRate : 0)
+    }
+
+    if (introOverride) {
+      p.x = introSa.x
+      p.velX = 0
+      p.accelSmooth = 0
+      p.yawSmooth = introSa.yaw
+      p.bankSmooth = 0
+      p.slopePitchSmooth = 0
+      p.jumpY = 0
+      p.velY = 0
+      p.jumpCount = 0
+      p.grounded = true
+      p.onBoat = false
+      p.overWater = false
+      p.supportY = 0
+
+      grp.position.set(introSa.x, introSa.y, introSa.z)
+      grp.rotation.set(0, introSa.yaw, 0)
+
+      const tiltGrp = bodyTiltRef.current
+      if (tiltGrp) {
+        tiltGrp.rotation.set(0, 0, 0)
+        tiltGrp.visible = true
+      }
+
+      if (santaPhysicsRef) {
+        const out = santaPhysicsRef.current
+        out.x = introSa.x
+        out.z = introSa.z
+        out.velX = 0
+        out.laneIndex = 0
+        out.jumpY = 0
+        out.jumpCount = 0
+        out.onBoat = false
+        out.overWater = false
+        out.supportY = 0
+        out.invulnerable = true
+      }
+      return
+    }
 
     if (pendingResetRef.current) {
       pendingResetRef.current = false

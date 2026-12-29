@@ -37,6 +37,7 @@ class ReindeerRushSoundEngine {
     const isPaused = !devStudioOpen && gamePhase === 'paused'
     const isGameOver = !devStudioOpen && (gamePhase === 'gameover' || gamePhase === 'crashing')
     const isMenu = !devStudioOpen && gamePhase === 'menu'
+    const isIntro = !devStudioOpen && gamePhase === 'intro'
 
     this.music.setBiome(activeBiome)
     this.music.setSpeedFactor(cartSpeed)
@@ -44,6 +45,9 @@ class ReindeerRushSoundEngine {
     if (isMenu) {
       this.music.setMode('menu')
       this.bus.setMusicDuck(0.88, false)
+    } else if (isIntro) {
+      this.music.setMode('chase')
+      this.bus.setMusicDuck(0.74, false)
     } else if (isPaused) {
       this.music.setMode('chase')
       this.bus.setMusicDuck(0.42, true)
@@ -59,7 +63,7 @@ class ReindeerRushSoundEngine {
     this.ambience.updateWorldState({
       biome: activeBiome,
       snowDensity,
-      cartSpeed,
+      cartSpeed: isMenu ? 0.4 : cartSpeed,
       active: true,
     })
   }
@@ -148,6 +152,22 @@ class ReindeerRushSoundEngine {
 
   playNewBestFanfare() {
     this.sfx.playNewBestFanfare()
+  }
+
+  playSneakTiptoe(stepIdx = 0) {
+    this.sfx.playSneakTiptoe(stepIdx)
+  }
+
+  playGrinchHop() {
+    this.sfx.playGrinchHop()
+  }
+
+  playSleighPeelOut() {
+    this.sfx.playSleighPeelOut()
+  }
+
+  playSantaStartled() {
+    this.sfx.playSantaStartled()
   }
 
   // --- Audio Preview Helpers (for Options -> Audio test buttons!) ---

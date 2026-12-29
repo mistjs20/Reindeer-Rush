@@ -3,21 +3,21 @@
   "tileLength": 28.0,
   "roadHalfWidth": 4.875,
   "slope": 0.0,
-  "prefabCount": 19,
-  "instanceCount": 63,
+  "prefabCount": 20,
+  "instanceCount": 64,
   "instances": [
     {
       "name": "Env_AFrameSign_01",
       "prefab": "Prefab_AFrameSign",
       "locB": [
-        -6.905,
-        -1.2,
+        -6.925,
+        -2.88,
         0.14
       ],
       "rotB": [
         0.0,
         0.0,
-        -0.24435
+        -0.27925
       ],
       "scaleB": [
         1.0,
@@ -37,6 +37,25 @@
         0.0,
         -0.0,
         0.20944
+      ],
+      "scaleB": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "name": "Env_CafeBistroTable_01",
+      "prefab": "Prefab_CafeBistroTable",
+      "locB": [
+        -6.905,
+        -2.05,
+        0.14
+      ],
+      "rotB": [
+        0.0,
+        0.0,
+        -0.17453
       ],
       "scaleB": [
         1.0,
@@ -1170,7 +1189,7 @@
       "prefab": "Prefab_Bldg_WinterCafe",
       "locB": [
         -7.375,
-        -10.8,
+        -0.3,
         0.14
       ],
       "rotB": [
@@ -1189,7 +1208,7 @@
       "prefab": "Prefab_Bldg_YukiMart",
       "locB": [
         -7.375,
-        -0.3,
+        -10.8,
         0.14
       ],
       "rotB": [

@@ -101,7 +101,6 @@ export function MainMenu({
             type="button"
             className="toon-btn toon-btn-red toon-btn-hero toon-btn-full"
             onClick={() => {
-              soundEngine.playStartFanfare()
               onPlay()
             }}
           >

@@ -1,13 +1,21 @@
 import { useEffect, useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
-import { useGLTF } from '@react-three/drei'
+import { useAnimations, useGLTF } from '@react-three/drei'
 import * as THREE from 'three'
 import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js'
 import { ASSETS, DRACO_DECODER_PATH } from '../../config/assets'
-import { useModelAnimation } from '../../hooks/useModelAnimation'
 import { applyToonMaterials } from '../../utils/toonMaterial'
 
 const DEG_TO_RAD = Math.PI / 180
+
+function startGrinchAction(action, isOneShot, rate) {
+  action.reset()
+  action.setLoop(isOneShot ? THREE.LoopOnce : THREE.LoopRepeat, isOneShot ? 1 : Infinity)
+  Object.assign(action, { clampWhenFinished: isOneShot })
+  action.setEffectiveWeight(1)
+  action.setEffectiveTimeScale(rate)
+  action.play()
+}
 
 /**
  * Zero-allocation scratch objects for 60 FPS analytical 2-bone arm IK.
@@ -165,11 +173,15 @@ export function GrinchModel({
   playing = true,
   timeScale = 1,
   lanePhysicsRef = null,
+  seatAnchorRef = null,
+  introDirectorRef = null,
   ...props
 }) {
   const groupRef = useRef(null)
   const rigRef = useRef(null)
   const scratchRef = useRef(null)
+  const seatDecompRef = useRef(null)
+  const activeClipNameRef = useRef(null)
   const { scene, animations } = useGLTF(ASSETS.models.grinch, DRACO_DECODER_PATH)
 
   const clonedScene = useMemo(() => {
@@ -177,6 +189,8 @@ export function GrinchModel({
     applyToonMaterials(clone)
     return clone
   }, [scene])
+
+  const { actions, names } = useAnimations(animations, groupRef)
 
   // Cache bone references imperatively from the live mounted scene graph
   useEffect(() => {
@@ -215,13 +229,85 @@ export function GrinchModel({
     }
   }, [clonedScene])
 
-  useModelAnimation(animations, groupRef, { actionName, playing, timeScale })
+  // Start default clip cleanly on mount
+  useEffect(() => {
+    const initClip =
+      introDirectorRef?.current?.grinch?.override
+        ? introDirectorRef.current.grinch.clip
+        : actionName
+    const key = actions[initClip] ? initClip : actions[actionName] ? actionName : names[0]
+    const act = key ? actions[key] : null
+    if (!act) return undefined
+
+    startGrinchAction(act, key === 'Grinch_Hop_In', playing ? timeScale : 0)
+    activeClipNameRef.current = key
+
+    return () => {
+      act.fadeOut(0.12)
+      activeClipNameRef.current = null
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [actions, names])
 
   useFrame(() => {
     const root = groupRef.current
+    if (!root) return
+
+    const introG = introDirectorRef?.current?.grinch
+    const introOverride = Boolean(introG && introG.override)
+    const mountedOnSeat = !introOverride || introG.mountedOnSeat
+
+    // 1. Multi-clip NLA crossfading (`Grinch_Sneak_Idle` / `Grinch_Sneak_Walk` / `Grinch_Hop_In` / `Grinch_SleighRide`)
+    const desiredClip = introOverride ? introG.clip : actionName
+    const clipSpeed = introOverride ? (introG.clipSpeed ?? 1) : 1
+    const resolvedKey = actions[desiredClip] ? desiredClip : actions[actionName] ? actionName : names[0]
+    if (resolvedKey && resolvedKey !== activeClipNameRef.current) {
+      const prevAct = activeClipNameRef.current ? actions[activeClipNameRef.current] : null
+      const nextAct = actions[resolvedKey]
+      if (nextAct) {
+        const isOneShot = resolvedKey === 'Grinch_Hop_In'
+        const fadeDur =
+          activeClipNameRef.current === 'Grinch_Hop_In' && resolvedKey === 'Grinch_SleighRide'
+            ? 0.08
+            : 0.14
+        startGrinchAction(nextAct, isOneShot, playing ? timeScale * clipSpeed : 0)
+        if (prevAct && prevAct !== nextAct) {
+          prevAct.crossFadeTo(nextAct, fadeDur, false)
+        }
+        activeClipNameRef.current = resolvedKey
+      }
+    } else if (activeClipNameRef.current && actions[activeClipNameRef.current]) {
+      actions[activeClipNameRef.current].setEffectiveTimeScale(playing ? timeScale * clipSpeed : 0)
+    }
+
+    // 2. Seamless persistent transform: World Sneak/Vault OR Locked 1:1 to `Grinch_Seat_Anchor`!
+    if (introOverride && !mountedOnSeat) {
+      root.position.set(introG.x, introG.y, introG.z)
+      root.rotation.set(0, introG.yaw, 0)
+      root.scale.set(1, 1, 1)
+      return
+    }
+
+    const seatAnchor = seatAnchorRef?.current
+    if (seatAnchor) {
+      if (!seatDecompRef.current) {
+        seatDecompRef.current = {
+          pos: new THREE.Vector3(),
+          quat: new THREE.Quaternion(),
+          scale: new THREE.Vector3(),
+        }
+      }
+      const sd = seatDecompRef.current
+      seatAnchor.updateWorldMatrix(true, false)
+      seatAnchor.matrixWorld.decompose(sd.pos, sd.quat, sd.scale)
+      root.position.copy(sd.pos)
+      root.quaternion.copy(sd.quat)
+      root.scale.copy(sd.scale)
+    }
+
     const rig = rigRef.current
     const phys = lanePhysicsRef?.current
-    if (!root || !rig || !phys) return
+    if (!rig || !phys) return
 
     // `leanG` in [-1.25, +1.25] (positive = centrifugal force toward +X during ArrowUp turn)
     const g = THREE.MathUtils.clamp(phys.leanG, -1.25, 1.25)

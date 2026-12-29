@@ -280,6 +280,7 @@ export function EnvironmentModel({
   autoCycleBiomes = true,
   biomeCommand = null,
   roadProfileRef = null,
+  introDirectorRef = null,
   onActiveBiomeChange = null,
   ...props
 }) {
@@ -464,6 +465,7 @@ export function EnvironmentModel({
     const st = streamRef.current
 
     if (biomeCommand.type === 'immediate') {
+      st.scrollOffset = 0
       st.crossingsBySeamId.clear()
       st.canalsByTileId.clear()
       for (let k = 0; k < TILE_SLOT_COUNT; k += 1) {
@@ -558,14 +560,21 @@ export function EnvironmentModel({
     const st = streamRef.current
     const tileLength = SHARED_TILE_LENGTH
 
-    if (!scrolling) {
+    const introDir = introDirectorRef?.current
+    const introActive = Boolean(introDir && introDir.mode !== 'inactive')
+    const liveSpeed = introActive ? introDir.roadSpeed : Math.max(0, cartSpeed)
+
+    if (!scrolling && !introActive) {
       if (st.scrollOffset !== 0) {
         st.scrollOffset = 0
       }
-    } else if (playing) {
+    } else if (introActive && introDir.mode === 'menu') {
+      if (st.scrollOffset !== 0) {
+        st.scrollOffset = 0
+      }
+    } else if (playing && liveSpeed > 0.0001) {
       const dt = Math.min(rawDelta, 0.05) * timeScale
-      const speed = Math.max(0, cartSpeed)
-      st.scrollOffset += dt * speed
+      st.scrollOffset += dt * liveSpeed
 
       let recycled = false
       while (st.scrollOffset >= tileLength) {

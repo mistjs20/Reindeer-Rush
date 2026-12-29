@@ -755,4 +755,134 @@ export class SfxEngine {
       osc.stop(t + 0.35)
     }
   }
+
+  // --- Opening Heist Cutscene SFX (Subway-Surfers Yuki Cafe Intro) ---
+
+  /**
+   * Playful cartoon pizzicato tiptoe pluck as the Grinch creeps behind Yuki Cafe!
+   */
+  playSneakTiptoe(stepIdx = 0) {
+    if (!this.ready()) return
+    const ctx = this.bus.ctx
+    const now = ctx.currentTime
+    // Mischievous minor chromatic pizzicato motif (C4 -> Eb4 -> F#4 -> G4)
+    const freqs = [261.63, 311.13, 369.99, 392.0]
+    const f = freqs[stepIdx % freqs.length]
+    const osc = ctx.createOscillator()
+    const g = ctx.createGain()
+    osc.type = 'triangle'
+    osc.frequency.setValueAtTime(f * 1.04, now)
+    osc.frequency.exponentialRampToValueAtTime(f, now + 0.045)
+    g.gain.setValueAtTime(0.0001, now)
+    g.gain.linearRampToValueAtTime(0.15, now + 0.004)
+    g.gain.exponentialRampToValueAtTime(0.0001, now + 0.095)
+    osc.connect(g)
+    this.connectOutput(g, 0.25 - stepIdx * 0.1, 0.14)
+    osc.start(now)
+    osc.stop(now + 0.11)
+    this.playFootstep('snow')
+  }
+
+  /**
+   * Springy comic cartoon vault ("boing!") + cheeky sleigh-seat thud when Grinch hops in!
+   */
+  playGrinchHop() {
+    if (!this.ready()) return
+    const ctx = this.bus.ctx
+    const now = ctx.currentTime
+    const osc = ctx.createOscillator()
+    const g = ctx.createGain()
+    osc.type = 'triangle'
+    osc.frequency.setValueAtTime(210, now)
+    osc.frequency.exponentialRampToValueAtTime(640, now + 0.16)
+    osc.frequency.exponentialRampToValueAtTime(490, now + 0.24)
+    g.gain.setValueAtTime(0.0001, now)
+    g.gain.linearRampToValueAtTime(0.19, now + 0.01)
+    g.gain.exponentialRampToValueAtTime(0.0001, now + 0.26)
+    osc.connect(g)
+    this.connectOutput(g, 0.05, 0.2)
+    osc.start(now)
+    osc.stop(now + 0.28)
+
+    // Cheeky landing thud into the wooden sleigh seat
+    const thud = ctx.createOscillator()
+    const tg = ctx.createGain()
+    thud.type = 'sine'
+    thud.frequency.setValueAtTime(165, now + 0.34)
+    thud.frequency.exponentialRampToValueAtTime(72, now + 0.44)
+    tg.gain.setValueAtTime(0.0001, now + 0.34)
+    tg.gain.linearRampToValueAtTime(0.16, now + 0.35)
+    tg.gain.exponentialRampToValueAtTime(0.0001, now + 0.46)
+    thud.connect(tg)
+    this.connectOutput(tg, 0, 0.12)
+    thud.start(now + 0.34)
+    thud.stop(now + 0.48)
+  }
+
+  /**
+   * Bright accelerating sleigh bells + snow-runner peel-out swoosh when Grinch bolts!
+   */
+  playSleighPeelOut() {
+    if (!this.ready()) return
+    const ctx = this.bus.ctx
+    const now = ctx.currentTime
+    this.playSleighBellBurst(now, 0.16)
+    this.playSleighBellBurst(now + 0.14, 0.14)
+    this.playSleighBellBurst(now + 0.28, 0.11)
+
+    if (this.bus.pinkNoise) {
+      const src = ctx.createBufferSource()
+      src.buffer = this.bus.pinkNoise
+      const bp = ctx.createBiquadFilter()
+      bp.type = 'bandpass'
+      bp.frequency.setValueAtTime(650, now)
+      bp.frequency.exponentialRampToValueAtTime(2400, now + 0.38)
+      bp.Q.value = 1.4
+      const ng = ctx.createGain()
+      ng.gain.setValueAtTime(0.0001, now)
+      ng.gain.linearRampToValueAtTime(0.15, now + 0.04)
+      ng.gain.exponentialRampToValueAtTime(0.0001, now + 0.42)
+      src.connect(bp)
+      bp.connect(ng)
+      this.connectOutput(ng, -0.15, 0.14)
+      src.start(now, Math.random() * 1.2, 0.45)
+    }
+  }
+
+  /**
+   * Comic holiday double-take exclamation chime + ceramic Yuki Cafe mug clink!
+   */
+  playSantaStartled() {
+    if (!this.ready()) return
+    const ctx = this.bus.ctx
+    const now = ctx.currentTime
+
+    // Comic surprised upward slide ("Huh?!")
+    const osc = ctx.createOscillator()
+    const g = ctx.createGain()
+    osc.type = 'triangle'
+    osc.frequency.setValueAtTime(392, now)
+    osc.frequency.exponentialRampToValueAtTime(784, now + 0.11)
+    g.gain.setValueAtTime(0.0001, now)
+    g.gain.linearRampToValueAtTime(0.17, now + 0.008)
+    g.gain.exponentialRampToValueAtTime(0.0001, now + 0.17)
+    osc.connect(g)
+    this.connectOutput(g, 0.22, 0.18)
+    osc.start(now)
+    osc.stop(now + 0.19)
+
+    // Tiny ceramic coffee cup clink on the snow sidewalk ~0.38s later!
+    const clink = ctx.createOscillator()
+    const cg = ctx.createGain()
+    clink.type = 'sine'
+    clink.frequency.setValueAtTime(1780, now + 0.38)
+    clink.frequency.exponentialRampToValueAtTime(1420, now + 0.46)
+    cg.gain.setValueAtTime(0.0001, now + 0.38)
+    cg.gain.linearRampToValueAtTime(0.09, now + 0.385)
+    cg.gain.exponentialRampToValueAtTime(0.0001, now + 0.48)
+    clink.connect(cg)
+    this.connectOutput(cg, 0.28, 0.15)
+    clink.start(now + 0.38)
+    clink.stop(now + 0.5)
+  }
 }

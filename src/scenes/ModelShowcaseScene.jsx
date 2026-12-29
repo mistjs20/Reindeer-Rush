@@ -10,6 +10,11 @@ import {
   getDominantLocalLight,
   sampleRoadProfile,
 } from '../config/environments/biomes'
+import {
+  createIntroDirectorState,
+  evaluateIntroDirector,
+  resetIntroAudioFlags,
+} from '../config/introCutscene'
 import { syncGlobalToonLighting } from '../utils/toonMaterial'
 import { soundEngine } from '../utils/soundEngine'
 import { AuroraSky } from '../components/canvas/AuroraSky'
@@ -22,6 +27,7 @@ import { FallingGiftsSystem } from '../components/canvas/FallingGiftsSystem'
 import { TrafficSystem } from '../components/canvas/TrafficSystem'
 import { WinterSnowfall } from '../components/canvas/WinterSnowfall'
 import { SantaModel } from '../components/canvas/SantaModel'
+import { SantaCoffeeCup } from '../components/canvas/SantaCoffeeCup'
 import { GrinchModel } from '../components/canvas/GrinchModel'
 import { ReindeerSleighModel } from '../components/canvas/ReindeerSleighModel'
 
@@ -175,6 +181,7 @@ function CameraRig({
   hitSeq = 0,
   roadProfileRef = null,
   santaPhysicsRef = null,
+  introDirectorRef = null,
   cartZ = 0.6,
   playing = true,
   timeScale = 1,
@@ -217,6 +224,7 @@ function CameraRig({
     lastHitSeq: hitSeq,
     wasActive: false,
   })
+  const wasIntroCamRef = useRef(false)
 
   useEffect(() => {
     if (hitSeq === shakeRef.current.lastHitSeq) return
@@ -412,6 +420,48 @@ function CameraRig({
     const tw = tweenRef.current
     const cine = cineRef.current
     if (userDraggingRef.current) return
+
+    // Subway-Surfers Yuki Cafe Establishing / Heist Intro Camera override (zero-pop handoff at t = 3.70s!)
+    const introCam = introDirectorRef?.current?.camera
+    if (introCam && introCam.active) {
+      const { camera } = getThree()
+      const controls = controlsRef.current
+      applyingFromRigRef.current = true
+      camera.position.set(introCam.pos[0], introCam.pos[1], introCam.pos[2])
+      if (Math.abs(camera.fov - introCam.fov) > 1e-3) {
+        camera.fov = introCam.fov
+        camera.updateProjectionMatrix()
+      }
+      if (controls) {
+        const prevDamping = controls.enableDamping
+        controls.enableDamping = false
+        controls.target.set(introCam.target[0], introCam.target[1], introCam.target[2])
+        controls.update()
+        controls.enableDamping = prevDamping
+      } else {
+        camera.lookAt(introCam.target[0], introCam.target[1], introCam.target[2])
+      }
+      applyingFromRigRef.current = false
+      wasIntroCamRef.current = true
+      return
+    }
+
+    // Smooth single-frame sync right as Intro hands off to Play Camera (zero snap!)
+    if (wasIntroCamRef.current) {
+      wasIntroCamRef.current = false
+      const { camera } = getThree()
+      const controls = controlsRef.current
+      tw.active = false
+      tw.vel = zeroVelocities()
+      tw.cur = readLiveCameraSpherical(camera, controls)
+      cine.dist = 0
+      cine.pitch = 0
+      cine.ty = 0
+      cine.wasActive = false
+      if (laneCameraEnabled) {
+        beginEaseToPreset(getLaneCameraPreset(targetLaneIndex), 1.2)
+      }
+    }
 
     const dt = Math.min(rawDelta, 0.05) * (playing ? Math.max(0.6, Math.min(1.8, timeScale)) : 1.0)
 
@@ -644,9 +694,10 @@ function CharacterGroundShadows({
   roadProfileRef = null,
   lanePhysicsRef = null,
   santaPhysicsRef = null,
+  introDirectorRef = null,
   cartZ = 0.6,
 }) {
-  const { geo, reindeerMat, sleighMat, santaMat } = useMemo(() => {
+  const { geo, reindeerMat, sleighMat, santaMat, grinchMat } = useMemo(() => {
     const g = new THREE.PlaneGeometry(2, 2, 1, 1)
     g.rotateX(-Math.PI / 2)
 
@@ -667,6 +718,7 @@ function CharacterGroundShadows({
       reindeerMat: makeMat(0.46),
       sleighMat: makeMat(0.5),
       santaMat: makeMat(0.48),
+      grinchMat: makeMat(0.42),
     }
   }, [])
 
@@ -676,12 +728,14 @@ function CharacterGroundShadows({
       reindeerMat.dispose()
       sleighMat.dispose()
       santaMat.dispose()
+      grinchMat.dispose()
     }
-  }, [geo, reindeerMat, sleighMat, santaMat])
+  }, [geo, reindeerMat, sleighMat, santaMat, grinchMat])
 
   const reindeerRef = useRef(null)
   const sleighRef = useRef(null)
   const santaRef = useRef(null)
+  const grinchRef = useRef(null)
   const sampleRef = useRef({ y: 0, slope: 0, biomeId: 'city' })
 
   const showSleigh = mode === 'chase' || mode === 'sleigh'
@@ -691,6 +745,8 @@ function CharacterGroundShadows({
     const prof = roadProfileRef?.current
     const sm = sampleRef.current
     const canals = prof?.canals
+    const introDir = introDirectorRef?.current
+    const introActive = Boolean(introDir && introDir.mode !== 'inactive')
 
     const overCanal = (zPos) => {
       if (!canals || canals.length === 0) return false
@@ -705,12 +761,13 @@ function CharacterGroundShadows({
     if (showSleigh) {
       const lp = lanePhysicsRef?.current
       const cx = lp ? lp.x : 0
+      const cz = lp && introActive ? lp.z : cartZ
       const jumpY = lp ? Math.max(0, lp.jumpY || 0) : 0
       const jumpFade = Math.max(0.14, 1.0 - jumpY * 0.24)
       const jumpShrink = Math.max(0.58, 1.0 - jumpY * 0.11)
 
       if (reindeerRef.current) {
-        const rz = cartZ + 2.05
+        const rz = cz + 2.05
         const rSample = prof ? sampleRoadProfile(prof, rz, sm) : { y: 0, slope: 0 }
         const hideOverWater = overCanal(rz)
         reindeerRef.current.position.set(cx, rSample.y + 0.016, rz)
@@ -719,7 +776,7 @@ function CharacterGroundShadows({
         reindeerRef.current.material.uniforms.uOpacity.value = hideOverWater ? 0 : 0.44 * jumpFade
       }
       if (sleighRef.current) {
-        const sz = cartZ - 0.45
+        const sz = cz - 0.45
         const sSample = prof ? sampleRoadProfile(prof, sz, sm) : { y: 0, slope: 0 }
         const hideOverWater = overCanal(sz)
         sleighRef.current.position.set(cx, sSample.y + 0.016, sz)
@@ -731,18 +788,36 @@ function CharacterGroundShadows({
 
     if (showSanta && santaRef.current) {
       const sp = santaPhysicsRef?.current
-      const sx = mode === 'santa' ? (sp ? sp.x : 0) : sp ? sp.x : -0.05
-      const sz = mode === 'santa' ? 0 : sp ? sp.z : cartZ - 5.5
+      const introSa = introActive ? introDir.santa : null
+      const sx = introSa?.override ? introSa.x : mode === 'santa' ? (sp ? sp.x : 0) : sp ? sp.x : -0.05
+      const sz = introSa?.override ? introSa.z : mode === 'santa' ? 0 : sp ? sp.z : cartZ - 5.5
+      const baseFloorY = introSa?.override ? introSa.y : 0
       const supportY = sp && sp.onBoat ? sp.supportY || 0 : 0
-      const sJumpRel = sp ? Math.max(0, (sp.jumpY || 0) - supportY) : 0
+      const sJumpRel = introSa?.override ? 0 : sp ? Math.max(0, (sp.jumpY || 0) - supportY) : 0
       const sFade = Math.max(0.12, 1.0 - sJumpRel * 0.22)
       const sShrink = Math.max(0.5, 1.0 - sJumpRel * 0.12)
-      const hideOverWater = sp ? Boolean(sp.overWater) : overCanal(sz)
+      const hideOverWater = introSa?.override ? false : sp ? Boolean(sp.overWater) : overCanal(sz)
       const saSample = prof ? sampleRoadProfile(prof, sz, sm) : { y: 0, slope: 0 }
-      santaRef.current.position.set(sx, saSample.y + supportY + 0.018, sz)
-      santaRef.current.rotation.set(sp?.onBoat ? 0 : Math.atan(-saSample.slope), 0, 0)
+      santaRef.current.position.set(sx, saSample.y + baseFloorY + supportY + 0.018, sz)
+      santaRef.current.rotation.set(sp?.onBoat || introSa?.override ? 0 : Math.atan(-saSample.slope), 0, 0)
       santaRef.current.scale.set(0.58 * sShrink, 1, 0.58 * sShrink)
       santaRef.current.material.uniforms.uOpacity.value = hideOverWater ? 0 : 0.48 * sFade
+    }
+
+    if (grinchRef.current) {
+      const introG = introActive ? introDir.grinch : null
+      const showGrinchShadow = Boolean(mode === 'chase' && introG && introG.override && !introG.mountedOnSeat)
+      grinchRef.current.visible = showGrinchShadow
+      if (showGrinchShadow) {
+        const floorY = introG.x < -5.0 ? 0.14 : 0.0
+        const airH = Math.max(0, introG.y - floorY)
+        const gFade = Math.max(0.12, 1.0 - airH * 0.65)
+        const gShrink = Math.max(0.55, 1.0 - airH * 0.28)
+        grinchRef.current.position.set(introG.x, floorY + 0.018, introG.z)
+        grinchRef.current.rotation.set(0, 0, 0)
+        grinchRef.current.scale.set(0.48 * gShrink, 1, 0.48 * gShrink)
+        grinchRef.current.material.uniforms.uOpacity.value = 0.42 * gFade
+      }
     }
   })
 
@@ -755,6 +830,7 @@ function CharacterGroundShadows({
         </>
       )}
       {showSanta && <mesh ref={santaRef} geometry={geo} material={santaMat} renderOrder={1} />}
+      <mesh ref={grinchRef} geometry={geo} material={grinchMat} renderOrder={1} visible={false} />
     </group>
   )
 }
@@ -878,6 +954,87 @@ function RunDistanceTracker({ active, playing, cartSpeed, timeScale, resetSeq, o
   return null
 }
 
+function IntroDirector({
+  introMode,
+  playing,
+  timeScale,
+  cartSpeed,
+  cartZ,
+  santaZ,
+  introDirectorRef,
+  onIntroComplete,
+}) {
+  const prevModeRef = useRef(null)
+  const completedSentRef = useRef(false)
+
+  const handleSoundEvent = useCallback((kind, arg) => {
+    if (kind === 'tiptoe') soundEngine.playSneakTiptoe(arg)
+    else if (kind === 'hop') soundEngine.playGrinchHop()
+    else if (kind === 'peelOut') soundEngine.playSleighPeelOut()
+    else if (kind === 'startled') soundEngine.playSantaStartled()
+  }, [])
+
+  // Immediately sync initial parked Yuki Cafe / intro state on mode transitions (zero 1-frame flash!)
+  useEffect(() => {
+    const st = introDirectorRef.current
+    if (!st) return
+    if (introMode === 'intro' && prevModeRef.current !== 'intro') {
+      st.time = 0
+      st.scrollAccum = 0
+      st.completed = false
+      completedSentRef.current = false
+      resetIntroAudioFlags(st)
+    } else if (introMode === 'menu') {
+      st.time = 0
+      st.scrollAccum = 0
+      st.completed = false
+      completedSentRef.current = false
+      resetIntroAudioFlags(st)
+    }
+    evaluateIntroDirector(st, introMode, 0, cartSpeed, cartZ, santaZ, null)
+    prevModeRef.current = introMode
+  }, [introMode, cartSpeed, cartZ, santaZ, introDirectorRef])
+
+  useEffect(() => {
+    if (!import.meta.env.DEV) return undefined
+    const getter = () => {
+      const st = introDirectorRef.current
+      if (!st) return null
+      return {
+        mode: st.mode,
+        time: Number(st.time.toFixed(3)),
+        roadSpeed: Number(st.roadSpeed.toFixed(2)),
+        sleigh: { ...st.sleigh },
+        grinch: { ...st.grinch },
+        santa: { ...st.santa },
+        camera: {
+          active: st.camera.active,
+          pos: st.camera.pos.map((v) => Number(v.toFixed(2))),
+          target: st.camera.target.map((v) => Number(v.toFixed(2))),
+          fov: Number(st.camera.fov.toFixed(1)),
+        },
+      }
+    }
+    window.__RR_INTRO__ = getter
+    return () => {
+      if (window.__RR_INTRO__ === getter) delete window.__RR_INTRO__
+    }
+  }, [introDirectorRef])
+
+  useFrame((_, rawDelta) => {
+    const st = introDirectorRef.current
+    if (!st) return
+    const dt = playing ? Math.min(rawDelta, 0.05) * timeScale : 0
+    evaluateIntroDirector(st, introMode, dt, cartSpeed, cartZ, santaZ, handleSoundEvent)
+    if (introMode === 'intro' && st.completed && !completedSentRef.current) {
+      completedSentRef.current = true
+      if (onIntroComplete) onIntroComplete()
+    }
+  })
+
+  return null
+}
+
 /**
  * Preview scene showcasing all individual Draco GLB models (`santa.glb`,
  * `grinch.glb`, `reindeer-sleigh.glb`, `gift.glb`) plus modular multi-biome
@@ -886,6 +1043,8 @@ function RunDistanceTracker({ active, playing, cartSpeed, timeScale, resetSeq, o
  */
 export function ModelShowcaseScene({
   mode = 'chase',
+  introMode = 'inactive',
+  onIntroComplete = null,
   playing = true,
   resetSeq = 0,
   santaInvincible = false,
@@ -929,8 +1088,24 @@ export function ModelShowcaseScene({
   onCameraOrbitSync = null,
 }) {
   const dropAnchorRef = useRef(null)
+  const seatAnchorRef = useRef(null)
+  const santaHandBoneRef = useRef(null)
   const [initialRoadProfile] = useState(createRoadProfile)
   const roadProfileRef = useRef(initialRoadProfile)
+  const [initialIntroState] = useState(() => {
+    const st = createIntroDirectorState()
+    evaluateIntroDirector(
+      st,
+      introMode,
+      0,
+      cartSpeed,
+      cartZ,
+      Number((cartZ - santaDistance).toFixed(3)),
+      null,
+    )
+    return st
+  })
+  const introDirectorRef = useRef(initialIntroState)
   const lanePhysicsRef = useRef({
     x: 0,
     z: cartZ,
@@ -960,9 +1135,16 @@ export function ModelShowcaseScene({
   const handleDropAnchorReady = useCallback((anchor) => {
     dropAnchorRef.current = anchor
   }, [])
+  const handleSeatAnchorReady = useCallback((anchor) => {
+    seatAnchorRef.current = anchor
+  }, [])
+  const handleSantaHandBoneReady = useCallback((bone) => {
+    santaHandBoneRef.current = bone
+  }, [])
   const showSleigh = mode === 'chase' || mode === 'separated' || mode === 'sleigh'
   const scrollStreet = mode === 'chase' || mode === 'sleigh' || mode === 'santa'
   const activeCartZ = mode === 'chase' ? cartZ : 0
+  const activeSantaZ = Number((cartZ - santaDistance).toFixed(3))
   const lightPos = lightState?.pos || [-14.0, 15.25, 17.25]
   const lightIntensity = lightState?.intensity ?? 1.2
   const ambientIntensity = lightState?.ambientIntensity ?? 0.88
@@ -1004,6 +1186,18 @@ export function ModelShowcaseScene({
 
   return (
     <>
+      {/* Frame-first Subway-Surfers Yuki Cafe Intro Director (evaluates BEFORE environment, actors & camera!) */}
+      <IntroDirector
+        introMode={mode === 'chase' ? introMode : 'inactive'}
+        playing={playing}
+        timeScale={timeScale}
+        cartSpeed={cartSpeed}
+        cartZ={activeCartZ}
+        santaZ={activeSantaZ}
+        introDirectorRef={introDirectorRef}
+        onIntroComplete={onIntroComplete}
+      />
+
       {/* Cozy midnight winter sky & atmospheric fog dynamically darkened by Sky Dark slider */}
       <color attach="background" args={[skyColor]} />
       <fog attach="fog" args={[skyColor, fogNear, Math.max(fogNear + 8, fogFar)]} />
@@ -1042,12 +1236,15 @@ export function ModelShowcaseScene({
         roadProfileRef={roadProfileRef}
         lanePhysicsRef={lanePhysicsRef}
         santaPhysicsRef={santaPhysicsRef}
+        introDirectorRef={introDirectorRef}
         cartZ={activeCartZ}
       />
 
       <WinterSnowfall
         playing={playing}
-        cartSpeed={scrollStreet ? cartSpeed : 1.2}
+        cartSpeed={
+          introMode === 'menu' ? 0.65 : scrollStreet ? cartSpeed : 1.2
+        }
         timeScale={timeScale}
         snowCount={snowCount}
       />
@@ -1075,6 +1272,7 @@ export function ModelShowcaseScene({
           autoCycleBiomes={autoCycleBiomes}
           biomeCommand={biomeCommand}
           roadProfileRef={roadProfileRef}
+          introDirectorRef={introDirectorRef}
           onActiveBiomeChange={onActiveBiomeChange}
         />
 
@@ -1127,9 +1325,10 @@ export function ModelShowcaseScene({
 
         {mode === 'chase' && (
           <group>
-            {/* Reindeer + Sleigh driving forward (+Z) with automatic obstacle-avoidance lane AI */}
+            {/* Reindeer + Sleigh: parked idle outside Yuki Cafe -> peels out into center-lane chase! */}
             <ReindeerSleighModel
               playing={playing}
+              resetSeq={resetSeq}
               timeScale={timeScale}
               cartSpeed={cartSpeed}
               laneState={cartLaneState}
@@ -1137,17 +1336,22 @@ export function ModelShowcaseScene({
               antlerCastShadow={antlerShadow}
               lanePhysicsRef={lanePhysicsRef}
               roadProfileRef={roadProfileRef}
+              introDirectorRef={introDirectorRef}
               onDropAnchorReady={handleDropAnchorReady}
+              onSeatAnchorReady={handleSeatAnchorReady}
               position={[0, 0, cartZ]}
-            >
-              <GrinchModel
-                playing={playing}
-                timeScale={timeScale}
-                lanePhysicsRef={lanePhysicsRef}
-              />
-            </ReindeerSleighModel>
+            />
 
-            {/* Player-controlled Santa running right behind the sleigh (ArrowUp/Down, W/S, Space x2, Shift Fast-Fall) */}
+            {/* Persistent Grinch (ZERO unmount/remount!): sneaks behind Yuki Cafe -> vaults into sleigh -> rides! */}
+            <GrinchModel
+              playing={playing}
+              timeScale={timeScale}
+              lanePhysicsRef={lanePhysicsRef}
+              seatAnchorRef={seatAnchorRef}
+              introDirectorRef={introDirectorRef}
+            />
+
+            {/* Player-controlled Santa: sips steaming Yuki Cafe coffee -> startled chase launch -> playable sprint! */}
             <SantaModel
               playing={playing}
               resetSeq={resetSeq}
@@ -1161,10 +1365,18 @@ export function ModelShowcaseScene({
               onJumpStateChange={onSantaJumpCountChange}
               onBoatStateChange={onSantaOnBoatChange}
               onSantaHit={onSantaHit}
+              onHandBoneReady={handleSantaHandBoneReady}
               hitSeq={santaHitSeq}
               santaPhysicsRef={santaPhysicsRef}
               roadProfileRef={roadProfileRef}
-              position={[-0.05, 0, Number((cartZ - santaDistance).toFixed(3))]}
+              introDirectorRef={introDirectorRef}
+              position={[-0.05, 0, activeSantaZ]}
+            />
+
+            {/* Cel-shaded steaming Yuki Cafe Coffee Cup held by Santa & dropped onto the snowy sidewalk! */}
+            <SantaCoffeeCup
+              handBoneRef={santaHandBoneRef}
+              introDirectorRef={introDirectorRef}
             />
           </group>
         )}
@@ -1255,12 +1467,13 @@ export function ModelShowcaseScene({
           lanePhysicsRef={mode === 'chase' || mode === 'sleigh' ? lanePhysicsRef : null}
           santaPhysicsRef={mode === 'chase' || mode === 'santa' ? santaPhysicsRef : null}
           roadProfileRef={roadProfileRef}
+          introDirectorRef={introDirectorRef}
           cartSpeed={cartSpeed}
           playing={playing}
           resetSeq={resetSeq}
           allowPickup={allowGiftPickup}
           timeScale={timeScale}
-          enabled={fallingGifts && showSleigh}
+          enabled={fallingGifts && showSleigh && introMode !== 'menu'}
           onGiftCollected={mode === 'chase' ? onGiftCollected : null}
           onGiftMissed={mode === 'chase' ? onGiftMissed : null}
         />
@@ -1282,6 +1495,7 @@ export function ModelShowcaseScene({
         hitSeq={mode === 'chase' ? santaHitSeq : 0}
         roadProfileRef={roadProfileRef}
         santaPhysicsRef={mode === 'chase' || mode === 'santa' ? santaPhysicsRef : null}
+        introDirectorRef={introDirectorRef}
         cartZ={activeCartZ}
         playing={playing}
         timeScale={timeScale}

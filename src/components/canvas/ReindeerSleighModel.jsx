@@ -54,6 +54,7 @@ function hurdleArc(t) {
 export function ReindeerSleighModel({
   actionName = 'Sleigh_Drive',
   playing = true,
+  resetSeq = 0,
   timeScale = 1,
   cartSpeed = 6.0,
   laneState = null,
@@ -61,7 +62,9 @@ export function ReindeerSleighModel({
   antlerCastShadow = true,
   lanePhysicsRef = null,
   roadProfileRef = null,
+  introDirectorRef = null,
   onDropAnchorReady = null,
+  onSeatAnchorReady = null,
   position = [0, 0, 0],
   children,
   ...props
@@ -99,19 +102,41 @@ export function ReindeerSleighModel({
 
   const activeLaneClipRef = useRef(null)
   const activeJumpClipRef = useRef(null)
+  const activeIdleRef = useRef(false)
   const lastHandledSeqRef = useRef(laneState ? laneState.seq : 0)
+  const lastHandledResetSeqRef = useRef(resetSeq)
+  const pendingResetRef = useRef(false)
 
-  // Keep base `Sleigh_Drive` running cleanly on mount
+  // Keep base `Sleigh_Drive` (or parked `Sleigh_Idle` on Menu!) running cleanly on mount
   useEffect(() => {
     const driveKey = actions[actionName] ? actionName : names[0]
     const driveAct = driveKey ? actions[driveKey] : null
-    if (!driveAct) return undefined
+    const idleAct = actions.Sleigh_Idle || null
+    const startParked = Boolean(
+      introDirectorRef?.current?.sleigh?.override &&
+        introDirectorRef.current.sleigh.clip === 'Sleigh_Idle' &&
+        idleAct,
+    )
 
-    driveAct.reset().setLoop(THREE.LoopRepeat, Infinity).setEffectiveWeight(1).play()
-    return () => {
-      driveAct.fadeOut(0.15)
+    if (startParked && idleAct) {
+      idleAct.reset().setLoop(THREE.LoopRepeat, Infinity).setEffectiveWeight(1).play()
+      activeIdleRef.current = true
+    } else if (driveAct) {
+      driveAct.reset().setLoop(THREE.LoopRepeat, Infinity).setEffectiveWeight(1).play()
+      activeIdleRef.current = false
     }
+    return () => {
+      if (driveAct) driveAct.fadeOut(0.15)
+      if (idleAct) idleAct.fadeOut(0.15)
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [actions, actionName, names])
+
+  useEffect(() => {
+    if (resetSeq === lastHandledResetSeqRef.current) return
+    lastHandledResetSeqRef.current = resetSeq
+    pendingResetRef.current = true
+  }, [resetSeq])
 
   // Sync play/pause & timeScale across active actions
   useEffect(() => {
@@ -119,6 +144,10 @@ export function ReindeerSleighModel({
     const driveAct = driveKey ? actions[driveKey] : null
     if (driveAct) {
       driveAct.setEffectiveTimeScale(playing ? timeScale : 0)
+    }
+    const idleAct = actions.Sleigh_Idle || null
+    if (idleAct && activeIdleRef.current) {
+      idleAct.setEffectiveTimeScale(playing ? timeScale : 0)
     }
     const laneAct = activeLaneClipRef.current
     if (laneAct) {
@@ -198,6 +227,14 @@ export function ReindeerSleighModel({
     }
   }, [dropAnchor, onDropAnchorReady])
 
+  useEffect(() => {
+    if (!onSeatAnchorReady) return undefined
+    onSeatAnchorReady(seatAnchor)
+    return () => {
+      onSeatAnchorReady(null)
+    }
+  }, [seatAnchor, onSeatAnchorReady])
+
   // Internal 60 FPS lateral spring, centrifugal G-force & automatic train-jump state (zero allocations per frame!)
   const physRef = useRef({
     x: position[0] || 0,
@@ -232,6 +269,90 @@ export function ReindeerSleighModel({
     const targetX = baseX + targetLane * LANE_WIDTH
 
     const p = physRef.current
+    if (pendingResetRef.current) {
+      pendingResetRef.current = false
+      p.x = baseX
+      p.velX = 0
+      p.accelX = 0
+      p.leanG = 0
+      p.leanVel = 0
+      p.yawSmooth = 0
+      p.pitchSmooth = 0
+      p.jumping = false
+      p.jumpDist = 0
+      p.jumpY = 0
+      p.jumpVelY = 0
+    }
+    const introS = introDirectorRef?.current?.sleigh
+    const introOverride = Boolean(introS && introS.override)
+
+    // Smoothly toggle between parked `Sleigh_Idle` and active `Sleigh_Drive` during Yuki Cafe Menu / Intro!
+    const wantIdle = introOverride && introS.clip === 'Sleigh_Idle'
+    if (wantIdle !== activeIdleRef.current) {
+      const driveKey = actions[actionName] ? actionName : names[0]
+      const driveAct = driveKey ? actions[driveKey] : null
+      const idleAct = actions.Sleigh_Idle || null
+      if (wantIdle && idleAct) {
+        if (activeLaneClipRef.current) {
+          activeLaneClipRef.current.fadeOut(0.1)
+          activeLaneClipRef.current = null
+        }
+        if (activeJumpClipRef.current) {
+          activeJumpClipRef.current.fadeOut(0.1)
+          activeJumpClipRef.current = null
+        }
+        idleAct.reset().setLoop(THREE.LoopRepeat, Infinity).setEffectiveWeight(1)
+        idleAct.setEffectiveTimeScale(playing ? timeScale : 0)
+        idleAct.play()
+        if (driveAct) {
+          driveAct.crossFadeTo(idleAct, 0.16, false)
+        }
+        activeIdleRef.current = true
+      } else if (!wantIdle && activeIdleRef.current) {
+        if (driveAct) {
+          driveAct.reset().setLoop(THREE.LoopRepeat, Infinity).setEffectiveWeight(1)
+          driveAct.setEffectiveTimeScale(playing ? timeScale : 0)
+          driveAct.play()
+          if (idleAct) {
+            idleAct.crossFadeTo(driveAct, 0.22, false)
+          }
+        } else if (idleAct) {
+          idleAct.fadeOut(0.2)
+        }
+        activeIdleRef.current = false
+      }
+    }
+
+    if (introOverride) {
+      p.x = introS.x
+      p.velX = 0
+      p.accelX = 0
+      p.leanG = 0
+      p.leanVel = 0
+      p.yawSmooth = introS.yaw
+      p.pitchSmooth = 0
+      p.jumping = false
+      p.jumpY = 0
+      p.jumpVelY = 0
+
+      grp.position.set(introS.x, introS.y, introS.z)
+      grp.rotation.set(0, introS.yaw, 0)
+      grp.updateMatrixWorld(true)
+
+      if (lanePhysicsRef) {
+        const out = lanePhysicsRef.current
+        out.x = introS.x
+        out.z = introS.z
+        out.velX = 0
+        out.accelX = 0
+        out.leanG = 0
+        out.driftSlip = 0
+        out.laneIndex = 0
+        out.jumpY = 0
+        out.jumpVelY = 0
+      }
+      return
+    }
 
     if (playing) {
       const dt = Math.min(rawDelta, 0.05) * timeScale
@@ -456,6 +577,7 @@ export function ReindeerSleighModel({
               playing={playing}
               timeScale={timeScale}
               lanePhysicsRef={lanePhysicsRef}
+              introDirectorRef={introDirectorRef}
             />,
             sleighMotionRoot,
           )
