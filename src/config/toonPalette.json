@@ -1026,6 +1026,39 @@
     "specularStrength": 0.0,
     "type": "ng_toon"
   },
+  "Mat_Env_BrassGold": {
+    "backfaceCull": false,
+    "baseColor": [
+      0.74,
+      0.54,
+      0.18
+    ],
+    "fallbackColor": [
+      0.74,
+      0.54,
+      0.18
+    ],
+    "highlightColor": [
+      0.98,
+      0.84,
+      0.44
+    ],
+    "rimColor": [
+      1.0,
+      0.795,
+      0.345
+    ],
+    "rimStrength": 0.24,
+    "shadowColor": [
+      0.34,
+      0.22,
+      0.06
+    ],
+    "shadowThreshold": 0.34,
+    "specularRoughness": 0.2,
+    "specularStrength": 0.34,
+    "type": "ng_toon"
+  },
   "Mat_Env_BridgeGold": {
     "backfaceCull": false,
     "baseColor": [
@@ -1591,15 +1624,15 @@
     "backfaceCull": false,
     "color": [
       1.0,
-      0.12,
-      0.09
+      0.015,
+      0.012
     ],
     "fallbackColor": [
       1.0,
-      0.12,
-      0.09
+      0.015,
+      0.012
     ],
-    "strength": 2.4,
+    "strength": 1.95,
     "type": "emissive"
   },
   "Mat_Env_GlowVendCyan": {
@@ -1756,6 +1789,72 @@
     "shadowThreshold": 0.34,
     "specularRoughness": 0.18,
     "specularStrength": 0.22,
+    "type": "ng_toon"
+  },
+  "Mat_Env_LensAmberOff": {
+    "backfaceCull": false,
+    "baseColor": [
+      0.24,
+      0.16,
+      0.04
+    ],
+    "fallbackColor": [
+      0.24,
+      0.16,
+      0.04
+    ],
+    "highlightColor": [
+      0.48,
+      0.34,
+      0.1
+    ],
+    "rimColor": [
+      0.42,
+      0.32,
+      0.17
+    ],
+    "rimStrength": 0.12,
+    "shadowColor": [
+      0.09,
+      0.06,
+      0.015
+    ],
+    "shadowThreshold": 0.34,
+    "specularRoughness": 0.16,
+    "specularStrength": 0.26,
+    "type": "ng_toon"
+  },
+  "Mat_Env_LensGreenOff": {
+    "backfaceCull": false,
+    "baseColor": [
+      0.04,
+      0.18,
+      0.13
+    ],
+    "fallbackColor": [
+      0.04,
+      0.18,
+      0.13
+    ],
+    "highlightColor": [
+      0.12,
+      0.38,
+      0.28
+    ],
+    "rimColor": [
+      0.17,
+      0.345,
+      0.2825
+    ],
+    "rimStrength": 0.12,
+    "shadowColor": [
+      0.015,
+      0.075,
+      0.055
+    ],
+    "shadowThreshold": 0.34,
+    "specularRoughness": 0.16,
+    "specularStrength": 0.26,
     "type": "ng_toon"
   },
   "Mat_Env_OfferingWood": {
@@ -2497,6 +2596,39 @@
     "shadowThreshold": 0.35,
     "specularRoughness": 0.22,
     "specularStrength": 0.0,
+    "type": "ng_toon"
+  },
+  "Mat_Env_SignBlue": {
+    "backfaceCull": false,
+    "baseColor": [
+      0.08,
+      0.28,
+      0.62
+    ],
+    "fallbackColor": [
+      0.08,
+      0.28,
+      0.62
+    ],
+    "highlightColor": [
+      0.24,
+      0.5,
+      0.86
+    ],
+    "rimColor": [
+      0.22,
+      0.47,
+      0.895
+    ],
+    "rimStrength": 0.18,
+    "shadowColor": [
+      0.032,
+      0.12,
+      0.3
+    ],
+    "shadowThreshold": 0.35,
+    "specularRoughness": 0.25,
+    "specularStrength": 0.1,
     "type": "ng_toon"
   },
   "Mat_Env_Snow": {
