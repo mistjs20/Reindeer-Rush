@@ -1,10 +1,5 @@
 import { useState } from 'react'
-import {
-  ATMOSPHERE_PRESETS,
-  DIFFICULTY_PRESETS,
-  GRAPHICS_PRESETS,
-  STARTING_BIOME_OPTIONS,
-} from '../../store/gameStore'
+import { GRAPHICS_PRESETS } from '../../store/gameStore'
 import { soundEngine } from '../../utils/soundEngine'
 
 function ToonSwitch({ checked, onToggle, ariaLabel }) {
@@ -30,13 +25,6 @@ const DPR_OPTIONS = [
   { val: 1.0, label: '1.0×' },
   { val: 1.5, label: '1.5×' },
   { val: 2.0, label: '2.0×' },
-]
-
-const SNOW_OPTIONS = [
-  { id: 'off', label: 'Off' },
-  { id: 'light', label: 'Light' },
-  { id: 'normal', label: 'Normal' },
-  { id: 'blizzard', label: 'Blizzard' },
 ]
 
 export function OptionsModal({
@@ -132,7 +120,7 @@ export function OptionsModal({
                     )}
                   </span>
                   <span className="opt-desc">
-                    Balances sharpness, HDR glow, snowfall &amp; frame rate
+                    Balances resolution sharpness, anti-aliasing &amp; frame rate
                   </span>
                 </div>
                 <div className="toon-seg-group">
@@ -174,53 +162,11 @@ export function OptionsModal({
                 </div>
               </div>
 
-              <div className="opt-row opt-row-stack">
-                <div className="opt-row-meta">
-                  <span className="opt-label">Night Atmosphere Theme</span>
-                  <span className="opt-desc">Shifts moonlight, sky depth &amp; glowing shop window contrast</span>
-                </div>
-                <div className="toon-seg-group">
-                  {Object.values(ATMOSPHERE_PRESETS).map((atm) => (
-                    <button
-                      key={atm.id}
-                      type="button"
-                      className={`toon-seg-btn toon-seg-btn-green ${settings.atmosphere === atm.id ? 'toon-seg-btn-active' : ''}`}
-                      onClick={() => {
-                        soundEngine.playClick()
-                        onUpdateSettings({ atmosphere: atm.id })
-                      }}
-                    >
-                      {atm.label}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              <div className="opt-row opt-row-stack">
-                <div className="opt-row-meta">
-                  <span className="opt-label">World Brightness</span>
-                  <span className="opt-desc">Dim streets to make glowing train windows &amp; lanterns pop</span>
-                </div>
-                <div className="toon-range-wrap">
-                  <input
-                    type="range"
-                    className="toon-range"
-                    min="0.35"
-                    max="1.25"
-                    step="0.05"
-                    value={settings.worldBrightness}
-                    onChange={(e) => onUpdateSettings({ worldBrightness: Number(e.target.value) })}
-                    aria-label="World Brightness"
-                  />
-                  <span className="toon-range-val">{Math.round(settings.worldBrightness * 100)}%</span>
-                </div>
-              </div>
-
               <div className="opt-row">
                 <div className="opt-row-meta">
                   <span className="opt-label">Low-End / Battery Saver Mode</span>
                   <span className="opt-desc">
-                    Cuts transparent overdraw, fog distance, particles &amp; caps pixel ratio for older phones
+                    Cuts transparent overdraw, fog distance, snow particles &amp; caps pixel ratio for older phones
                   </span>
                 </div>
                 <ToonSwitch
@@ -228,92 +174,11 @@ export function OptionsModal({
                   onToggle={(val) =>
                     onUpdateSettings(
                       val
-                        ? { lowEndMode: true, bloomEnabled: false, sunShadow: false, dpr: Math.min(settings.dpr, 0.85) }
-                        : { lowEndMode: false },
+                        ? { lowEndMode: true, bloomEnabled: false, dpr: Math.min(settings.dpr, 0.85) }
+                        : { lowEndMode: false, bloomEnabled: true },
                     )
                   }
                   ariaLabel="Toggle Low-End Battery Saver Mode"
-                />
-              </div>
-
-              <div className="opt-row">
-                <div className="opt-row-meta">
-                  <span className="opt-label">HDR Bloom &amp; Light Glow</span>
-                  <span className="opt-desc">Soft festive glow around street lamps, windows &amp; headlights</span>
-                </div>
-                <ToonSwitch
-                  checked={settings.bloomEnabled}
-                  onToggle={(val) => onUpdateSettings({ bloomEnabled: val })}
-                  ariaLabel="Toggle HDR Bloom"
-                />
-              </div>
-
-              {settings.bloomEnabled && (
-                <div className="opt-row opt-row-stack">
-                  <div className="opt-row-meta">
-                    <span className="opt-label">Bloom Glow Intensity</span>
-                  </div>
-                  <div className="toon-range-wrap">
-                    <input
-                      type="range"
-                      className="toon-range"
-                      min="0.2"
-                      max="1.35"
-                      step="0.05"
-                      value={settings.bloomIntensity}
-                      onChange={(e) => onUpdateSettings({ bloomIntensity: Number(e.target.value) })}
-                      aria-label="Bloom Intensity"
-                    />
-                    <span className="toon-range-val">{Math.round(settings.bloomIntensity * 100)}%</span>
-                  </div>
-                </div>
-              )}
-
-              <div className="opt-row opt-row-stack">
-                <div className="opt-row-meta">
-                  <span className="opt-label">Snowfall Density</span>
-                  <span className="opt-desc">GPU winter snowflake particle count</span>
-                </div>
-                <div className="toon-seg-group">
-                  {SNOW_OPTIONS.map((opt) => (
-                    <button
-                      key={opt.id}
-                      type="button"
-                      className={`toon-seg-btn ${settings.snowDensity === opt.id ? 'toon-seg-btn-active' : ''}`}
-                      onClick={() => {
-                        soundEngine.playClick()
-                        onUpdateSettings({ snowDensity: opt.id })
-                      }}
-                    >
-                      {opt.label}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              <div className="opt-row">
-                <div className="opt-row-meta">
-                  <span className="opt-label">Dynamic Cast Shadows</span>
-                  <span className="opt-desc">Enable directional 9-tap cel shadow maps (heavier on GPU)</span>
-                </div>
-                <ToonSwitch
-                  checked={settings.sunShadow}
-                  onToggle={(val) => onUpdateSettings({ sunShadow: val })}
-                  ariaLabel="Toggle Dynamic Cast Shadows"
-                />
-              </div>
-
-              <div className="opt-row">
-                <div className="opt-row-meta">
-                  <span className="opt-label">Buildings &amp; Street Scenery</span>
-                  <span className="opt-desc">Show shops, torii gates, snowmen &amp; streetlights alongside road</span>
-                </div>
-                <ToonSwitch
-                  checked={settings.showBuildings}
-                  onToggle={(val) =>
-                    onUpdateSettings({ showBuildings: val, showTrafficLights: val })
-                  }
-                  ariaLabel="Toggle Buildings and Scenery"
                 />
               </div>
 
@@ -333,102 +198,6 @@ export function OptionsModal({
 
           {tab === 'gameplay' && (
             <div className="opt-section">
-              <div className="opt-row opt-row-stack">
-                <div className="opt-row-meta">
-                  <span className="opt-label">Chase Pace (Difficulty)</span>
-                  <span className="opt-desc">
-                    {(DIFFICULTY_PRESETS[settings.difficulty] || DIFFICULTY_PRESETS.classic).tagline}
-                  </span>
-                </div>
-                <div className="toon-seg-group">
-                  {Object.values(DIFFICULTY_PRESETS).map((d) => (
-                    <button
-                      key={d.id}
-                      type="button"
-                      className={`toon-seg-btn ${settings.difficulty === d.id ? 'toon-seg-btn-active' : ''}`}
-                      onClick={() => {
-                        soundEngine.playClick()
-                        onUpdateSettings({ difficulty: d.id })
-                      }}
-                    >
-                      {d.label}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              <div className="opt-row opt-row-stack">
-                <div className="opt-row-meta">
-                  <span className="opt-label">Starting Winter World</span>
-                  <span className="opt-desc">Choose which neighborhood begins each run</span>
-                </div>
-                <div className="toon-seg-group">
-                  {STARTING_BIOME_OPTIONS.map((b) => (
-                    <button
-                      key={b.id}
-                      type="button"
-                      className={`toon-seg-btn toon-seg-btn-green ${settings.startingBiome === b.id ? 'toon-seg-btn-active' : ''}`}
-                      onClick={() => {
-                        soundEngine.playClick()
-                        onUpdateSettings({ startingBiome: b.id })
-                      }}
-                    >
-                      {b.label}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              <div className="opt-row">
-                <div className="opt-row-meta">
-                  <span className="opt-label">Endless Biome Transitions</span>
-                  <span className="opt-desc">
-                    Stream random worlds, railway crossings &amp; winter canals as you run
-                  </span>
-                </div>
-                <ToonSwitch
-                  checked={settings.autoCycleBiomes}
-                  onToggle={(val) => onUpdateSettings({ autoCycleBiomes: val })}
-                  ariaLabel="Toggle Endless Biome Transitions"
-                />
-              </div>
-
-              <div className="opt-row">
-                <div className="opt-row-meta">
-                  <span className="opt-label">Dynamic Lane Camera</span>
-                  <span className="opt-desc">Smoothly ease camera zoom &amp; angle when weaving lanes</span>
-                </div>
-                <ToonSwitch
-                  checked={settings.laneCameraEnabled}
-                  onToggle={(val) => onUpdateSettings({ laneCameraEnabled: val })}
-                  ariaLabel="Toggle Dynamic Lane Camera"
-                />
-              </div>
-
-              <div className="opt-row">
-                <div className="opt-row-meta">
-                  <span className="opt-label">Incoming Lane Alerts</span>
-                  <span className="opt-desc">Show red TOP / MID / BOT arrows before oncoming vehicles arrive</span>
-                </div>
-                <ToonSwitch
-                  checked={settings.showLaneAlerts}
-                  onToggle={(val) => onUpdateSettings({ showLaneAlerts: val })}
-                  ariaLabel="Toggle Incoming Lane Alerts"
-                />
-              </div>
-
-              <div className="opt-row">
-                <div className="opt-row-meta">
-                  <span className="opt-label">On-Screen Control Bar</span>
-                  <span className="opt-desc">Compact bottom keycap reminder while playing</span>
-                </div>
-                <ToonSwitch
-                  checked={settings.showControlHints}
-                  onToggle={(val) => onUpdateSettings({ showControlHints: val })}
-                  ariaLabel="Toggle On-Screen Control Bar"
-                />
-              </div>
-
               {onOpenDebug && (
                 <div className="opt-row">
                   <div className="opt-row-meta">
@@ -454,202 +223,72 @@ export function OptionsModal({
 
           {tab === 'audio' && (
             <div className="opt-section">
-              <div className="opt-row opt-row-stack">
+              <div className="opt-row">
                 <div className="opt-row-meta">
-                  <span className="opt-label">Master Volume</span>
+                  <span className="opt-label">Audio On / Off</span>
                   <span className="opt-desc">
-                    Overall loudness across music, biome ambience &amp; gameplay SFX
+                    Turn all game music, ambience &amp; sound effects on or off
                   </span>
                 </div>
-                <div className="toon-range-wrap">
-                  <input
-                    type="range"
-                    className="toon-range"
-                    min="0"
-                    max="1"
-                    step="0.05"
-                    value={settings.masterVolume}
-                    onChange={(e) => {
-                      const v = Number(e.target.value)
-                      soundEngine.configure({ masterVolume: v })
-                      onUpdateSettings({ masterVolume: v })
-                    }}
-                    aria-label="Master Volume"
-                  />
-                  <span className="toon-range-val">{Math.round(settings.masterVolume * 100)}%</span>
-                </div>
+                <ToonSwitch
+                  checked={settings.audioEnabled !== false}
+                  onToggle={(val) => {
+                    soundEngine.configure({ audioEnabled: val })
+                    onUpdateSettings({ audioEnabled: val })
+                  }}
+                  ariaLabel="Toggle Audio On or Off"
+                />
               </div>
 
               <div className="opt-row">
                 <div className="opt-row-meta">
-                  <span className="opt-label">Christmas Background Music</span>
+                  <span className="opt-label">SFX</span>
                   <span className="opt-desc">
-                    Cozy snow-globe menu theme &amp; upbeat sleigh-chase holiday soundtrack
+                    Jumps, footsteps, gift chimes, sleigh bells &amp; crashes
                   </span>
                 </div>
                 <ToonSwitch
-                  checked={settings.musicEnabled}
-                  onToggle={(val) => onUpdateSettings({ musicEnabled: val })}
-                  ariaLabel="Toggle Christmas Background Music"
+                  checked={Boolean(settings.sfxEnabled)}
+                  onToggle={(val) => {
+                    soundEngine.configure({ sfxEnabled: val })
+                    onUpdateSettings({ sfxEnabled: val })
+                  }}
+                  ariaLabel="Toggle Sound Effects"
                 />
               </div>
-
-              {settings.musicEnabled && (
-                <div className="opt-row opt-row-stack">
-                  <div className="opt-row-meta">
-                    <span className="opt-label">Music Volume</span>
-                  </div>
-                  <div className="toon-range-wrap">
-                    <input
-                      type="range"
-                      className="toon-range"
-                      min="0"
-                      max="1"
-                      step="0.05"
-                      value={settings.musicVolume}
-                      onChange={(e) => {
-                        const v = Number(e.target.value)
-                        soundEngine.configure({ musicVolume: v })
-                        onUpdateSettings({ musicVolume: v })
-                      }}
-                      aria-label="Music Volume"
-                    />
-                    <span className="toon-range-val">{Math.round(settings.musicVolume * 100)}%</span>
-                  </div>
-                </div>
-              )}
 
               <div className="opt-row">
                 <div className="opt-row-meta">
-                  <span className="opt-label">Action &amp; Character SFX</span>
+                  <span className="opt-label">Car Horns</span>
                   <span className="opt-desc">
-                    Jumps, double-jumps, snow footsteps, gift chimes, sleigh bells &amp; crashes
+                    City taxi, truck, van, motorbike horns &amp; street cart clappers
                   </span>
                 </div>
                 <ToonSwitch
-                  checked={settings.sfxEnabled}
-                  onToggle={(val) => onUpdateSettings({ sfxEnabled: val })}
-                  ariaLabel="Toggle Action Sound Effects"
+                  checked={settings.carHornsEnabled !== false}
+                  onToggle={(val) => {
+                    soundEngine.configure({ carHornsEnabled: val })
+                    onUpdateSettings({ carHornsEnabled: val })
+                  }}
+                  ariaLabel="Toggle Car Horns"
                 />
               </div>
-
-              {settings.sfxEnabled && (
-                <div className="opt-row opt-row-stack">
-                  <div className="opt-row-meta">
-                    <span className="opt-label">SFX Volume</span>
-                  </div>
-                  <div className="toon-range-wrap">
-                    <input
-                      type="range"
-                      className="toon-range"
-                      min="0"
-                      max="1"
-                      step="0.05"
-                      value={settings.sfxVolume}
-                      onChange={(e) => {
-                        const v = Number(e.target.value)
-                        soundEngine.configure({ sfxVolume: v })
-                        onUpdateSettings({ sfxVolume: v })
-                      }}
-                      aria-label="SFX Volume"
-                    />
-                    <span className="toon-range-val">{Math.round(settings.sfxVolume * 100)}%</span>
-                  </div>
-                </div>
-              )}
 
               <div className="opt-row">
                 <div className="opt-row-meta">
-                  <span className="opt-label">World Ambience &amp; Trains</span>
+                  <span className="opt-label">Trains</span>
                   <span className="opt-desc">
-                    Winter wind, bamboo forest birds, river water, shrine chimes &amp; train roar
+                    Passing commuter trains, metro roar, train horns &amp; crossing bells
                   </span>
                 </div>
                 <ToonSwitch
-                  checked={settings.ambienceEnabled}
-                  onToggle={(val) => onUpdateSettings({ ambienceEnabled: val })}
-                  ariaLabel="Toggle World Ambience"
+                  checked={settings.trainsEnabled !== false}
+                  onToggle={(val) => {
+                    soundEngine.configure({ trainsEnabled: val })
+                    onUpdateSettings({ trainsEnabled: val })
+                  }}
+                  ariaLabel="Toggle Train Sounds"
                 />
-              </div>
-
-              {settings.ambienceEnabled && (
-                <div className="opt-row opt-row-stack">
-                  <div className="opt-row-meta">
-                    <span className="opt-label">Ambience Volume</span>
-                  </div>
-                  <div className="toon-range-wrap">
-                    <input
-                      type="range"
-                      className="toon-range"
-                      min="0"
-                      max="1"
-                      step="0.05"
-                      value={settings.ambienceVolume}
-                      onChange={(e) => {
-                        const v = Number(e.target.value)
-                        soundEngine.configure({ ambienceVolume: v })
-                        onUpdateSettings({ ambienceVolume: v })
-                      }}
-                      aria-label="Ambience Volume"
-                    />
-                    <span className="toon-range-val">
-                      {Math.round(settings.ambienceVolume * 100)}%
-                    </span>
-                  </div>
-                </div>
-              )}
-
-              <div className="opt-row">
-                <div className="opt-row-meta">
-                  <span className="opt-label">Car Horns &amp; Crossing Bells</span>
-                  <span className="opt-desc">
-                    City taxi/truck horns, ramen cart clappers, train horns &amp; crossing bells
-                  </span>
-                </div>
-                <ToonSwitch
-                  checked={settings.alertsEnabled}
-                  onToggle={(val) => onUpdateSettings({ alertsEnabled: val })}
-                  ariaLabel="Toggle Car Horns and Crossing Bells"
-                />
-              </div>
-
-              <div className="opt-row opt-row-stack">
-                <div className="opt-row-meta">
-                  <span className="opt-label">Soundboard Preview</span>
-                  <span className="opt-desc">
-                    Sample the game&apos;s festive bells, city horns, bamboo birds &amp; train horn
-                  </span>
-                </div>
-                <div className="toon-seg-group">
-                  <button
-                    type="button"
-                    className="toon-btn toon-btn-sm toon-btn-gold"
-                    onClick={() => soundEngine.playStartFanfare()}
-                  >
-                    Sleigh Bells
-                  </button>
-                  <button
-                    type="button"
-                    className="toon-btn toon-btn-sm toon-btn-red"
-                    onClick={() => soundEngine.playVehicleHorn('taxi', 0, true)}
-                  >
-                    City Horn
-                  </button>
-                  <button
-                    type="button"
-                    className="toon-btn toon-btn-sm toon-btn-green"
-                    onClick={() => soundEngine.previewForestBirds()}
-                  >
-                    Forest Birds
-                  </button>
-                  <button
-                    type="button"
-                    className="toon-btn toon-btn-sm toon-btn-cyan"
-                    onClick={() => soundEngine.playTrainHorn(0, false, true)}
-                  >
-                    Train Horn
-                  </button>
-                </div>
               </div>
             </div>
           )}

@@ -13,7 +13,7 @@ import { GameOverModal } from './components/ui/GameOverModal'
 import { pickRandomNextBiome } from './config/environments/biomes'
 import { INITIAL_HARDWARE, useViewportProfile } from './utils/deviceProfile'
 import {
-  ATMOSPHERE_PRESETS,
+  COZY_LANTERN_LIGHTING,
   computeProgressiveChaseSpeed,
   DIFFICULTY_PRESETS,
   SNOW_DENSITY_COUNTS,
@@ -67,9 +67,6 @@ const DEFAULT_TARGET = [-0.5, 1.0, -0.1]
 const DEFAULT_FOV = 50
 const DEFAULT_CART_Z = 0.6
 const DEFAULT_SANTA_DISTANCE = 5.5
-const DEFAULT_LIGHT_POS = [-14.0, 15.25, 17.25]
-const DEFAULT_LIGHT_INTENSITY = 1.2
-
 // Discrete 3-lane indices from camera perspective: -1 = Top (far/Yuki Mart), 0 = Center, +1 = Bottom (near)
 const MIN_LANE = -1
 const MAX_LANE = 1
@@ -87,25 +84,8 @@ const BIOME_LABELS = {
 
 function createDefaultLightState() {
   return {
-    pos: [...DEFAULT_LIGHT_POS],
-    intensity: DEFAULT_LIGHT_INTENSITY,
-    ambientIntensity: 0.88,
-    worldLight: 1.0,
-    skyDarkness: 1.0,
-    fogNear: 24,
-    fogFar: 68,
-    emissiveScale: 1.0,
-    lampCones: 1.0,
-    roadPools: 1.0,
-    carBeams: 1.0,
-    trainGlow: 1.0,
-    localBounce: 1.0,
-    bloomIntensity: 0.62,
-    bloomRadius: 0.72,
-    bloomThreshold: 1.0,
-    bloomSmoothing: 0.22,
-    antlerShadow: false,
-    sunShadow: false,
+    ...COZY_LANTERN_LIGHTING,
+    pos: [...COZY_LANTERN_LIGHTING.pos],
   }
 }
 
@@ -264,24 +244,26 @@ function App() {
   // Keep sound engine synced to persistent Audio settings
   useEffect(() => {
     soundEngine.configure({
+      audioEnabled: settings.audioEnabled !== false,
       masterVolume: settings.masterVolume,
       musicVolume: settings.musicVolume,
       sfxVolume: settings.sfxVolume,
       ambienceVolume: settings.ambienceVolume,
-      musicEnabled: settings.musicEnabled,
-      sfxEnabled: settings.sfxEnabled,
-      ambienceEnabled: settings.ambienceEnabled,
-      alertsEnabled: settings.alertsEnabled,
+      musicEnabled: true,
+      ambienceEnabled: true,
+      sfxEnabled: Boolean(settings.sfxEnabled),
+      carHornsEnabled: settings.carHornsEnabled !== false,
+      trainsEnabled: settings.trainsEnabled !== false,
     })
   }, [
+    settings.audioEnabled,
     settings.masterVolume,
     settings.musicVolume,
     settings.sfxVolume,
     settings.ambienceVolume,
-    settings.musicEnabled,
     settings.sfxEnabled,
-    settings.ambienceEnabled,
-    settings.alertsEnabled,
+    settings.carHornsEnabled,
+    settings.trainsEnabled,
   ])
 
   // Play jump, double-jump, boat-touchdown & crossing-bell chimes cleanly on state edges
@@ -400,27 +382,18 @@ function App() {
     ? settings.autoCycleBiomes
     : gamePhase === 'playing' && settings.autoCycleBiomes
 
-  // Live graphics lighting profile driven by Options (or manual Debug lil-gui sliders)
+  // Live graphics lighting profile: locked to Cozy Lantern in Game Mode, manually tunable in Debug Mode
   const effectiveLightState = useMemo(() => {
     if (debugModeOpen) return devLightState
-    const atm = ATMOSPHERE_PRESETS[settings.atmosphere] || ATMOSPHERE_PRESETS.default
-    return {
-      ...createDefaultLightState(),
-      ...atm.patch,
-      worldLight: settings.worldBrightness,
-      bloomIntensity: settings.bloomIntensity,
-      sunShadow: settings.sunShadow,
-    }
-  }, [
-    debugModeOpen,
-    devLightState,
-    settings.atmosphere,
-    settings.worldBrightness,
-    settings.bloomIntensity,
-    settings.sunShadow,
-  ])
+    return createDefaultLightState()
+  }, [debugModeOpen, devLightState])
 
-  const snowCount = SNOW_DENSITY_COUNTS[settings.snowDensity] ?? 520
+  const effectiveBloomEnabled = debugModeOpen ? settings.bloomEnabled : !lowEndMode
+  const snowCount = debugModeOpen
+    ? (SNOW_DENSITY_COUNTS[settings.snowDensity] ?? SNOW_DENSITY_COUNTS.blizzard)
+    : lowEndMode
+      ? SNOW_DENSITY_COUNTS.light
+      : SNOW_DENSITY_COUNTS.blizzard
   const effectiveTargetDpr = useMemo(() => {
     const nativeCap = viewportProfile.nativeDpr || 1
     const mobileCap =
@@ -732,38 +705,13 @@ function App() {
   }, [])
 
   const handleToggleMute = useCallback(() => {
-    const currentlyMuted =
-      (!settings.musicEnabled && !settings.sfxEnabled && !settings.ambienceEnabled) ||
-      settings.masterVolume <= 0.005
-    if (currentlyMuted) {
-      const nextVol = settings.masterVolume <= 0.005 ? 0.72 : settings.masterVolume
-      updateSettings({
-        musicEnabled: true,
-        sfxEnabled: true,
-        ambienceEnabled: true,
-        masterVolume: nextVol,
-      })
-      soundEngine.configure({
-        musicEnabled: true,
-        sfxEnabled: true,
-        ambienceEnabled: true,
-        masterVolume: nextVol,
-      })
+    const nextAudioEnabled = settings.audioEnabled === false
+    updateSettings({ audioEnabled: nextAudioEnabled })
+    soundEngine.configure({ audioEnabled: nextAudioEnabled })
+    if (nextAudioEnabled) {
       soundEngine.playClick()
-    } else {
-      updateSettings({
-        musicEnabled: false,
-        sfxEnabled: false,
-        ambienceEnabled: false,
-      })
     }
-  }, [
-    settings.musicEnabled,
-    settings.sfxEnabled,
-    settings.ambienceEnabled,
-    settings.masterVolume,
-    updateSettings,
-  ])
+  }, [settings.audioEnabled, updateSettings])
 
   // Global keyboard handler across Menu, Playing, Paused, Game Over & Debug Mode
   useEffect(() => {
@@ -1115,9 +1063,7 @@ function App() {
     toneMappingExposure: 1.0,
   }))
 
-  const isMuted =
-    (!settings.musicEnabled && !settings.sfxEnabled && !settings.ambienceEnabled) ||
-    settings.masterVolume <= 0.005
+  const isMuted = settings.audioEnabled === false
 
   return (
     <main
@@ -1158,9 +1104,9 @@ function App() {
           cartZ={DEFAULT_CART_Z}
           fallingGifts={debugModeOpen ? fallingGifts : true}
           obstaclesEnabled={effectiveObstacles}
-          showBuildings={settings.showBuildings}
-          showTrafficLights={settings.showTrafficLights}
-          bloomEnabled={settings.bloomEnabled}
+          showBuildings={debugModeOpen ? settings.showBuildings : true}
+          showTrafficLights={debugModeOpen ? settings.showTrafficLights : true}
+          bloomEnabled={effectiveBloomEnabled}
           autoCycleBiomes={effectiveAutoCycle}
           biomeCommand={biomeCommand}
           onActiveBiomeChange={handleActiveBiomeChange}
@@ -1395,7 +1341,7 @@ function App() {
           onUpdateSettings={handleOptionsUpdate}
           onApplyGraphicsPreset={applyGraphicsPreset}
           onResetSettings={resetSettings}
-          onOpenDebug={gamePhase === 'menu' ? openDebugMode : null}
+          onOpenDebug={openDebugMode}
           onClose={() => setActiveModal(null)}
         />
       )}

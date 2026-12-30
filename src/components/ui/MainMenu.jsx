@@ -53,9 +53,7 @@ export function MainMenu({
   onOpenDebug,
   onToggleMute,
 }) {
-  const isMuted =
-    (!settings.musicEnabled && !settings.sfxEnabled && !settings.ambienceEnabled) ||
-    settings.masterVolume <= 0.005
+  const isMuted = settings.audioEnabled === false
 
   return (
     <section className="toon-overlay-screen toon-menu-backdrop" aria-label="Main Menu">

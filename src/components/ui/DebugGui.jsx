@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react'
 import GUI from 'lil-gui'
 import { BIOMES } from '../../config/environments/biomes'
+import { COZY_LANTERN_LIGHTING } from '../../store/gameStore'
 import { soundEngine } from '../../utils/soundEngine'
 
 const SCENE_VIEW_OPTIONS = {
@@ -15,90 +16,15 @@ const BIOME_DROPDOWN_OPTIONS = Object.fromEntries(BIOMES.map((b) => [b.label, b.
 
 const SNOW_DENSITY_OPTIONS = {
   Off: 'off',
-  Low: 'low',
-  Medium: 'medium',
-  High: 'high',
+  Light: 'light',
+  Normal: 'normal',
+  Blizzard: 'blizzard',
 }
 
 const DIFFICULTY_OPTIONS = {
   'Chill (5.6 → 9.8 m/s)': 'chill',
   'Classic (6.6 → 12.6 m/s)': 'classic',
   'Turbo (8.2 → 15.0 m/s)': 'turbo',
-}
-
-const LIGHT_PRESETS = {
-  Default: {
-    worldLight: 1.0,
-    skyDarkness: 1.0,
-    ambientIntensity: 0.88,
-    fogNear: 24,
-    fogFar: 68,
-    intensity: 1.2,
-    emissiveScale: 1.0,
-    lampCones: 1.0,
-    roadPools: 1.0,
-    carBeams: 1.0,
-    trainGlow: 1.0,
-    localBounce: 1.0,
-    bloomIntensity: 0.62,
-    bloomRadius: 0.72,
-    bloomThreshold: 1.0,
-    bloomSmoothing: 0.22,
-  },
-  'Deep Night': {
-    worldLight: 0.46,
-    skyDarkness: 0.35,
-    ambientIntensity: 0.52,
-    fogNear: 22,
-    fogFar: 66,
-    intensity: 0.95,
-    emissiveScale: 1.38,
-    lampCones: 1.35,
-    roadPools: 1.4,
-    carBeams: 1.35,
-    trainGlow: 1.35,
-    localBounce: 1.55,
-    bloomIntensity: 0.92,
-    bloomRadius: 0.78,
-    bloomThreshold: 0.95,
-    bloomSmoothing: 0.26,
-  },
-  Cinematic: {
-    worldLight: 0.64,
-    skyDarkness: 0.58,
-    ambientIntensity: 0.68,
-    fogNear: 24,
-    fogFar: 70,
-    intensity: 1.1,
-    emissiveScale: 1.24,
-    lampCones: 1.45,
-    roadPools: 1.25,
-    carBeams: 1.25,
-    trainGlow: 1.25,
-    localBounce: 1.3,
-    bloomIntensity: 0.82,
-    bloomRadius: 0.76,
-    bloomThreshold: 0.98,
-    bloomSmoothing: 0.24,
-  },
-  'Neon Glow': {
-    worldLight: 0.38,
-    skyDarkness: 0.24,
-    ambientIntensity: 0.44,
-    fogNear: 20,
-    fogFar: 64,
-    intensity: 0.88,
-    emissiveScale: 1.65,
-    lampCones: 1.55,
-    roadPools: 1.65,
-    carBeams: 1.55,
-    trainGlow: 1.5,
-    localBounce: 1.75,
-    bloomIntensity: 1.18,
-    bloomRadius: 0.82,
-    bloomThreshold: 0.88,
-    bloomSmoothing: 0.3,
-  },
 }
 
 const LANE_NAMES = {
@@ -177,7 +103,7 @@ export function DebugGui({
   onSetBloom,
   lowEndMode = false,
   onSetLowEndMode,
-  snowDensity = 'medium',
+  snowDensity = 'blizzard',
   onSnowDensityChange,
   isMuted = false,
   onToggleMute,
@@ -392,7 +318,7 @@ export function DebugGui({
       showFps: Boolean(p0.showFps),
       bloomEnabled: Boolean(p0.bloomEnabled),
       lowEndMode: Boolean(p0.lowEndMode),
-      snowDensity: p0.snowDensity || 'medium',
+      snowDensity: p0.snowDensity || 'blizzard',
       muted: Boolean(p0.isMuted),
 
       // Camera controls
@@ -407,33 +333,30 @@ export function DebugGui({
       copyCamera: () => {},
       resetCamera: () => propsRef.current?.onCameraReset?.(),
 
-      // Lighting & Atmosphere
-      lightPreset: 'Default',
-      worldLight: p0.lightState?.worldLight ?? 1.0,
-      skyDarkness: p0.lightState?.skyDarkness ?? 1.0,
-      ambientIntensity: p0.lightState?.ambientIntensity ?? 0.88,
-      fogNear: p0.lightState?.fogNear ?? 24,
-      fogFar: p0.lightState?.fogFar ?? 68,
-      emissiveScale: p0.lightState?.emissiveScale ?? 1.0,
-      lampCones: p0.lightState?.lampCones ?? 1.0,
-      roadPools: p0.lightState?.roadPools ?? 1.0,
-      carBeams: p0.lightState?.carBeams ?? 1.0,
-      trainGlow: p0.lightState?.trainGlow ?? 1.0,
-      localBounce: p0.lightState?.localBounce ?? 1.0,
-      bloomIntensity: p0.lightState?.bloomIntensity ?? 0.62,
-      bloomRadius: p0.lightState?.bloomRadius ?? 0.72,
-      bloomThreshold: p0.lightState?.bloomThreshold ?? 1.0,
-      bloomSmoothing: p0.lightState?.bloomSmoothing ?? 0.22,
+      // Lighting & Atmosphere (defaults to Cozy Lantern)
+      worldLight: p0.lightState?.worldLight ?? COZY_LANTERN_LIGHTING.worldLight,
+      skyDarkness: p0.lightState?.skyDarkness ?? COZY_LANTERN_LIGHTING.skyDarkness,
+      ambientIntensity: p0.lightState?.ambientIntensity ?? COZY_LANTERN_LIGHTING.ambientIntensity,
+      fogNear: p0.lightState?.fogNear ?? COZY_LANTERN_LIGHTING.fogNear,
+      fogFar: p0.lightState?.fogFar ?? COZY_LANTERN_LIGHTING.fogFar,
+      emissiveScale: p0.lightState?.emissiveScale ?? COZY_LANTERN_LIGHTING.emissiveScale,
+      lampCones: p0.lightState?.lampCones ?? COZY_LANTERN_LIGHTING.lampCones,
+      roadPools: p0.lightState?.roadPools ?? COZY_LANTERN_LIGHTING.roadPools,
+      carBeams: p0.lightState?.carBeams ?? COZY_LANTERN_LIGHTING.carBeams,
+      trainGlow: p0.lightState?.trainGlow ?? COZY_LANTERN_LIGHTING.trainGlow,
+      localBounce: p0.lightState?.localBounce ?? COZY_LANTERN_LIGHTING.localBounce,
+      bloomIntensity: p0.lightState?.bloomIntensity ?? COZY_LANTERN_LIGHTING.bloomIntensity,
+      bloomRadius: p0.lightState?.bloomRadius ?? COZY_LANTERN_LIGHTING.bloomRadius,
+      bloomThreshold: p0.lightState?.bloomThreshold ?? COZY_LANTERN_LIGHTING.bloomThreshold,
+      bloomSmoothing: p0.lightState?.bloomSmoothing ?? COZY_LANTERN_LIGHTING.bloomSmoothing,
       sunShadow: Boolean(p0.lightState?.sunShadow),
       antlerShadow: Boolean(p0.lightState?.antlerShadow),
-      keyPower: p0.lightState?.intensity ?? 1.2,
-      keyX: p0.lightState?.pos?.[0] ?? -14,
-      keyY: p0.lightState?.pos?.[1] ?? 8.25,
-      keyZ: p0.lightState?.pos?.[2] ?? 20,
+      keyPower: p0.lightState?.intensity ?? COZY_LANTERN_LIGHTING.intensity,
+      keyX: p0.lightState?.pos?.[0] ?? COZY_LANTERN_LIGHTING.pos[0],
+      keyY: p0.lightState?.pos?.[1] ?? COZY_LANTERN_LIGHTING.pos[1],
+      keyZ: p0.lightState?.pos?.[2] ?? COZY_LANTERN_LIGHTING.pos[2],
       copyLight: () => {},
       resetLight: () => {
-        st.lightPreset = 'Default'
-        ctrls.lightPreset?.updateDisplay()
         propsRef.current?.onLightReset?.()
       },
 
@@ -646,17 +569,8 @@ export function DebugGui({
       propsRef.current?.onCameraFolderToggle?.(!folder._closed)
     })
 
-    // 7. Lighting & Atmosphere Folder
+    // 7. Lighting & Atmosphere Folder (Cozy Lantern fine-tuning sliders)
     const lightFolder = gui.addFolder('Lighting & Atmosphere')
-    ctrls.lightPreset = lightFolder
-      .add(st, 'lightPreset', Object.keys(LIGHT_PRESETS))
-      .name('Preset')
-      .onChange(
-        guard((presetName) => {
-          const patch = LIGHT_PRESETS[presetName]
-          if (patch) propsRef.current?.onLightChange?.(patch)
-        }),
-      )
 
     const worldSub = lightFolder.addFolder('World & Fog')
     ctrls.worldLight = worldSub

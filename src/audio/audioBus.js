@@ -102,6 +102,7 @@ export class AudioBus {
     this.brownNoise = null
 
     this.config = {
+      audioEnabled: true,
       masterVolume: 0.72,
       musicVolume: 0.55,
       sfxVolume: 0.85,
@@ -109,7 +110,8 @@ export class AudioBus {
       musicEnabled: true,
       sfxEnabled: true,
       ambienceEnabled: true,
-      alertsEnabled: true,
+      carHornsEnabled: true,
+      trainsEnabled: true,
     }
 
     this.musicDuck = 1.0
@@ -234,10 +236,13 @@ export class AudioBus {
     const tc = immediate ? 0.005 : 0.06
     const c = this.config
 
-    const mVol = Math.max(0, Math.min(1, c.masterVolume))
-    const musVol = c.musicEnabled ? Math.max(0, Math.min(1, c.musicVolume)) * this.musicDuck : 0
-    const sfxVol = c.sfxEnabled ? Math.max(0, Math.min(1, c.sfxVolume)) : 0
-    const ambVol = c.ambienceEnabled ? Math.max(0, Math.min(1, c.ambienceVolume)) : 0
+    const masterOn = c.audioEnabled !== false
+    const mVol = masterOn ? Math.max(0, Math.min(1, c.masterVolume)) : 0
+    const musVol = masterOn && c.musicEnabled ? Math.max(0, Math.min(1, c.musicVolume)) * this.musicDuck : 0
+    // Keep SFX bus open if ANY of SFX, Car Horns, or Trains are enabled (individual triggers check their own flag!)
+    const anySfxActive = c.sfxEnabled || c.carHornsEnabled || c.trainsEnabled
+    const sfxVol = masterOn && anySfxActive ? Math.max(0, Math.min(1, c.sfxVolume)) : 0
+    const ambVol = masterOn && c.ambienceEnabled ? Math.max(0, Math.min(1, c.ambienceVolume)) : 0
 
     this.masterGain.gain.setTargetAtTime(mVol, now, tc)
     this.musicBus.gain.setTargetAtTime(musVol * 0.56, now, tc)

@@ -58,149 +58,60 @@ export function computeProgressiveChaseSpeed(distance, diffOrTel) {
   return spd
 }
 
+/**
+ * Single master winter-night lighting & bloom configuration ("Cozy Lantern").
+ * Tweak any value below directly to dial in the exact look across the entire game!
+ */
+export const COZY_LANTERN_LIGHTING = {
+  pos: [-14.0, 15.25, 17.25],
+  intensity: 1.1,
+  worldLight: 0.66,
+  skyDarkness: 0.6,
+  ambientIntensity: 0.68,
+  fogNear: 24,
+  fogFar: 70,
+  emissiveScale: 1.24,
+  lampCones: 1.4,
+  roadPools: 1.25,
+  carBeams: 1.25,
+  trainGlow: 1.25,
+  localBounce: 1.3,
+  bloomIntensity: 0.72,
+  bloomRadius: 0.76,
+  bloomThreshold: 0.98,
+  bloomSmoothing: 0.24,
+  sunShadow: false,
+  antlerShadow: false,
+}
+
 export const GRAPHICS_PRESETS = {
   low: {
     id: 'low',
     label: 'Low',
     dpr: 0.8,
-    bloomEnabled: false,
-    bloomIntensity: 0.4,
     bloomMsaa: 0,
-    sunShadow: false,
-    snowDensity: 'light',
     lowEndMode: true,
-    showBuildings: true,
-    showTrafficLights: true,
-    atmosphere: 'default',
   },
   medium: {
     id: 'medium',
     label: 'Medium',
     dpr: 1.0,
-    bloomEnabled: true,
-    bloomIntensity: 0.52,
     bloomMsaa: 0,
-    sunShadow: false,
-    snowDensity: 'normal',
     lowEndMode: false,
-    showBuildings: true,
-    showTrafficLights: true,
-    atmosphere: 'default',
   },
   high: {
     id: 'high',
     label: 'High',
     dpr: 1.5,
-    bloomEnabled: true,
-    bloomIntensity: 0.62,
     bloomMsaa: 2,
-    sunShadow: false,
-    snowDensity: 'normal',
     lowEndMode: false,
-    showBuildings: true,
-    showTrafficLights: true,
-    atmosphere: 'default',
   },
   ultra: {
     id: 'ultra',
     label: 'Ultra',
     dpr: 2.0,
-    bloomEnabled: true,
-    bloomIntensity: 0.78,
     bloomMsaa: 4,
-    sunShadow: true,
-    snowDensity: 'blizzard',
     lowEndMode: false,
-    showBuildings: true,
-    showTrafficLights: true,
-    atmosphere: 'cinematic',
-  },
-}
-
-export const ATMOSPHERE_PRESETS = {
-  default: {
-    id: 'default',
-    label: 'Moonlit Snow',
-    patch: {
-      worldLight: 1.0,
-      skyDarkness: 1.0,
-      ambientIntensity: 0.88,
-      fogNear: 24,
-      fogFar: 68,
-      intensity: 1.2,
-      emissiveScale: 1.0,
-      lampCones: 1.0,
-      roadPools: 1.0,
-      carBeams: 1.0,
-      trainGlow: 1.0,
-      localBounce: 1.0,
-      bloomRadius: 0.72,
-      bloomThreshold: 1.0,
-      bloomSmoothing: 0.22,
-    },
-  },
-  cinematic: {
-    id: 'cinematic',
-    label: 'Cozy Lantern',
-    patch: {
-      worldLight: 0.66,
-      skyDarkness: 0.6,
-      ambientIntensity: 0.68,
-      fogNear: 24,
-      fogFar: 70,
-      intensity: 1.1,
-      emissiveScale: 1.24,
-      lampCones: 1.4,
-      roadPools: 1.25,
-      carBeams: 1.25,
-      trainGlow: 1.25,
-      localBounce: 1.3,
-      bloomRadius: 0.76,
-      bloomThreshold: 0.98,
-      bloomSmoothing: 0.24,
-    },
-  },
-  deepNight: {
-    id: 'deepNight',
-    label: 'Silent Night',
-    patch: {
-      worldLight: 0.48,
-      skyDarkness: 0.36,
-      ambientIntensity: 0.52,
-      fogNear: 22,
-      fogFar: 66,
-      intensity: 0.95,
-      emissiveScale: 1.38,
-      lampCones: 1.35,
-      roadPools: 1.4,
-      carBeams: 1.35,
-      trainGlow: 1.35,
-      localBounce: 1.55,
-      bloomRadius: 0.78,
-      bloomThreshold: 0.95,
-      bloomSmoothing: 0.26,
-    },
-  },
-  neonGlow: {
-    id: 'neonGlow',
-    label: 'Festive Neon',
-    patch: {
-      worldLight: 0.4,
-      skyDarkness: 0.26,
-      ambientIntensity: 0.46,
-      fogNear: 20,
-      fogFar: 64,
-      intensity: 0.88,
-      emissiveScale: 1.62,
-      lampCones: 1.52,
-      roadPools: 1.6,
-      carBeams: 1.52,
-      trainGlow: 1.48,
-      localBounce: 1.72,
-      bloomRadius: 0.82,
-      bloomThreshold: 0.88,
-      bloomSmoothing: 0.3,
-    },
   },
 }
 
@@ -211,38 +122,24 @@ export const SNOW_DENSITY_COUNTS = {
   blizzard: 820,
 }
 
-export const STARTING_BIOME_OPTIONS = [
-  { id: 'city', label: 'Yuki City' },
-  { id: 'metro', label: 'Metro Line' },
-  { id: 'bamboo', label: 'Bamboo Grove' },
-  { id: 'river', label: 'Winter Bridge' },
-  { id: 'park', label: 'Snowy Park' },
-  { id: 'shrine', label: 'Torii Shrine' },
-]
-
 function buildAutoDefaultSettings() {
   const tier = INITIAL_HARDWARE.recommendedPreset
   const isMobile = INITIAL_HARDWARE.isMobileDevice
   const basePreset = GRAPHICS_PRESETS[tier] || GRAPHICS_PRESETS.high
 
   return {
-    // Graphics (auto-tuned on first visit for low-end mobile / standard mobile / desktop!)
+    // Graphics (Cozy Lantern lighting, HDR Bloom ON & Blizzard snowfall locked as crisp defaults)
     graphicsPreset: basePreset.id,
     dpr: isMobile ? Math.min(basePreset.dpr, 1.0) : basePreset.dpr,
-    // Skip heavy multi-pass HDR Bloom by default on mobile GPUs for locked 60 FPS (toggleable in Options!)
-    bloomEnabled: isMobile ? false : basePreset.bloomEnabled,
-    bloomIntensity: basePreset.bloomIntensity,
+    bloomEnabled: !basePreset.lowEndMode,
     bloomMsaa: isMobile ? 0 : basePreset.bloomMsaa,
-    sunShadow: basePreset.sunShadow,
-    snowDensity: isMobile && tier !== 'high' ? 'light' : basePreset.snowDensity,
-    lowEndMode: tier === 'low',
-    atmosphere: basePreset.atmosphere,
-    worldBrightness: 1.0,
-    showBuildings: basePreset.showBuildings,
-    showTrafficLights: basePreset.showTrafficLights,
+    snowDensity: 'blizzard',
+    lowEndMode: Boolean(basePreset.lowEndMode),
+    showBuildings: true,
+    showTrafficLights: true,
     showFps: true,
 
-    // Gameplay
+    // Gameplay (always starts in Yuki City with endless biome rotation & full arcade HUD)
     difficulty: 'classic',
     startingBiome: 'city',
     autoCycleBiomes: true,
@@ -250,15 +147,15 @@ function buildAutoDefaultSettings() {
     showLaneAlerts: true,
     showControlHints: true,
 
-    // Audio
+    // Audio (clean 4-switch control: Master On/Off, SFX, Car Horns, Trains)
+    audioEnabled: true,
+    sfxEnabled: true,
+    carHornsEnabled: true,
+    trainsEnabled: true,
     masterVolume: 0.72,
     musicVolume: 0.55,
     sfxVolume: 0.85,
     ambienceVolume: 0.72,
-    musicEnabled: true,
-    sfxEnabled: true,
-    ambienceEnabled: true,
-    alertsEnabled: true,
   }
 }
 
@@ -277,10 +174,48 @@ function loadSavedData() {
     const raw = window.localStorage.getItem(STORAGE_KEY)
     if (!raw) return { settings: { ...DEFAULT_SETTINGS }, records: { ...DEFAULT_RECORDS } }
     const parsed = JSON.parse(raw)
+    const saved = parsed.settings || {}
+    const lowEnd = typeof saved.lowEndMode === 'boolean' ? saved.lowEndMode : DEFAULT_SETTINGS.lowEndMode
+    const audioEnabled =
+      typeof saved.audioEnabled === 'boolean'
+        ? saved.audioEnabled
+        : saved.musicEnabled === false && saved.sfxEnabled === false && saved.ambienceEnabled === false
+          ? false
+          : true
+
     return {
       settings: {
         ...DEFAULT_SETTINGS,
-        ...(parsed.settings || {}),
+        graphicsPreset: saved.graphicsPreset || DEFAULT_SETTINGS.graphicsPreset,
+        dpr: typeof saved.dpr === 'number' ? saved.dpr : DEFAULT_SETTINGS.dpr,
+        bloomMsaa: typeof saved.bloomMsaa === 'number' ? saved.bloomMsaa : DEFAULT_SETTINGS.bloomMsaa,
+        lowEndMode: lowEnd,
+        showFps: typeof saved.showFps === 'boolean' ? saved.showFps : DEFAULT_SETTINGS.showFps,
+        audioEnabled,
+        sfxEnabled: typeof saved.sfxEnabled === 'boolean' ? saved.sfxEnabled : true,
+        carHornsEnabled:
+          typeof saved.carHornsEnabled === 'boolean'
+            ? saved.carHornsEnabled
+            : typeof saved.alertsEnabled === 'boolean'
+              ? saved.alertsEnabled
+              : true,
+        trainsEnabled:
+          typeof saved.trainsEnabled === 'boolean'
+            ? saved.trainsEnabled
+            : typeof saved.alertsEnabled === 'boolean'
+              ? saved.alertsEnabled
+              : true,
+        // Always enforce locked Cozy Lantern / HDR Bloom / Blizzard / Yuki City defaults!
+        bloomEnabled: !lowEnd,
+        snowDensity: 'blizzard',
+        showBuildings: true,
+        showTrafficLights: true,
+        startingBiome: 'city',
+        difficulty: 'classic',
+        autoCycleBiomes: true,
+        laneCameraEnabled: true,
+        showLaneAlerts: true,
+        showControlHints: true,
       },
       records: {
         ...DEFAULT_RECORDS,
@@ -313,17 +248,9 @@ export const useGameStore = create((set, get) => ({
     const next = { ...prev, ...patch }
 
     // If user manually tweaks a graphics knob without specifying a preset, mark preset as 'custom'
-    const gfxKeys = ['dpr', 'bloomEnabled', 'bloomIntensity', 'bloomMsaa', 'sunShadow', 'snowDensity', 'lowEndMode', 'showBuildings', 'showTrafficLights']
+    const gfxKeys = ['dpr', 'bloomMsaa', 'lowEndMode']
     if (!('graphicsPreset' in patch) && gfxKeys.some((k) => k in patch)) {
       next.graphicsPreset = 'custom'
-    }
-
-    // Sync worldBrightness when switching atmosphere presets
-    if ('atmosphere' in patch && !('worldBrightness' in patch)) {
-      const atm = ATMOSPHERE_PRESETS[patch.atmosphere]
-      if (atm) {
-        next.worldBrightness = atm.patch.worldLight
-      }
     }
 
     persistData(next, get().records)
@@ -333,21 +260,16 @@ export const useGameStore = create((set, get) => ({
   applyGraphicsPreset: (presetId) => {
     const preset = GRAPHICS_PRESETS[presetId]
     if (!preset) return
-    const atm = ATMOSPHERE_PRESETS[preset.atmosphere] || ATMOSPHERE_PRESETS.default
     const next = {
       ...get().settings,
       graphicsPreset: preset.id,
       dpr: preset.dpr,
-      bloomEnabled: preset.bloomEnabled,
-      bloomIntensity: preset.bloomIntensity,
+      bloomEnabled: !preset.lowEndMode,
       bloomMsaa: preset.bloomMsaa,
-      sunShadow: preset.sunShadow,
-      snowDensity: preset.snowDensity,
       lowEndMode: Boolean(preset.lowEndMode),
-      showBuildings: preset.showBuildings,
-      showTrafficLights: preset.showTrafficLights,
-      atmosphere: preset.atmosphere,
-      worldBrightness: atm.patch.worldLight,
+      snowDensity: 'blizzard',
+      showBuildings: true,
+      showTrafficLights: true,
     }
     persistData(next, get().records)
     set({ settings: next })
@@ -359,14 +281,14 @@ export const useGameStore = create((set, get) => ({
     set({ settings: next })
   },
 
-  recordRunResult: ({ score, distance, maxCombo }) => {
+  recordRunResult: ({ score = 0, distance = 0, maxCombo = 0 }) => {
     const prev = get().records
-    const cleanScore = Math.max(0, Math.floor(score || 0))
-    const cleanDist = Math.max(0, Math.floor(distance || 0))
-    const cleanCombo = Math.max(0, Math.floor(maxCombo || 0))
+    const cleanScore = Math.max(0, Math.floor(score))
+    const cleanDist = Math.max(0, Math.floor(distance))
+    const cleanCombo = Math.max(0, Math.floor(maxCombo))
 
-    const isNewBestScore = cleanScore > 0 && cleanScore > prev.bestScore
-    const isNewBestDistance = cleanDist > 0 && cleanDist > prev.bestDistance
+    const isNewBestScore = cleanScore > prev.bestScore && cleanScore > 0
+    const isNewBestDistance = cleanDist > prev.bestDistance && cleanDist > 0
 
     const next = {
       bestScore: Math.max(prev.bestScore, cleanScore),

@@ -155,7 +155,7 @@ export class MusicEngine {
   schedulerTick() {
     const ctx = this.bus.ctx
     if (!ctx || !this.bus.unlocked || this.mode === 'stopped') return
-    if (!this.bus.config.musicEnabled || this.bus.config.masterVolume <= 0.004) {
+    if (this.bus.config.audioEnabled === false || !this.bus.config.musicEnabled || this.bus.config.masterVolume <= 0.004) {
       // Keep cursor synced without scheduling idle oscillators while muted
       this.nextStepTime = ctx.currentTime + 0.08
       return

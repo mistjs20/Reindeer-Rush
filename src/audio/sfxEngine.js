@@ -15,8 +15,16 @@ export class SfxEngine {
 
   ready() {
     if (!this.bus.unlocked || !this.bus.ctx) return false
-    if (!this.bus.config.sfxEnabled || this.bus.config.masterVolume <= 0.004) return false
+    if (this.bus.config.audioEnabled === false || !this.bus.config.sfxEnabled || this.bus.config.masterVolume <= 0.004) {
+      return false
+    }
     return true
+  }
+
+  channelReady(flagKey) {
+    if (!this.bus.unlocked || !this.bus.ctx) return false
+    if (this.bus.config.audioEnabled === false || this.bus.config.masterVolume <= 0.004) return false
+    return Boolean(this.bus.config[flagKey])
   }
 
   connectOutput(node, pan = 0, reverbAmount = 0) {
@@ -438,8 +446,8 @@ export class SfxEngine {
    *  - `cart`:     Authentic Japanese Yatai wooden Hyoshigi clapper (`clack-clack!`) + tiny vendor bell
    */
   playVehicleHorn(vehicleKey = 'taxi', pan = 0, bypassCooldown = false) {
-    if (!this.ready()) return
-    if (!bypassCooldown && !this.bus.config.alertsEnabled) return
+    if (!bypassCooldown && !this.channelReady('carHornsEnabled')) return
+    if (bypassCooldown && (!this.bus.unlocked || !this.bus.ctx || this.bus.config.audioEnabled === false)) return
     const nowMs = performance.now()
     if (!bypassCooldown && nowMs - this.lastHornAt < 2400) return
     this.lastHornAt = nowMs
@@ -569,8 +577,8 @@ export class SfxEngine {
    * Warm two-tone Japanese commuter train air horn (Eb4 + G4) when approaching a crossing!
    */
   playTrainHorn(pan = 0, isOverhead = false, bypassCooldown = false) {
-    if (!this.ready()) return
-    if (!bypassCooldown && !this.bus.config.alertsEnabled) return
+    if (!bypassCooldown && !this.channelReady('trainsEnabled')) return
+    if (bypassCooldown && (!this.bus.unlocked || !this.bus.ctx || this.bus.config.audioEnabled === false)) return
     const nowMs = performance.now()
     if (!bypassCooldown && nowMs - this.lastTrainHornAt < 4500) return
     this.lastTrainHornAt = nowMs
@@ -606,7 +614,7 @@ export class SfxEngine {
   }
 
   playCrossingDing() {
-    if (!this.ready() || !this.bus.config.alertsEnabled) return
+    if (!this.channelReady('trainsEnabled')) return
     const ctx = this.bus.ctx
     const now = ctx.currentTime
     const strikes = [0, 0.24]

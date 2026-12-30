@@ -183,6 +183,7 @@ export class AmbienceEngine {
     if (
       this.paused ||
       !this.state.active ||
+      this.bus.config.audioEnabled === false ||
       !this.bus.config.ambienceEnabled ||
       this.bus.config.masterVolume <= 0.004
     ) {
@@ -228,7 +229,8 @@ export class AmbienceEngine {
     }
 
     // 3. Rhythmic Japanese Fumikiri Crossing Bell (`kan-kan-kan-kan!`) while gates are closed!
-    if (st.crossingBellProx > 0.05 && this.bus.config.alertsEnabled) {
+    const trainsOn = this.bus.config.trainsEnabled !== false
+    if (trainsOn && st.crossingBellProx > 0.05) {
       this.crossingBellTimer -= dt
       if (this.crossingBellTimer <= 0) {
         this.playCrossingBellStrike(st.crossingBellProx)
@@ -239,7 +241,7 @@ export class AmbienceEngine {
     }
 
     // 4. Rhythmic Ground Passing Train Steel Rail-Joint Clatter (`ka-chunk ka-chunk!`)
-    if (st.groundTrainProx > 0.08) {
+    if (trainsOn && st.groundTrainProx > 0.08) {
       this.groundClackTimer -= dt
       if (this.groundClackTimer <= 0) {
         this.playTrainRailClack(st.groundTrainProx, st.groundTrainPan, false)
@@ -249,7 +251,7 @@ export class AmbienceEngine {
     }
 
     // 5. Rhythmic Overhead Metro Train Track Clatter
-    if (st.metroTrainProx > 0.08) {
+    if (trainsOn && st.metroTrainProx > 0.08) {
       this.metroClackTimer -= dt
       if (this.metroClackTimer <= 0) {
         this.playTrainRailClack(st.metroTrainProx * 0.72, st.metroTrainPan, true)
@@ -267,7 +269,10 @@ export class AmbienceEngine {
     const st = this.state
 
     const activeMul =
-      this.paused || !st.active || !this.bus.config.ambienceEnabled ? 0.0 : 1.0
+      this.paused || !st.active || this.bus.config.audioEnabled === false || !this.bus.config.ambienceEnabled
+        ? 0.0
+        : 1.0
+    const trainMul = this.bus.config.trainsEnabled !== false ? activeMul : 0.0
 
     // Slow organic wind gust modulation
     const gust = 0.75 + 0.25 * Math.sin(this.windPhase * 0.7) + 0.12 * Math.sin(this.windPhase * 1.9)
@@ -293,8 +298,8 @@ export class AmbienceEngine {
 
     // Ground Crossing 6-Car Passing Commuter Train rumble + spatial stereo pan!
     const gProx = Math.max(0, Math.min(1, st.groundTrainProx))
-    n.groundTrainLow.gain.setTargetAtTime(Math.max(0.0001, gProx * 0.34 * activeMul), now, 0.06)
-    n.groundTrainMid.gain.setTargetAtTime(Math.max(0.0001, gProx * 0.14 * activeMul), now, 0.06)
+    n.groundTrainLow.gain.setTargetAtTime(Math.max(0.0001, gProx * 0.34 * trainMul), now, 0.06)
+    n.groundTrainMid.gain.setTargetAtTime(Math.max(0.0001, gProx * 0.14 * trainMul), now, 0.06)
     n.groundTrainMid.filter.frequency.setTargetAtTime(480 + gProx * 260, now, 0.08)
     if (n.groundTrainLow.panner) {
       n.groundTrainLow.panner.pan.setTargetAtTime(st.groundTrainPan, now, 0.05)
@@ -305,8 +310,8 @@ export class AmbienceEngine {
 
     // Overhead Elevated Metro Train viaduct roar + electric traction inverter hum!
     const mProx = Math.max(0, Math.min(1, st.metroTrainProx))
-    n.metroRumble.gain.setTargetAtTime(Math.max(0.0001, mProx * 0.22 * activeMul), now, 0.08)
-    n.metroMotorGain.gain.setTargetAtTime(Math.max(0.0001, mProx * 0.042 * activeMul), now, 0.08)
+    n.metroRumble.gain.setTargetAtTime(Math.max(0.0001, mProx * 0.22 * trainMul), now, 0.08)
+    n.metroMotorGain.gain.setTargetAtTime(Math.max(0.0001, mProx * 0.042 * trainMul), now, 0.08)
     // Gentle Doppler pitch shift as the elevated metro streaks past!
     const dopplerHz = 310 + mProx * 75 + Math.sin(this.windPhase * 2.2) * 8
     n.metroMotorOsc.frequency.setTargetAtTime(dopplerHz, now, 0.09)
