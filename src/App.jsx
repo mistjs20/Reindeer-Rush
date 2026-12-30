@@ -218,25 +218,49 @@ function App() {
     liveRunRef.current.debugModeOpen = debugModeOpen
   }, [giftScore.count, runDistance, giftScore.maxCombo, gamePhase, debugModeOpen])
 
-  // Unlock Web Audio seamlessly on the first user gesture & expose DEV audio telemetry
+  // Unlock Web Audio seamlessly on the first user gesture, warm-decode audio samples after hero reveal,
+  // wire crisp UI button hover SFX, and expose DEV audio telemetry!
   useEffect(() => {
     const handleFirstGesture = () => {
       soundEngine.unlock()
     }
+    const handlePointerOver = (e) => {
+      if (e.pointerType !== 'mouse') return
+      const btn = e.target?.closest?.('.toon-btn, .options-tab, .toon-close-btn')
+      if (!btn || btn.disabled) return
+      if (e.relatedTarget && btn.contains(e.relatedTarget)) return
+      soundEngine.playHover()
+    }
     window.addEventListener('pointerdown', handleFirstGesture, { passive: true })
     window.addEventListener('keydown', handleFirstGesture, { passive: true })
     window.addEventListener('touchstart', handleFirstGesture, { passive: true })
+    document.addEventListener('pointerover', handlePointerOver, { passive: true })
 
+    // Defer audio prefetch 450ms so initial 3D GLB + WebGL shader compile get 100% network/CPU priority
+    const prefetchTimer = window.setTimeout(() => {
+      soundEngine.prefetch()
+    }, 450)
+
+    let devAudioTimer = null
     if (import.meta.env.DEV) {
       window.__RR_AUDIO__ = () => soundEngine.getDebugStatus()
+      const publishAudioTelemetry = () => {
+        document.documentElement.dataset.rrAudio = JSON.stringify(soundEngine.getDebugStatus())
+      }
+      publishAudioTelemetry()
+      devAudioTimer = window.setInterval(publishAudioTelemetry, 350)
     }
 
     return () => {
+      window.clearTimeout(prefetchTimer)
+      if (devAudioTimer !== null) window.clearInterval(devAudioTimer)
       window.removeEventListener('pointerdown', handleFirstGesture)
       window.removeEventListener('keydown', handleFirstGesture)
       window.removeEventListener('touchstart', handleFirstGesture)
-      if (import.meta.env.DEV && window.__RR_AUDIO__) {
+      document.removeEventListener('pointerover', handlePointerOver)
+      if (import.meta.env.DEV) {
         delete window.__RR_AUDIO__
+        delete document.documentElement.dataset.rrAudio
       }
     }
   }, [])

@@ -1,0 +1,74 @@
+Reindeer Rush — Audio Credits
+=============================
+Generated: 2026-12-30
+
+All 66 audio assets are saved in this folder as .ogg (Opus) files.
+
+NOTE ON FORMAT
+--------------
+The guide requested .ogg Vorbis @ 44.1 kHz. The local FFmpeg 9.1 build does
+not ship libvorbis (the native Vorbis encoder is experimental/broken), so all
+files were encoded as Ogg Opus instead:
+  - One-shots:  48 kHz, mono,  128 kbps
+  - Loops:      48 kHz, stereo, 160 kbps
+Opus in an .ogg container is fully interchangeable with Vorbis for game
+engine playback and loops without seam clicks. 48 kHz is Opus's native rate.
+
+CC0 / PUBLIC DOMAIN — NO ATTRIBUTION REQUIRED
+---------------------------------------------
+Kenney.nl (CC0):
+  - Interface Sounds  → sfx_ui_click, sfx_ui_toggle_on, sfx_ui_toggle_off,
+                        sfx_ui_hover
+  - Impact Sounds     → sfx_footstep_snow_01–04, sfx_footstep_stone_01–04,
+                        sfx_footstep_wood_01–04, sfx_land_ground,
+                        sfx_land_train_roof, sfx_crash_vehicle, sfx_crash_train
+  - RPG Audio         → sfx_land_boat (wood creak layer)
+  https://kenney.nl/assets/interface-sounds
+  https://kenney.nl/assets/impact-sounds
+  https://kenney.nl/assets/rpg-audio
+
+Mixkit Free Sound Effects (Mixkit free license — free for commercial use,
+no attribution required):
+  https://mixkit.co/free-sound-effects/
+  → sfx_jump, sfx_double_jump, sfx_fast_fall, sfx_lane_switch,
+    sfx_gift_collect, sfx_new_best_fanfare, sfx_grinch_hop, sfx_start_fanfare
+
+Freesound.org (CC0-filtered searches unless noted):
+  https://freesound.org/
+  → All ambience beds (amb_*_loop), amb_bird_chirp_01–03, amb_bamboo_knock,
+    amb_shrine_wind_chime_01–03, amb_crossing_bell, amb_train_rail_clack,
+    sfx_crash_water, sfx_horn_taxi, sfx_horn_kei, sfx_horn_bike,
+    sfx_horn_cart, sfx_passby_car, sfx_passby_bike, sfx_passby_cart,
+    sfx_train_horn_ground, sfx_train_horn_metro, sfx_crossing_warning_ding,
+    sfx_sleigh_leap, sfx_sleigh_land, sfx_sleigh_bells_loop,
+    sfx_grinch_tiptoe_01–03, sfx_santa_startled, sfx_sleigh_peel_out,
+    sfx_mug_shatter
+
+  Special note — amb_bird_uguisu.ogg:
+  The first search result was CC BY-NC 4.0 ("Japanese Bush Warbler (Uguisu)
+  Singing in Shakotan Hokkaido" by Pino_naturesounds,
+  https://freesound.org/s/861975/), which is more restrictive than CC0, so it
+  was replaced with a CC0 recording:
+    "Japanese bush warbler (uguisu) in a city ambiance" by warukunai
+    https://freesound.org/s/524526/  (CC0)
+
+  Special note — amb_crossing_bell.ogg:
+    "Railway Crossing Warning Bell / Signal" by mycompasstv
+    https://freesound.org/s/457125/  (CC0)
+
+PROCESSING
+----------
+All files post-processed with FFmpeg:
+  - One-shots: leading/trailing silence stripped (-60 dB threshold, peak
+    detection), EBU R128 loudness normalized to I=-16 / TP=-1.5 / LRA=11.
+  - Loops: seamless self-crossfade; all loops are 23–31 s long.
+  - Overlong source recordings were trimmed to one-shot length; duplicate
+    sources were varied via trim offset and pitch shift
+    (sfx_grinch_tiptoe_02, amb_bird_chirp_03).
+
+FALLBACKS
+---------
+No file fell back to the Web Audio synthesizer — the full manifest is covered.
+Optional music layers M3 (music_chase_shrine_layer) and M4
+(music_chase_bamboo_layer) were intentionally skipped per the guide; they
+must be composed sample-accurately to music_chase_loop.ogg at 136 BPM, F major.

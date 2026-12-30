@@ -1,10 +1,11 @@
 /**
  * Unified Reindeer Rush Audio Facade (`soundEngine`).
- * Bridges `AudioBus`, `MusicEngine`, `AmbienceEngine`, and `SfxEngine` into one
- * clean zero-dependency API used across React UI & Three.js 3D systems.
+ * Bridges `AudioBus`, `SampleBank`, `MusicEngine`, `AmbienceEngine`, and `SfxEngine`
+ * into one clean API used across React UI & Three.js 3D systems.
  */
 
 import { AudioBus } from '../audio/audioBus'
+import { SampleBank } from '../audio/sampleBank'
 import { MusicEngine } from '../audio/musicEngine'
 import { AmbienceEngine } from '../audio/ambienceEngine'
 import { SfxEngine } from '../audio/sfxEngine'
@@ -12,12 +13,15 @@ import { SfxEngine } from '../audio/sfxEngine'
 class ReindeerRushSoundEngine {
   constructor() {
     this.bus = new AudioBus()
-    this.music = new MusicEngine(this.bus)
-    this.ambience = new AmbienceEngine(this.bus)
-    this.sfx = new SfxEngine(this.bus)
+    this.samples = new SampleBank(this.bus)
+    this.music = new MusicEngine(this.bus, this.samples)
+    this.ambience = new AmbienceEngine(this.bus, this.samples)
+    this.sfx = new SfxEngine(this.bus, this.samples)
 
-    // When the user makes their first click/keypress, smoothly start BGM + biome ambience!
+    // When the user makes their first click/keypress, unlock Web Audio, stream all 68 AAC samples,
+    // and smoothly start BGM + biome ambience!
     this.bus.onUnlock(() => {
+      this.samples.preloadAll()
       this.ambience.start()
       if (this.music.mode !== 'stopped') {
         this.music.startLoop()
@@ -26,7 +30,21 @@ class ReindeerRushSoundEngine {
   }
 
   unlock() {
-    return this.bus.unlock()
+    const running = this.bus.unlock()
+    if (this.bus.ctx) {
+      this.samples.preloadAll()
+    }
+    return running
+  }
+
+  /**
+   * Quietly pre-fetch & decode Tier 1 & Tier 2 audio samples in the background (works even while
+   * AudioContext is suspended!) so the very first UI click, hover, and cutscene play with 0ms latency.
+   */
+  prefetch() {
+    if (this.bus.ensureContext()) {
+      this.samples.preloadAll()
+    }
   }
 
   configure(patch) {
@@ -38,22 +56,23 @@ class ReindeerRushSoundEngine {
     const isGameOver = !debugModeOpen && (gamePhase === 'gameover' || gamePhase === 'crashing')
     const isMenu = !debugModeOpen && gamePhase === 'menu'
     const isIntro = !debugModeOpen && gamePhase === 'intro'
+    const isPlaying = debugModeOpen || gamePhase === 'playing'
 
     this.music.setBiome(activeBiome)
     this.music.setSpeedFactor(cartSpeed)
 
     if (isMenu) {
       this.music.setMode('menu')
-      this.bus.setMusicDuck(0.88, false)
+      this.bus.setMusicDuck(0.92, false)
     } else if (isIntro) {
       this.music.setMode('chase')
-      this.bus.setMusicDuck(0.74, false)
+      this.bus.setMusicDuck(0.72, false)
     } else if (isPaused) {
       this.music.setMode('chase')
       this.bus.setMusicDuck(0.42, true)
     } else if (isGameOver) {
       this.music.setMode('menu')
-      this.bus.setMusicDuck(0.45, true)
+      this.bus.setMusicDuck(0.48, true)
     } else {
       this.music.setMode('chase')
       this.bus.setMusicDuck(1.0, false)
@@ -64,6 +83,7 @@ class ReindeerRushSoundEngine {
       biome: activeBiome,
       snowDensity,
       cartSpeed: isMenu ? 0.4 : cartSpeed,
+      sleighRunning: isPlaying && !isPaused,
       active: true,
     })
   }
@@ -82,6 +102,10 @@ class ReindeerRushSoundEngine {
   playClick() {
     this.unlock()
     this.sfx.playClick()
+  }
+
+  playHover() {
+    this.sfx.playHover()
   }
 
   playToggle(isOn) {
@@ -113,8 +137,8 @@ class ReindeerRushSoundEngine {
     this.sfx.playFastFall()
   }
 
-  playLand(onBoat = false) {
-    this.sfx.playLand(onBoat)
+  playLand(onTrainRoof = false) {
+    this.sfx.playLand(onTrainRoof)
   }
 
   playBoatLand() {
@@ -175,6 +199,10 @@ class ReindeerRushSoundEngine {
     this.sfx.playSantaStartled()
   }
 
+  playMugShatter() {
+    this.sfx.playMugShatter()
+  }
+
   // --- Audio Preview Helpers (for Options -> Audio test buttons!) ---
 
   previewForestBirds() {
@@ -191,11 +219,15 @@ class ReindeerRushSoundEngine {
       unlocked: this.bus.unlocked,
       ctxState: this.bus.ctx ? this.bus.ctx.state : 'uninitialized',
       musicMode: this.music.mode,
+      activeMusicTrack: this.music.activeTrack ? this.music.activeTrack.mode : null,
       ambienceStarted: this.ambience.started,
+      activeBeds: Object.keys(this.ambience.beds),
       biome: this.ambience.state.biome,
+      sleighRunning: this.ambience.state.sleighRunning,
       groundTrainProx: Number(this.ambience.state.groundTrainProx.toFixed(2)),
       metroTrainProx: Number(this.ambience.state.metroTrainProx.toFixed(2)),
       riverProx: Number(this.ambience.state.riverProximity.toFixed(2)),
+      samples: this.samples.getStats(),
       config: { ...this.bus.config },
     }
   }

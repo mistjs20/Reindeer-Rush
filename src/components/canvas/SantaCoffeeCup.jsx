@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
 import { getCustomToonMaterial, getToonMaterial } from '../../utils/toonMaterial'
+import { soundEngine } from '../../utils/soundEngine'
 
 const STEAM_COUNT = 3
 const SIDEWALK_Y = 0.14
@@ -220,6 +221,7 @@ export function SantaCoffeeCup({ handBoneRef, introDirectorRef }) {
     quat: new THREE.Quaternion(),
     angVel: new THREE.Vector3(),
     grounded: false,
+    playedImpactSfx: false,
     steamClock: 0,
     tmpPalm: new THREE.Vector3(),
     tmpGripOff: new THREE.Vector3(),
@@ -243,6 +245,7 @@ export function SantaCoffeeCup({ handBoneRef, introDirectorRef }) {
       grp.visible = false
       st.prevMode = 'hidden'
       st.grounded = false
+      st.playedImpactSfx = false
       return
     }
 
@@ -318,6 +321,7 @@ export function SantaCoffeeCup({ handBoneRef, introDirectorRef }) {
       body.quaternion.copy(st.quat)
       st.prevMode = 'held'
       st.grounded = false
+      st.playedImpactSfx = false
     } else if (mode === 'dropped') {
       if (st.prevMode !== 'dropped') {
         if (st.prevMode !== 'held') {
@@ -379,6 +383,10 @@ export function SantaCoffeeCup({ handBoneRef, introDirectorRef }) {
         const floorY = SIDEWALK_Y + 0.072
         if (st.pos.y <= floorY) {
           st.pos.y = floorY
+          if (!st.playedImpactSfx) {
+            st.playedImpactSfx = true
+            soundEngine.playMugShatter()
+          }
           if (Math.abs(st.vel.y) > 0.65) {
             // Soft cushioned landing in fresh sidewalk snow!
             st.vel.y = -st.vel.y * 0.18
