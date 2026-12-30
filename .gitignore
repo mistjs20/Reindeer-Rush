@@ -74,6 +74,11 @@ report.[0-9]*.[0-9]*.[0-9]*.[0-9]*.json
 /playwright/.cache
 
 # ==============================================================================
+# Local Blender Asset Scripts (kept locally, excluded from Git)
+# ==============================================================================
+/scripts/
+
+# ==============================================================================
 # 3D Modeling Backups & Optional Cloudflare R2 Asset Exclusions
 # ==============================================================================
 # Blender auto-backups and generic temp/backup files
