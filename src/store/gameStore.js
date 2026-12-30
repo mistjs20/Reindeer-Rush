@@ -1,5 +1,4 @@
 import { create } from 'zustand'
-import { INITIAL_HARDWARE } from '../utils/deviceProfile'
 
 const STORAGE_KEY = 'reindeer_rush_save_v1'
 
@@ -115,6 +114,14 @@ export const GRAPHICS_PRESETS = {
   },
 }
 
+export const PRESET_STEP_ORDER = ['ultra', 'high', 'medium', 'low']
+
+export function getLowerGraphicsPreset(presetId) {
+  const idx = PRESET_STEP_ORDER.indexOf(presetId)
+  if (idx === -1) return 'high'
+  return idx < PRESET_STEP_ORDER.length - 1 ? PRESET_STEP_ORDER[idx + 1] : null
+}
+
 export const SNOW_DENSITY_COUNTS = {
   off: 0,
   light: 120,
@@ -123,18 +130,18 @@ export const SNOW_DENSITY_COUNTS = {
 }
 
 function buildAutoDefaultSettings() {
-  const tier = INITIAL_HARDWARE.recommendedPreset
-  const isMobile = INITIAL_HARDWARE.isMobileDevice
-  const basePreset = GRAPHICS_PRESETS[tier] || GRAPHICS_PRESETS.high
+  // Always launch on Ultra by default; first-time FPS benchmark steps down if < 30 FPS and saves.
+  const basePreset = GRAPHICS_PRESETS.ultra
 
   return {
     // Graphics (Cozy Lantern lighting, HDR Bloom ON & Blizzard snowfall locked as crisp defaults)
     graphicsPreset: basePreset.id,
-    dpr: isMobile ? Math.min(basePreset.dpr, 1.0) : basePreset.dpr,
+    dpr: basePreset.dpr,
     bloomEnabled: !basePreset.lowEndMode,
-    bloomMsaa: isMobile ? 0 : basePreset.bloomMsaa,
+    bloomMsaa: basePreset.bloomMsaa,
     snowDensity: 'blizzard',
     lowEndMode: Boolean(basePreset.lowEndMode),
+    autoBenchmarkDone: false,
     showBuildings: true,
     showTrafficLights: true,
     showFps: true,
@@ -177,9 +184,15 @@ function loadSavedData() {
     const saved = parsed.settings || {}
     const presetKey = GRAPHICS_PRESETS[saved.graphicsPreset]
       ? saved.graphicsPreset
-      : DEFAULT_SETTINGS.graphicsPreset
-    const presetObj = GRAPHICS_PRESETS[presetKey] || GRAPHICS_PRESETS.high
+      : saved.lowEndMode
+        ? 'low'
+        : DEFAULT_SETTINGS.graphicsPreset
+    const presetObj = GRAPHICS_PRESETS[presetKey] || GRAPHICS_PRESETS.ultra
     const lowEnd = typeof saved.lowEndMode === 'boolean' ? saved.lowEndMode : Boolean(presetObj.lowEndMode)
+    // Preserve user's saved preset on subsequent launches; only keep benchmarking if a first-time
+    // benchmark explicitly saved `autoBenchmarkDone: false` mid-step-down.
+    const autoBenchmarkDone =
+      typeof saved.autoBenchmarkDone === 'boolean' ? saved.autoBenchmarkDone : true
     const audioEnabled =
       typeof saved.audioEnabled === 'boolean'
         ? saved.audioEnabled
@@ -191,9 +204,10 @@ function loadSavedData() {
       settings: {
         ...DEFAULT_SETTINGS,
         graphicsPreset: presetObj.id,
-        dpr: INITIAL_HARDWARE.isMobileDevice ? Math.min(presetObj.dpr, 1.0) : presetObj.dpr,
-        bloomMsaa: INITIAL_HARDWARE.isMobileDevice ? 0 : presetObj.bloomMsaa,
+        dpr: lowEnd ? Math.min(presetObj.dpr, 0.85) : presetObj.dpr,
+        bloomMsaa: presetObj.bloomMsaa,
         lowEndMode: lowEnd,
+        autoBenchmarkDone,
         showFps: typeof saved.showFps === 'boolean' ? saved.showFps : DEFAULT_SETTINGS.showFps,
         audioEnabled,
         sfxEnabled: typeof saved.sfxEnabled === 'boolean' ? saved.sfxEnabled : true,
@@ -251,16 +265,17 @@ export const useGameStore = create((set, get) => ({
     const prev = get().settings
     const next = { ...prev, ...patch }
 
-    // If user manually tweaks a graphics knob without specifying a preset, mark preset as 'custom'
-    const gfxKeys = ['dpr', 'bloomMsaa', 'lowEndMode']
-    if (!('graphicsPreset' in patch) && gfxKeys.some((k) => k in patch)) {
-      next.graphicsPreset = 'custom'
+    // Any manual graphics adjustment overrides first-time auto-downgrade permanently
+    const gfxKeys = ['graphicsPreset', 'dpr', 'bloomMsaa', 'lowEndMode']
+    if (gfxKeys.some((k) => k in patch)) {
+      next.autoBenchmarkDone = true
     }
 
     persistData(next, get().records)
     set({ settings: next })
   },
 
+  // Manual user preset selection in Options: permanently overrides & disables first-time auto-downgrade
   applyGraphicsPreset: (presetId) => {
     const preset = GRAPHICS_PRESETS[presetId]
     if (!preset) return
@@ -271,6 +286,7 @@ export const useGameStore = create((set, get) => ({
       bloomEnabled: !preset.lowEndMode,
       bloomMsaa: preset.bloomMsaa,
       lowEndMode: Boolean(preset.lowEndMode),
+      autoBenchmarkDone: true,
       snowDensity: 'blizzard',
       showBuildings: true,
       showTrafficLights: true,
@@ -279,8 +295,37 @@ export const useGameStore = create((set, get) => ({
     set({ settings: next })
   },
 
+  // First-time-only automatic FPS step-down: saves stepped-down preset and continues until >= 30 FPS or 'low'
+  applyAutoGraphicsPreset: (presetId, markDone = false) => {
+    const preset = GRAPHICS_PRESETS[presetId]
+    if (!preset) return
+    const next = {
+      ...get().settings,
+      graphicsPreset: preset.id,
+      dpr: preset.dpr,
+      bloomEnabled: !preset.lowEndMode,
+      bloomMsaa: preset.bloomMsaa,
+      lowEndMode: Boolean(preset.lowEndMode),
+      autoBenchmarkDone: Boolean(markDone),
+      snowDensity: 'blizzard',
+      showBuildings: true,
+      showTrafficLights: true,
+    }
+    persistData(next, get().records)
+    set({ settings: next })
+  },
+
+  // Lock in & persist the current preset once first-time FPS check passes (>= 30 FPS) or reaches 'low'
+  completeAutoBenchmark: () => {
+    const prev = get().settings
+    if (prev.autoBenchmarkDone) return
+    const next = { ...prev, autoBenchmarkDone: true }
+    persistData(next, get().records)
+    set({ settings: next })
+  },
+
   resetSettings: () => {
-    const next = { ...DEFAULT_SETTINGS }
+    const next = { ...DEFAULT_SETTINGS, autoBenchmarkDone: true }
     persistData(next, get().records)
     set({ settings: next })
   },

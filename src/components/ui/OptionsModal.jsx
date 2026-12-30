@@ -127,13 +127,14 @@ export function OptionsModal({
                 </div>
                 <ToonSwitch
                   checked={Boolean(settings.lowEndMode)}
-                  onToggle={(val) =>
+                  onToggle={(val) => {
+                    const activePreset = GRAPHICS_PRESETS[settings.graphicsPreset] || GRAPHICS_PRESETS.ultra
                     onUpdateSettings(
                       val
-                        ? { lowEndMode: true, bloomEnabled: false, dpr: Math.min(settings.dpr, 0.85) }
-                        : { lowEndMode: false, bloomEnabled: true },
+                        ? { lowEndMode: true, bloomEnabled: false, dpr: Math.min(activePreset.dpr, 0.85) }
+                        : { lowEndMode: false, bloomEnabled: true, dpr: activePreset.dpr },
                     )
-                  }
+                  }}
                   ariaLabel="Toggle Low-End Battery Saver Mode"
                 />
               </div>

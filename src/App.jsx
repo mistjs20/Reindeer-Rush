@@ -17,6 +17,7 @@ import {
   COZY_LANTERN_LIGHTING,
   computeProgressiveChaseSpeed,
   DIFFICULTY_PRESETS,
+  getLowerGraphicsPreset,
   SNOW_DENSITY_COUNTS,
   useGameStore,
 } from './store/gameStore'
@@ -116,6 +117,8 @@ function App() {
   const records = useGameStore((s) => s.records)
   const updateSettings = useGameStore((s) => s.updateSettings)
   const applyGraphicsPreset = useGameStore((s) => s.applyGraphicsPreset)
+  const applyAutoGraphicsPreset = useGameStore((s) => s.applyAutoGraphicsPreset)
+  const completeAutoBenchmark = useGameStore((s) => s.completeAutoBenchmark)
   const resetSettings = useGameStore((s) => s.resetSettings)
   const recordRunResult = useGameStore((s) => s.recordRunResult)
 
@@ -318,6 +321,103 @@ function App() {
     }
     prevTrainWarnRef.current = trainWarning
   }, [trainWarning, gamePhase, debugModeOpen])
+
+  // First-time-only automatic graphics tier calibration:
+  // Always launches on Ultra by default. After the 3D scene finishes loading & warming up, measures
+  // real visible frame rate for 2s. If average FPS < 30, steps down one tier (Ultra -> High -> Medium
+  // -> Low), saves immediately, and re-tests until >= 30 FPS or Low is reached. Once settled (or if
+  // the user manually selects any preset in Options), locks & persists so future launches load the
+  // saved preset directly without ever re-running automatic downgrade.
+  useEffect(() => {
+    if (!sceneReady || settings.autoBenchmarkDone) return undefined
+
+    const WARMUP_MS = 1400
+    const SAMPLE_MS = 2000
+    const MIN_TARGET_FPS = 30
+    const MAX_VALID_FRAME_MS = 500
+
+    let rafId = 0
+    let cancelled = false
+    let lastTs = 0
+    let warmupElapsed = 0
+    let sampleElapsed = 0
+    let sampleFrames = 0
+
+    const onVisibilityChange = () => {
+      if (document.visibilityState !== 'visible') {
+        lastTs = 0
+      }
+    }
+    document.addEventListener('visibilitychange', onVisibilityChange)
+
+    const tick = (now) => {
+      if (cancelled) return
+
+      if (document.visibilityState !== 'visible') {
+        lastTs = 0
+        rafId = window.requestAnimationFrame(tick)
+        return
+      }
+
+      if (lastTs === 0) {
+        lastTs = now
+        rafId = window.requestAnimationFrame(tick)
+        return
+      }
+
+      const dt = now - lastTs
+      lastTs = now
+
+      // Ignore OS sleep/tab-switch spikes so background pauses never trigger a false downgrade
+      if (dt <= 0 || dt > MAX_VALID_FRAME_MS) {
+        rafId = window.requestAnimationFrame(tick)
+        return
+      }
+
+      if (warmupElapsed < WARMUP_MS) {
+        warmupElapsed += dt
+        rafId = window.requestAnimationFrame(tick)
+        return
+      }
+
+      sampleElapsed += dt
+      sampleFrames += 1
+
+      if (sampleElapsed >= SAMPLE_MS) {
+        // Re-check store in case user manually picked a preset right before this tick
+        if (useGameStore.getState().settings.autoBenchmarkDone) return
+
+        const avgFps = (sampleFrames * 1000) / sampleElapsed
+        if (avgFps < MIN_TARGET_FPS) {
+          const nextPreset = getLowerGraphicsPreset(settings.graphicsPreset)
+          if (nextPreset) {
+            applyAutoGraphicsPreset(nextPreset, nextPreset === 'low')
+          } else {
+            completeAutoBenchmark()
+          }
+        } else {
+          completeAutoBenchmark()
+        }
+        return
+      }
+
+      rafId = window.requestAnimationFrame(tick)
+    }
+
+    rafId = window.requestAnimationFrame(tick)
+
+    return () => {
+      cancelled = true
+      window.cancelAnimationFrame(rafId)
+      document.removeEventListener('visibilitychange', onVisibilityChange)
+    }
+  }, [
+    sceneReady,
+    settings.autoBenchmarkDone,
+    settings.graphicsPreset,
+    applyAutoGraphicsPreset,
+    completeAutoBenchmark,
+  ])
 
   // Cleanup all timers on unmount
   useEffect(() => {
