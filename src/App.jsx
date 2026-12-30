@@ -5,6 +5,7 @@ import { ModelShowcaseScene } from './scenes/ModelShowcaseScene'
 import { DebugGui } from './components/ui/DebugGui'
 import { ScoreHUD } from './components/ui/ScoreHUD'
 import { FpsCounter } from './components/ui/FpsCounter'
+import { AudioMuteCard } from './components/ui/AudioMuteCard'
 import { MainMenu } from './components/ui/MainMenu'
 import { HowToPlayModal } from './components/ui/HowToPlayModal'
 import { OptionsModal } from './components/ui/OptionsModal'
@@ -126,6 +127,7 @@ function App() {
   // Core game phase state machine: 'menu' | 'intro' | 'playing' | 'paused' | 'crashing' | 'gameover'
   const [gamePhase, setGamePhase] = useState('menu')
   const [sceneReady, setSceneReady] = useState(false)
+  const [audioUnlocked, setAudioUnlocked] = useState(() => soundEngine.isUnlocked())
   const [activeModal, setActiveModal] = useState(null) // null | 'howtoplay' | 'options'
   const [debugModeOpen, setDebugModeOpen] = useState(false)
   const [runId, setRunId] = useState(0)
@@ -236,6 +238,10 @@ function App() {
     window.addEventListener('touchstart', handleFirstGesture, { passive: true })
     document.addEventListener('pointerover', handlePointerOver, { passive: true })
 
+    const unsubscribeUnlock = soundEngine.subscribeUnlock(() => {
+      setAudioUnlocked(true)
+    })
+
     // Defer audio prefetch 450ms so initial 3D GLB + WebGL shader compile get 100% network/CPU priority
     const prefetchTimer = window.setTimeout(() => {
       soundEngine.prefetch()
@@ -252,6 +258,7 @@ function App() {
     }
 
     return () => {
+      unsubscribeUnlock()
       window.clearTimeout(prefetchTimer)
       if (devAudioTimer !== null) window.clearInterval(devAudioTimer)
       window.removeEventListener('pointerdown', handleFirstGesture)
@@ -733,9 +740,22 @@ function App() {
     updateSettings({ audioEnabled: nextAudioEnabled })
     soundEngine.configure({ audioEnabled: nextAudioEnabled })
     if (nextAudioEnabled) {
+      soundEngine.unlock()
       soundEngine.playClick()
     }
   }, [settings.audioEnabled, updateSettings])
+
+  // Smart click handler for the always-visible top Audio Card:
+  // If audio is enabled in settings but still awaiting Chrome's first-gesture autoplay unlock,
+  // clicking unlocks & starts music immediately instead of muting it!
+  const handleGlobalAudioClick = useCallback(() => {
+    if (settings.audioEnabled !== false && !audioUnlocked) {
+      soundEngine.unlock()
+      soundEngine.playClick()
+      return
+    }
+    handleToggleMute()
+  }, [settings.audioEnabled, audioUnlocked, handleToggleMute])
 
   // Global keyboard handler across Menu, Playing, Paused, Game Over & Debug Mode
   useEffect(() => {
@@ -1364,12 +1384,20 @@ function App() {
           onUpdateSettings={handleOptionsUpdate}
           onApplyGraphicsPreset={applyGraphicsPreset}
           onResetSettings={resetSettings}
-          onOpenDebug={openDebugMode}
           onClose={() => setActiveModal(null)}
         />
       )}
 
-      <FpsCounter visible={sceneReady && settings.showFps} />
+      {sceneReady && (
+        <div className="global-top-right-bar">
+          <AudioMuteCard
+            isMuted={isMuted}
+            audioUnlocked={audioUnlocked}
+            onClick={handleGlobalAudioClick}
+          />
+          <FpsCounter visible={settings.showFps} />
+        </div>
+      )}
 
       {/* Festive Cel-Shaded Boot Curtain — fades away smoothly once all hero GLBs & shaders are warmed! */}
       <div

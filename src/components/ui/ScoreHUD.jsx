@@ -38,16 +38,13 @@ export function ScoreHUD({
   obstaclesEnabled = true,
   showLaneAlerts = true,
   showControlHints = true,
-  showFps = true,
   isTouchUi = false,
-  isMuted = false,
   laneThreats = 0,
   trainWarning = false,
   riverWarning = false,
   santaOnBoat = false,
   hitFlash = false,
   onPause = null,
-  onToggleMute = null,
 }) {
   const showGameplayHud = mode === 'chase' || mode === 'santa'
   if (!showGameplayHud) return null
@@ -84,38 +81,12 @@ export function ScoreHUD({
       )}
 
       {isGameMode && (
-        <div
-          className="game-hud-top-right"
-          style={{ top: showFps ? '52px' : '14px' }}
-        >
+        <div className="game-hud-top-right">
           <div className="game-hud-right-row">
             <div className="game-hud-best-pill" aria-label={`Best score: ${Math.max(bestScore, score)}`}>
               <span aria-hidden="true">★</span>
               <span>BEST {Math.max(bestScore, score)}</span>
             </div>
-            {onToggleMute && (
-              <button
-                type="button"
-                className="game-hud-icon-btn"
-                style={{ width: '38px', height: '38px' }}
-                onClick={onToggleMute}
-                aria-label={isMuted ? 'Unmute Sound Effects' : 'Mute Sound Effects'}
-                title={isMuted ? 'Unmute SFX' : 'Mute SFX'}
-              >
-                {isMuted ? (
-                  <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
-                    <path d="M11 5 L6 9 H2 V15 H6 L11 19 Z" fill="#0b1120" />
-                    <path d="M16 9 L22 15 M22 9 L16 15" stroke="#e2283a" strokeWidth="2.8" strokeLinecap="round" />
-                  </svg>
-                ) : (
-                  <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
-                    <path d="M11 5 L6 9 H2 V15 H6 L11 19 Z" fill="#0b1120" />
-                    <path d="M15.5 8.5 A5 5 0 0 1 15.5 15.5" fill="none" stroke="#269c4f" strokeWidth="2.5" strokeLinecap="round" />
-                    <path d="M18.5 5.8 A9 9 0 0 1 18.5 18.2" fill="none" stroke="#269c4f" strokeWidth="2.5" strokeLinecap="round" />
-                  </svg>
-                )}
-              </button>
-            )}
           </div>
         </div>
       )}

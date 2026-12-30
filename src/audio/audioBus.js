@@ -63,6 +63,10 @@ export class AudioBus {
 
   onUnlock(cb) {
     this.onUnlockCallbacks.push(cb)
+    return () => {
+      const idx = this.onUnlockCallbacks.indexOf(cb)
+      if (idx !== -1) this.onUnlockCallbacks.splice(idx, 1)
+    }
   }
 
   ensureContext() {

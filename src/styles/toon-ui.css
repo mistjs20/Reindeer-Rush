@@ -1159,7 +1159,7 @@
 
 .game-hud-top-right {
   position: fixed;
-  top: 14px;
+  top: 66px;
   right: 16px;
   z-index: 16;
   display: flex;
@@ -1497,21 +1497,84 @@
   text-shadow: 0 1.5px 0 var(--toon-ink);
 }
 
-.fps-counter-toon {
+/* Always-visible top-right global bar (Menu-card Audio control + FPS pill, stays above all modals!) */
+.global-top-right-bar {
   position: fixed;
-  top: 14px;
-  right: 16px;
-  z-index: 40;
+  top: max(12px, env(safe-area-inset-top));
+  right: max(14px, env(safe-area-inset-right));
+  z-index: 45;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  pointer-events: none;
+}
+
+.global-audio-card {
+  pointer-events: auto;
+  display: inline-flex;
+  align-items: center;
+  padding: 4px;
+  border-radius: 15px;
+  border: 3px solid var(--toon-ink);
+  background: linear-gradient(180deg, var(--toon-cream) 0% 78%, var(--toon-cream-shade) 78% 100%);
+  box-shadow:
+    0 4px 0 var(--toon-ink),
+    0 10px 22px rgba(4, 9, 24, 0.36);
+}
+
+.global-audio-pill {
+  gap: 6px;
+  padding: 5px 11px 5px 9px;
+  border-radius: 10px;
+  border-width: 2.5px;
+  font-size: 0.74rem;
+  letter-spacing: 0.04em;
+  box-shadow: 0 3px 0 var(--toon-ink);
+}
+
+.global-audio-pill:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 4px 0 var(--toon-ink);
+}
+
+.global-audio-pill:active {
+  transform: translateY(2px);
+  box-shadow: 0 1px 0 var(--toon-ink);
+}
+
+.global-audio-pill-on {
+  background: linear-gradient(180deg, var(--toon-green-hi) 0% 56%, var(--toon-green) 56% 100%);
+  color: #fff;
+  text-shadow: 0 1.5px 0 var(--toon-ink);
+}
+
+.global-audio-pill-unlock {
+  background: linear-gradient(180deg, var(--toon-gold-hi) 0% 56%, var(--toon-gold) 56% 100%);
+  color: var(--toon-ink);
+  text-shadow: none;
+}
+
+.global-audio-pill-muted {
+  background: linear-gradient(180deg, var(--toon-red) 0% 56%, var(--toon-red-lo) 56% 100%);
+  color: #fff;
+  text-shadow: 0 1.5px 0 var(--toon-ink);
+}
+
+.global-audio-icon {
+  flex-shrink: 0;
+}
+
+.fps-counter-toon {
   pointer-events: none;
   user-select: none;
-  padding: 3px 9px;
-  border-radius: 10px;
-  border: 2.5px solid var(--toon-ink);
-  background: rgba(11, 17, 32, 0.82);
-  box-shadow: 0 3px 0 var(--toon-ink);
+  padding: 6px 10px;
+  border-radius: 12px;
+  border: 3px solid var(--toon-ink);
+  background: rgba(11, 17, 32, 0.86);
+  box-shadow: 0 4px 0 var(--toon-ink);
   color: #facc15;
   font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-  font-size: 0.86rem;
+  font-size: 0.84rem;
   font-weight: 800;
   font-variant-numeric: tabular-nums;
   letter-spacing: 0.03em;
@@ -1652,12 +1715,32 @@
 }
 
 .game-hud-top-right {
-  right: max(16px, env(safe-area-inset-right));
+  top: calc(max(12px, env(safe-area-inset-top)) + 52px);
+  right: max(14px, env(safe-area-inset-right));
 }
 
-.fps-counter-toon {
-  top: max(14px, env(safe-area-inset-top));
-  right: max(16px, env(safe-area-inset-right));
+@media (max-width: 560px) {
+  .global-top-right-bar {
+    gap: 6px;
+  }
+
+  .global-audio-card {
+    padding: 3px;
+    border-radius: 12px;
+  }
+
+  .global-audio-pill {
+    padding: 4px 7px;
+  }
+
+  .global-audio-label {
+    display: none;
+  }
+
+  .fps-counter-toon {
+    padding: 4px 7px;
+    font-size: 0.74rem;
+  }
 }
 
 .score-hud {

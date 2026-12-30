@@ -32,7 +32,6 @@ export function OptionsModal({
   onUpdateSettings,
   onApplyGraphicsPreset,
   onResetSettings,
-  onOpenDebug = null,
   onClose,
 }) {
   const [tab, setTab] = useState('graphics')
@@ -61,7 +60,7 @@ export function OptionsModal({
               <h2 id="options-modal-title" className="toon-modal-title">
                 OPTIONS
               </h2>
-              <p className="toon-modal-subtitle">Graphics, Gameplay &amp; Festive Audio</p>
+              <p className="toon-modal-subtitle">Graphics &amp; Festive Audio</p>
             </div>
           </div>
 
@@ -87,15 +86,6 @@ export function OptionsModal({
             onClick={() => selectTab('graphics')}
           >
             <span>Graphics</span>
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={tab === 'gameplay'}
-            className={`toon-tab ${tab === 'gameplay' ? 'toon-tab-active' : ''}`}
-            onClick={() => selectTab('gameplay')}
-          >
-            <span>Gameplay</span>
           </button>
           <button
             type="button"
@@ -193,31 +183,6 @@ export function OptionsModal({
                   ariaLabel="Toggle FPS Counter"
                 />
               </div>
-            </div>
-          )}
-
-          {tab === 'gameplay' && (
-            <div className="opt-section">
-              {onOpenDebug && (
-                <div className="opt-row">
-                  <div className="opt-row-meta">
-                    <span className="opt-label">Debug Mode (lil-gui)</span>
-                    <span className="opt-desc">
-                      Open sandbox inspector with non-fatal Santa hits, camera/lighting controls &amp; telemetry
-                    </span>
-                  </div>
-                  <button
-                    type="button"
-                    className="toon-btn toon-btn-sm toon-btn-navy"
-                    onClick={() => {
-                      soundEngine.playClick()
-                      onOpenDebug()
-                    }}
-                  >
-                    Open Debug
-                  </button>
-                </div>
-              )}
             </div>
           )}
 

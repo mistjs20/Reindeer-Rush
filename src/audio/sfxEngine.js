@@ -144,16 +144,16 @@ export class SfxEngine {
   playFootstep(surface = 'snow') {
     if (!this.ready()) return
     let buf = null
-    let vol = 0.16
+    let vol = 0.11
     if (surface === 'shrine') {
       buf = this.samples.pickVariant('footstep_stone', FOOTSTEP_STONE_KEYS)
-      vol = 0.18
+      vol = 0.125
     } else if (surface === 'boat' || surface === 'bridge') {
       buf = this.samples.pickVariant('footstep_wood', FOOTSTEP_WOOD_KEYS)
-      vol = 0.19
+      vol = 0.13
     } else {
       buf = this.samples.pickVariant('footstep_snow', FOOTSTEP_SNOW_KEYS)
-      vol = 0.16
+      vol = 0.11
     }
     if (!buf) return
     this.playBuffer(buf, {

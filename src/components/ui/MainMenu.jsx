@@ -51,10 +51,7 @@ export function MainMenu({
   onOpenHowToPlay,
   onOpenOptions,
   onOpenDebug,
-  onToggleMute,
 }) {
-  const isMuted = settings.audioEnabled === false
-
   return (
     <section className="toon-overlay-screen toon-menu-backdrop" aria-label="Main Menu">
       <div className="menu-shell">
@@ -140,28 +137,17 @@ export function MainMenu({
               <span>Save Christmas!</span>
             </span>
 
-            <div style={{ display: 'flex', gap: '6px' }}>
-              <button
-                type="button"
-                className="toon-btn toon-btn-sm toon-btn-cyan"
-                onClick={onToggleMute}
-                aria-label={isMuted ? 'Unmute Audio' : 'Mute Audio'}
-                title={isMuted ? 'Unmute Music & SFX' : 'Mute Music & SFX'}
-              >
-                {isMuted ? 'AUDIO: OFF' : 'AUDIO: ON'}
-              </button>
-              <button
-                type="button"
-                className="toon-btn toon-btn-sm toon-btn-navy"
-                onClick={() => {
-                  soundEngine.playClick()
-                  onOpenDebug()
-                }}
-                title="Open Debug Mode (lil-gui Inspector, Sandbox & Telemetry)"
-              >
-                Debug
-              </button>
-            </div>
+            <button
+              type="button"
+              className="toon-btn toon-btn-sm toon-btn-navy"
+              onClick={() => {
+                soundEngine.playClick()
+                onOpenDebug()
+              }}
+              title="Open Debug Mode (lil-gui Inspector, Sandbox & Telemetry)"
+            >
+              Debug
+            </button>
           </div>
         </div>
 

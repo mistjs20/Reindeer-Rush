@@ -39,12 +39,27 @@ class ReindeerRushSoundEngine {
 
   /**
    * Quietly pre-fetch & decode Tier 1 & Tier 2 audio samples in the background (works even while
-   * AudioContext is suspended!) so the very first UI click, hover, and cutscene play with 0ms latency.
+   * AudioContext is suspended!) and opportunistically unlock audio when the browser allows autoplay.
    */
   prefetch() {
     if (this.bus.ensureContext()) {
       this.samples.preloadAll()
+      // Succeeds immediately on browsers/origins with autoplay permission; stays gracefully
+      // suspended until the user's first click/tap/keypress under standard Chrome autoplay rules.
+      this.bus.unlock()
     }
+  }
+
+  isUnlocked() {
+    return Boolean(this.bus.unlocked)
+  }
+
+  subscribeUnlock(cb) {
+    if (this.bus.unlocked) {
+      cb()
+      return () => {}
+    }
+    return this.bus.onUnlock(cb)
   }
 
   configure(patch) {
