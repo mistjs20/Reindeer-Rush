@@ -85,13 +85,23 @@ const VEHICLE_SPECS = [
     wheelRR: 0.27 * VEH_S,
     driveMin: 4.0,
     driveMax: 5.4,
-    beamOffsetX: 0.48 * VEH_S,
-    beamY: 0.42 * VEH_S,
-    beamZ: -1.55 * VEH_S,
-    beamLen: 2.9,
-    beamNearW: 0.22,
-    beamFarW: 1.0,
-    tailZ: 1.82 * VEH_S,
+    lightStyle: 'dualSpot',
+    beamOffsetX: 0.41,
+    beamY: 0.42,
+    beamZ: -1.25,
+    coneNearR: 0.085,
+    coneFarR: 0.62,
+    coneLen: 3.65,
+    coneDropY: 0.25,
+    haloSize: 0.72,
+    poolW: 2.35,
+    poolL: 4.2,
+    poolZ: -3.28,
+    tailOffsetX: 0.43,
+    tailY: 0.435,
+    tailLensZ: 1.25,
+    tailHaloSize: 0.36,
+    tailZ: 1.52,
     tailW: 1.38,
     tailL: 1.15,
     wobbleAmp: 0.01,
@@ -112,13 +122,23 @@ const VEHICLE_SPECS = [
     wheelRR: 0.25 * VEH_S,
     driveMin: 3.8,
     driveMax: 5.1,
-    beamOffsetX: 0.48 * VEH_S,
-    beamY: 0.42 * VEH_S,
-    beamZ: -1.49 * VEH_S,
-    beamLen: 2.8,
-    beamNearW: 0.22,
-    beamFarW: 0.96,
-    tailZ: 1.78 * VEH_S,
+    lightStyle: 'dualSpot',
+    beamOffsetX: 0.41,
+    beamY: 0.42,
+    beamZ: -1.18,
+    coneNearR: 0.085,
+    coneFarR: 0.58,
+    coneLen: 3.45,
+    coneDropY: 0.25,
+    haloSize: 0.68,
+    poolW: 2.25,
+    poolL: 3.95,
+    poolZ: -3.1,
+    tailOffsetX: 0.41,
+    tailY: 0.3,
+    tailLensZ: 1.2,
+    tailHaloSize: 0.32,
+    tailZ: 1.48,
     tailW: 1.32,
     tailL: 1.1,
     wobbleAmp: 0.012,
@@ -139,13 +159,23 @@ const VEHICLE_SPECS = [
     wheelRR: 0.26 * VEH_S,
     driveMin: 3.4,
     driveMax: 4.6,
-    beamOffsetX: 0.48 * VEH_S,
-    beamY: 0.44 * VEH_S,
-    beamZ: -1.51 * VEH_S,
-    beamLen: 2.8,
-    beamNearW: 0.22,
-    beamFarW: 0.96,
-    tailZ: 1.8 * VEH_S,
+    lightStyle: 'dualSpot',
+    beamOffsetX: 0.4,
+    beamY: 0.45,
+    beamZ: -1.23,
+    coneNearR: 0.09,
+    coneFarR: 0.6,
+    coneLen: 3.55,
+    coneDropY: 0.27,
+    haloSize: 0.7,
+    poolW: 2.3,
+    poolL: 4.05,
+    poolZ: -3.2,
+    tailOffsetX: 0.43,
+    tailY: 0.48,
+    tailLensZ: 1.21,
+    tailHaloSize: 0.35,
+    tailZ: 1.5,
     tailW: 1.34,
     tailL: 1.1,
     wobbleAmp: 0.011,
@@ -166,13 +196,23 @@ const VEHICLE_SPECS = [
     wheelRR: 0.24 * VEH_S,
     driveMin: 5.0,
     driveMax: 6.4,
+    lightStyle: 'singleSpot',
     beamOffsetX: 0.0,
-    beamY: 0.72 * VEH_S,
-    beamZ: -0.58 * VEH_S,
-    beamLen: 2.55,
-    beamNearW: 0.18,
-    beamFarW: 0.85,
-    tailZ: 1.12 * VEH_S,
+    beamY: 0.78,
+    beamZ: -0.46,
+    coneNearR: 0.075,
+    coneFarR: 0.48,
+    coneLen: 3.25,
+    coneDropY: 0.54,
+    haloSize: 0.62,
+    poolW: 1.5,
+    poolL: 3.55,
+    poolZ: -2.28,
+    tailOffsetX: 0.0,
+    tailY: 0.51,
+    tailLensZ: 0.72,
+    tailHaloSize: 0.3,
+    tailZ: 0.96,
     tailW: 0.75,
     tailL: 0.88,
     wobbleAmp: 0.016,
@@ -193,15 +233,25 @@ const VEHICLE_SPECS = [
     wheelRR: 0.14 * VEH_S,
     driveMin: 1.5,
     driveMax: 2.2,
-    beamOffsetX: 0.0,
-    beamY: 0.78 * VEH_S,
-    beamZ: -0.74 * VEH_S,
-    beamLen: 1.65,
-    beamNearW: 0.55,
-    beamFarW: 1.15,
-    tailZ: 1.22 * VEH_S,
-    tailW: 0.96,
-    tailL: 0.9,
+    lightStyle: 'lantern',
+    beamOffsetX: 0.48,
+    beamY: 0.84,
+    beamZ: -0.53,
+    coneNearR: 0.0,
+    coneFarR: 0.0,
+    coneLen: 0.0,
+    coneDropY: 0.0,
+    haloSize: 0.76,
+    poolW: 2.4,
+    poolL: 2.4,
+    poolZ: -0.35,
+    tailOffsetX: 0.0,
+    tailY: 0.46,
+    tailLensZ: 0.8,
+    tailHaloSize: 0.26,
+    tailZ: 1.02,
+    tailW: 0.92,
+    tailL: 0.88,
     wobbleAmp: 0.012,
     hasRider: false,
     hasPuller: true,
@@ -210,26 +260,80 @@ const VEHICLE_SPECS = [
 
 const POOL_SIZE = VEHICLE_SPECS.reduce((acc, s) => acc + s.copies, 0) // 41 pre-cloned slots (zero pool starvation!)
 
-function buildHeadlightBeamGeometry(nearW, farW, len, startY) {
+/**
+ * Build an open-ended 3D volumetric spotlight cone extending forward along `-Z` from
+ * the exact headlamp lens (`(0, 0, 0)` local), pitched gently downward onto the road.
+ * Smooth ideal outward normals drive the Fresnel silhouette dissolve so the beam never
+ * shows flat paper creases from any camera angle, while clamping bottom vertices flush
+ * above the asphalt (`0.025m`) prevents underground clipping!
+ */
+function buildVolumetricSpotConeGeometry(rNear, rFar, len, lensY, dropY) {
+  const radialSegs = 18
+  const lengthSegs = 5
+  const vertCount = (lengthSegs + 1) * (radialSegs + 1)
+  const positions = new Float32Array(vertCount * 3)
+  const normals = new Float32Array(vertCount * 3)
+  const uvs = new Float32Array(vertCount * 2)
+  const indices = []
+
+  const vertSquash = 0.72 // Wider horizontally than vertically like a real low-beam headlight cut-off
+  const minLocalY = 0.025 - lensY
+  const slopeZ = (rFar - rNear) / Math.max(len, 0.01)
+
+  let pIdx = 0
+  let nIdx = 0
+  let uIdx = 0
+  for (let iy = 0; iy <= lengthSegs; iy += 1) {
+    const v = iy / lengthSegs
+    const z = -v * len
+    const centerY = -v * dropY
+    const radius = rNear + (rFar - rNear) * Math.pow(v, 0.88)
+
+    for (let ix = 0; ix <= radialSegs; ix += 1) {
+      const u = ix / radialSegs
+      const theta = u * Math.PI * 2
+      const cosT = Math.cos(theta)
+      const sinT = Math.sin(theta)
+
+      const x = cosT * radius
+      const rawY = centerY + sinT * radius * vertSquash
+      const y = rawY < minLocalY ? minLocalY : rawY
+
+      positions[pIdx++] = x
+      positions[pIdx++] = y
+      positions[pIdx++] = z
+
+      // Smooth outward radial normal (independent of ground clamp for zero shading seam!)
+      const nx = cosT
+      const ny = sinT / vertSquash
+      const nz = slopeZ
+      const invLen = 1.0 / Math.hypot(nx, ny, nz)
+      normals[nIdx++] = nx * invLen
+      normals[nIdx++] = ny * invLen
+      normals[nIdx++] = nz * invLen
+
+      uvs[uIdx++] = u
+      uvs[uIdx++] = v
+    }
+  }
+
+  const row = radialSegs + 1
+  for (let iy = 0; iy < lengthSegs; iy += 1) {
+    for (let ix = 0; ix < radialSegs; ix += 1) {
+      const a = iy * row + ix
+      const b = a + 1
+      const c = (iy + 1) * row + ix
+      const d = c + 1
+      // Outward CCW winding looking from outside the -Z cone
+      indices.push(a, b, d, a, d, c)
+    }
+  }
+
   const geo = new THREE.BufferGeometry()
-  const hn = nearW * 0.5
-  const hf = farW * 0.5
-  const endY = 0.03
-  const positions = new Float32Array([
-    -hn, startY, 0,
-    hn, startY, 0,
-    hf, endY, -len,
-    -hf, endY, -len,
-  ])
-  const uvs = new Float32Array([
-    0, 0,
-    1, 0,
-    1, 1,
-    0, 1,
-  ])
   geo.setAttribute('position', new THREE.BufferAttribute(positions, 3))
+  geo.setAttribute('normal', new THREE.BufferAttribute(normals, 3))
   geo.setAttribute('uv', new THREE.BufferAttribute(uvs, 2))
-  geo.setIndex([0, 1, 2, 0, 2, 3])
+  geo.setIndex(indices)
   return geo
 }
 
@@ -341,12 +445,15 @@ export function TrafficSystem({
   const { scene } = useGLTF(ASSETS.models.vehicles, DRACO_DECODER_PATH)
 
   const poolVisuals = useMemo(() => {
-    const { headlightBeamMat, taillightGlowMat } = getVehicleLightBeamMaterials()
+    const lightMats = getVehicleLightBeamMaterials()
     const outfits = getCharacterOutfitMaterials()
-    const tailGeo = new THREE.PlaneGeometry(1, 1)
-    tailGeo.rotateX(-Math.PI / 2)
+    // Shared unit ground-pool plane (rotated onto XZ: vUv.y = 0 at +Z near bumper -> 1 at -Z far ahead!)
+    const groundPlaneGeo = new THREE.PlaneGeometry(1, 1)
+    groundPlaneGeo.rotateX(-Math.PI / 2)
+    // Shared unit billboard halo plane (expanded directly in view space by the halo vertex shader!)
+    const haloGeo = new THREE.PlaneGeometry(1, 1)
 
-    const beamGeos = new Map()
+    const coneGeos = new Map()
     const clonePart = (src) => {
       if (!src) return null
       const c = src.clone(true)
@@ -372,13 +479,17 @@ export function TrafficSystem({
       const srcLegR = spec.hasPuller ? scene.getObjectByName(`${spec.prefix}_LegR`) : null
       if (!srcBody) continue
 
-      const beamGeo = buildHeadlightBeamGeometry(
-        spec.beamNearW,
-        spec.beamFarW,
-        spec.beamLen,
-        spec.beamY,
-      )
-      beamGeos.set(spec.key, beamGeo)
+      let coneGeo = null
+      if (spec.lightStyle !== 'lantern' && spec.coneLen > 0.1) {
+        coneGeo = buildVolumetricSpotConeGeometry(
+          spec.coneNearR,
+          spec.coneFarR,
+          spec.coneLen,
+          spec.beamY,
+          spec.coneDropY,
+        )
+        coneGeos.set(spec.key, coneGeo)
+      }
 
       for (let copy = 0; copy < spec.copies; copy += 1) {
         const rider = clonePart(srcRider)
@@ -400,18 +511,19 @@ export function TrafficSystem({
           puller,
           legL,
           legR,
-          beamGeo,
+          coneGeo,
         })
       }
     }
 
-    return { items, outfits, beamGeos, tailGeo, headlightBeamMat, taillightGlowMat }
+    return { items, outfits, coneGeos, groundPlaneGeo, haloGeo, ...lightMats }
   }, [scene])
 
   useEffect(() => {
     return () => {
-      poolVisuals.tailGeo.dispose()
-      for (const geo of poolVisuals.beamGeos.values()) {
+      poolVisuals.groundPlaneGeo.dispose()
+      poolVisuals.haloGeo.dispose()
+      for (const geo of poolVisuals.coneGeos.values()) {
         geo.dispose()
       }
     }
@@ -1001,7 +1113,9 @@ export function TrafficSystem({
     <group name="Oncoming_Traffic_System">
       {poolVisuals.items.map((item, idx) => {
         const sp = item.spec
-        const dualBeam = sp.beamOffsetX > 0.05
+        const isDualSpot = sp.lightStyle === 'dualSpot'
+        const isLantern = sp.lightStyle === 'lantern'
+        const dualTail = sp.tailOffsetX > 0.05
         return (
           <group
             key={idx}
@@ -1035,29 +1149,108 @@ export function TrafficSystem({
                 />
               )}
 
-              {dualBeam ? (
+              {/* Front Vehicle Lighting: True 3D Volumetric Spotlight Cones + Camera-Facing Lens Halos */}
+              {isLantern ? (
                 <>
+                  {/* Ramen Street Cart: Twin Hanging Warm-Amber Japanese Chochin Lantern Halos */}
                   <mesh
-                    geometry={item.beamGeo}
-                    material={poolVisuals.headlightBeamMat}
-                    position={[-sp.beamOffsetX, 0, sp.beamZ]}
-                    renderOrder={2}
+                    geometry={poolVisuals.haloGeo}
+                    material={poolVisuals.lanternHaloMat}
+                    position={[-sp.beamOffsetX, sp.beamY, sp.beamZ]}
+                    scale={[sp.haloSize, sp.haloSize, sp.haloSize]}
+                    renderOrder={3}
                   />
                   <mesh
-                    geometry={item.beamGeo}
-                    material={poolVisuals.headlightBeamMat}
-                    position={[sp.beamOffsetX, 0, sp.beamZ]}
-                    renderOrder={2}
+                    geometry={poolVisuals.haloGeo}
+                    material={poolVisuals.lanternHaloMat}
+                    position={[sp.beamOffsetX, sp.beamY, sp.beamZ]}
+                    scale={[sp.haloSize, sp.haloSize, sp.haloSize]}
+                    renderOrder={3}
+                  />
+                </>
+              ) : isDualSpot ? (
+                <>
+                  {/* Cars, Trucks & Vans: Dual 3D Volumetric Headlight Spotlights + Sparkling Lens Halos */}
+                  {item.coneGeo && (
+                    <>
+                      <mesh
+                        geometry={item.coneGeo}
+                        material={poolVisuals.headlightConeMat}
+                        position={[-sp.beamOffsetX, sp.beamY, sp.beamZ]}
+                        renderOrder={2}
+                      />
+                      <mesh
+                        geometry={item.coneGeo}
+                        material={poolVisuals.headlightConeMat}
+                        position={[sp.beamOffsetX, sp.beamY, sp.beamZ]}
+                        renderOrder={2}
+                      />
+                    </>
+                  )}
+                  <mesh
+                    geometry={poolVisuals.haloGeo}
+                    material={poolVisuals.headlightHaloMat}
+                    position={[-sp.beamOffsetX, sp.beamY, sp.beamZ]}
+                    scale={[sp.haloSize, sp.haloSize, sp.haloSize]}
+                    renderOrder={3}
+                  />
+                  <mesh
+                    geometry={poolVisuals.haloGeo}
+                    material={poolVisuals.headlightHaloMat}
+                    position={[sp.beamOffsetX, sp.beamY, sp.beamZ]}
+                    scale={[sp.haloSize, sp.haloSize, sp.haloSize]}
+                    renderOrder={3}
                   />
                 </>
               ) : (
-                <mesh
-                  geometry={item.beamGeo}
-                  material={poolVisuals.headlightBeamMat}
-                  position={[0, 0, sp.beamZ]}
-                  renderOrder={2}
-                />
+                <>
+                  {/* Delivery Bike: Single Handlebar 3D Volumetric Spotlight + Bright Lens Halo */}
+                  {item.coneGeo && (
+                    <mesh
+                      geometry={item.coneGeo}
+                      material={poolVisuals.headlightConeMat}
+                      position={[0, sp.beamY, sp.beamZ]}
+                      renderOrder={2}
+                    />
+                  )}
+                  <mesh
+                    geometry={poolVisuals.haloGeo}
+                    material={poolVisuals.headlightHaloMat}
+                    position={[0, sp.beamY, sp.beamZ]}
+                    scale={[sp.haloSize, sp.haloSize, sp.haloSize]}
+                    renderOrder={3}
+                  />
+                </>
               )}
+
+              {/* Rear Ruby Taillight Lens Halos */}
+              {!lowEndMode &&
+                (dualTail ? (
+                  <>
+                    <mesh
+                      geometry={poolVisuals.haloGeo}
+                      material={poolVisuals.taillightHaloMat}
+                      position={[-sp.tailOffsetX, sp.tailY, sp.tailLensZ]}
+                      scale={[sp.tailHaloSize, sp.tailHaloSize, sp.tailHaloSize]}
+                      renderOrder={3}
+                    />
+                    <mesh
+                      geometry={poolVisuals.haloGeo}
+                      material={poolVisuals.taillightHaloMat}
+                      position={[sp.tailOffsetX, sp.tailY, sp.tailLensZ]}
+                      scale={[sp.tailHaloSize, sp.tailHaloSize, sp.tailHaloSize]}
+                      renderOrder={3}
+                    />
+                  </>
+                ) : (
+                  <mesh
+                    geometry={poolVisuals.haloGeo}
+                    material={poolVisuals.taillightHaloMat}
+                    position={[0, sp.tailY, sp.tailLensZ]}
+                    scale={[sp.tailHaloSize, sp.tailHaloSize, sp.tailHaloSize]}
+                    renderOrder={3}
+                  />
+                ))}
             </group>
 
             {item.axleF && (
@@ -1094,9 +1287,25 @@ export function TrafficSystem({
               />
             )}
 
+            {/* Road-Flush Front Spotlight Illumination Pool (or Warm Lantern Glow Pool for Street Carts) */}
+            <mesh
+              geometry={poolVisuals.groundPlaneGeo}
+              material={
+                isLantern
+                  ? poolVisuals.lanternPoolMat
+                  : isDualSpot
+                    ? poolVisuals.headlightPoolDualMat
+                    : poolVisuals.headlightPoolSingleMat
+              }
+              position={[0, 0.025, sp.poolZ]}
+              scale={[sp.poolW, 1, sp.poolL]}
+              renderOrder={2}
+            />
+
+            {/* Wet-Asphalt Ruby Taillight Reflection Pool */}
             {!lowEndMode && (
               <mesh
-                geometry={poolVisuals.tailGeo}
+                geometry={poolVisuals.groundPlaneGeo}
                 material={poolVisuals.taillightGlowMat}
                 position={[0, 0.022, sp.tailZ]}
                 scale={[sp.tailW, 1, sp.tailL]}

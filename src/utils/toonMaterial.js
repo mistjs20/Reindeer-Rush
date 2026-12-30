@@ -836,19 +836,271 @@ rrFinalColor = col;`,
   return mat
 }
 
-let vehicleHeadlightBeamMatCache = null
+let vehicleHeadlightConeMatCache = null
+let vehicleHeadlightHaloMatCache = null
+let vehicleHeadlightPoolDualMatCache = null
+let vehicleHeadlightPoolSingleMatCache = null
+let vehicleLanternHaloMatCache = null
+let vehicleLanternPoolMatCache = null
+let vehicleTaillightHaloMatCache = null
 let vehicleTaillightGlowMatCache = null
 
+function createLensHaloMaterial({
+  name,
+  colorCore,
+  colorOuter,
+  opacity,
+  streakStrength,
+  facingZ,
+  directional,
+}) {
+  const mat = new THREE.ShaderMaterial({
+    uniforms: {
+      uColorCore: { value: new THREE.Color(colorCore) },
+      uColorOuter: { value: new THREE.Color(colorOuter) },
+      uIntensity: { value: LIVE_LIGHT_CTRL.carBeams },
+      uOpacity: { value: opacity },
+      uStreak: { value: streakStrength },
+      uFacingZ: { value: facingZ },
+      uDirectional: { value: directional },
+    },
+    vertexShader: /* glsl */ `
+      uniform float uFacingZ;
+      uniform float uDirectional;
+      varying vec2 vUv;
+      varying float vCamDist;
+      varying float vAngleGain;
+      void main() {
+        vUv = uv;
+        vec4 mvCenter = modelViewMatrix * vec4( 0.0, 0.0, 0.0, 1.0 );
+        float scaleX = length( vec3( modelViewMatrix[0].xyz ) );
+        float scaleY = length( vec3( modelViewMatrix[1].xyz ) );
+        vec3 fwdView = normalize( ( modelViewMatrix * vec4( 0.0, 0.0, uFacingZ, 0.0 ) ).xyz );
+        vec3 toCamView = normalize( -mvCenter.xyz );
+        float dirDot = smoothstep( -0.45, 0.35, dot( fwdView, toCamView ) );
+        vAngleGain = mix( 1.0, 0.28 + 0.72 * dirDot, uDirectional );
+
+        // View-aligned billboard right at the headlamp lens so the halo never flattens or creases!
+        vec4 mvPos = mvCenter;
+        mvPos.x += ( uv.x - 0.5 ) * scaleX;
+        mvPos.y += ( uv.y - 0.5 ) * scaleY;
+        mvPos.z += min( 0.09, 0.12 * scaleX );
+        vCamDist = length( mvCenter.xyz );
+        gl_Position = projectionMatrix * mvPos;
+      }
+    `,
+    fragmentShader: /* glsl */ `
+      uniform vec3 uColorCore;
+      uniform vec3 uColorOuter;
+      uniform float uIntensity;
+      uniform float uOpacity;
+      uniform float uStreak;
+      varying vec2 vUv;
+      varying float vCamDist;
+      varying float vAngleGain;
+      void main() {
+        vec2 p = ( vUv - 0.5 ) * 2.0;
+        float r = length( p );
+        if ( r >= 1.0 ) discard;
+
+        float edgeMask = smoothstep( 1.0, 0.72, r );
+        float core = exp( -r * r * 14.5 );
+        float halo = pow( clamp( 1.0 - r, 0.0, 1.0 ), 2.35 );
+        float streak = exp( -abs( p.y ) * 11.5 ) * exp( -abs( p.x ) * 2.4 ) * uStreak;
+        float shape = ( core * 0.95 + halo * 0.62 + streak ) * edgeMask;
+
+        float fogFade = 1.0 - smoothstep( 26.0, 66.0, vCamDist );
+        float inten = clamp( uIntensity, 0.0, 2.5 );
+        float alpha = clamp( shape * uOpacity * vAngleGain * fogFade * inten, 0.0, 1.0 );
+        if ( alpha < 0.003 ) discard;
+
+        vec3 col = mix( uColorOuter, uColorCore, clamp( core * 1.35 + streak * 0.6, 0.0, 1.0 ) );
+        col *= 1.0 + 0.55 * core * min( inten, 1.8 );
+        gl_FragColor = vec4( col, alpha );
+      }
+    `,
+    transparent: true,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+    side: THREE.DoubleSide,
+    toneMapped: false,
+  })
+  mat.name = name
+  return mat
+}
+
+function createHeadlightPoolMaterial(name, dualLobe) {
+  const mat = new THREE.ShaderMaterial({
+    uniforms: {
+      uColorCore: { value: new THREE.Color('#fff1bd') },
+      uColorOuter: { value: new THREE.Color('#f7a236') },
+      uIntensity: { value: LIVE_LIGHT_CTRL.carBeams },
+      uDual: { value: dualLobe ? 1.0 : 0.0 },
+    },
+    vertexShader: /* glsl */ `
+      varying vec2 vUv;
+      varying float vCamDist;
+      void main() {
+        vUv = uv;
+        vec4 mvPosition = modelViewMatrix * vec4( position, 1.0 );
+        vCamDist = length( mvPosition.xyz );
+        gl_Position = projectionMatrix * mvPosition;
+      }
+    `,
+    fragmentShader: /* glsl */ `
+      uniform vec3 uColorCore;
+      uniform vec3 uColorOuter;
+      uniform float uIntensity;
+      uniform float uDual;
+      varying vec2 vUv;
+      varying float vCamDist;
+
+      float spotLobe( vec2 uv, float cx ) {
+        // uv.y = 0 at bumper -> 1 far ahead; fan widens naturally forward like real low-beam headlights
+        float y = clamp( uv.y, 0.0, 1.0 );
+        float halfW = mix( 0.16, 0.44, pow( y, 0.78 ) );
+        float dx = ( uv.x - cx ) / max( halfW, 0.01 );
+        float lat = exp( -dx * dx * 2.15 );
+        float axial = smoothstep( 0.0, 0.13, y ) * pow( 1.0 - y, 1.55 );
+        // Subtle bright foreground low-beam focus pool right ahead of the bumper
+        float hotspot = exp( -pow( ( y - 0.24 ) / 0.22, 2.0 ) ) * exp( -dx * dx * 3.8 ) * 0.48;
+        return ( axial * lat + hotspot * smoothstep( 0.0, 0.08, y ) );
+      }
+
+      void main() {
+        float edgeX = smoothstep( 0.0, 0.14, vUv.x ) * smoothstep( 1.0, 0.86, vUv.x );
+        float edgeY = smoothstep( 0.0, 0.06, vUv.y ) * smoothstep( 1.0, 0.84, vUv.y );
+        float mask = edgeX * edgeY;
+
+        float pool = uDual > 0.5
+          ? clamp( spotLobe( vUv, 0.34 ) + spotLobe( vUv, 0.66 ), 0.0, 1.25 ) * 0.72
+          : spotLobe( vUv, 0.50 );
+
+        float fogFade = 1.0 - smoothstep( 24.0, 64.0, vCamDist );
+        float inten = clamp( uIntensity, 0.0, 2.5 );
+        float alpha = pool * mask * 0.44 * fogFade * inten;
+        if ( alpha < 0.002 ) discard;
+
+        vec3 col = mix( uColorOuter, uColorCore, clamp( pool * 0.92, 0.0, 1.0 ) );
+        col *= 0.95 + 0.35 * min( inten, 1.8 );
+        gl_FragColor = vec4( col, alpha );
+      }
+    `,
+    transparent: true,
+    depthWrite: false,
+    polygonOffset: true,
+    polygonOffsetFactor: -1,
+    polygonOffsetUnits: -1,
+    blending: THREE.AdditiveBlending,
+    side: THREE.DoubleSide,
+    toneMapped: false,
+  })
+  mat.name = name
+  return mat
+}
+
 /**
- * Shared zero-cost additive volumetric shaders for oncoming vehicle headlight cones
- * and wet-asphalt ruby taillight reflection pools (matching the reference concept art!).
+ * Shared zero-cost volumetric shaders for oncoming vehicle spotlights, view-facing
+ * headlamp/lantern/taillight halos, and wet-asphalt spotlight & taillight reflection pools.
  */
 export function getVehicleLightBeamMaterials() {
-  if (!vehicleHeadlightBeamMatCache) {
-    vehicleHeadlightBeamMatCache = new THREE.ShaderMaterial({
+  if (!vehicleHeadlightConeMatCache) {
+    vehicleHeadlightConeMatCache = new THREE.ShaderMaterial({
       uniforms: {
-        uColorCore: { value: new THREE.Color('#fff1b3') },
+        uColorCore: { value: new THREE.Color('#fff4c4') },
         uColorOuter: { value: new THREE.Color('#f7a93b') },
+        uIntensity: { value: LIVE_LIGHT_CTRL.carBeams },
+      },
+      vertexShader: /* glsl */ `
+        varying vec2 vUv;
+        varying vec3 vViewNormal;
+        varying vec3 vViewPos;
+        varying float vCamDist;
+        void main() {
+          vUv = uv;
+          vec4 mvPosition = modelViewMatrix * vec4( position, 1.0 );
+          vViewPos = mvPosition.xyz;
+          vViewNormal = normalize( normalMatrix * normal );
+          vCamDist = length( mvPosition.xyz );
+          gl_Position = projectionMatrix * mvPosition;
+        }
+      `,
+      fragmentShader: /* glsl */ `
+        uniform vec3 uColorCore;
+        uniform vec3 uColorOuter;
+        uniform float uIntensity;
+        varying vec2 vUv;
+        varying vec3 vViewNormal;
+        varying vec3 vViewPos;
+        varying float vCamDist;
+        void main() {
+          // Fresnel silhouette dissolve: dense misty core, ZERO hard paper edges from any angle!
+          vec3 N = normalize( vViewNormal );
+          vec3 V = normalize( -vViewPos );
+          float ndv = abs( dot( N, V ) );
+          float volRim = pow( clamp( ndv, 0.0, 1.0 ), 1.75 );
+
+          // vUv.y = 0 right outside lens -> 1 at far tip of spotlight cone
+          float along = clamp( vUv.y, 0.0, 1.0 );
+          float axial = smoothstep( 0.0, 0.07, along ) * pow( 1.0 - along, 1.95 );
+          float hotCore = pow( 1.0 - along, 3.0 ) * pow( ndv, 2.1 );
+
+          float fogFade = 1.0 - smoothstep( 24.0, 64.0, vCamDist );
+          float inten = clamp( uIntensity, 0.0, 2.5 );
+          float alpha = axial * volRim * 0.42 * fogFade * inten;
+          if ( alpha < 0.002 ) discard;
+
+          vec3 col = mix( uColorOuter, uColorCore, clamp( 0.35 + hotCore * 1.15, 0.0, 1.0 ) );
+          col *= 1.0 + 0.38 * hotCore * min( inten, 1.8 );
+          gl_FragColor = vec4( col, alpha );
+        }
+      `,
+      transparent: true,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+      side: THREE.FrontSide,
+      toneMapped: false,
+    })
+    vehicleHeadlightConeMatCache.name = 'Mat_Veh_HeadlightSpotCone'
+  }
+
+  if (!vehicleHeadlightHaloMatCache) {
+    vehicleHeadlightHaloMatCache = createLensHaloMaterial({
+      name: 'Mat_Veh_HeadlightHalo',
+      colorCore: '#fff9de',
+      colorOuter: '#f8ad3d',
+      opacity: 0.78,
+      streakStrength: 0.46,
+      facingZ: -1.0,
+      directional: 1.0,
+    })
+  }
+
+  if (!vehicleHeadlightPoolDualMatCache) {
+    vehicleHeadlightPoolDualMatCache = createHeadlightPoolMaterial('Mat_Veh_HeadlightPoolDual', true)
+  }
+
+  if (!vehicleHeadlightPoolSingleMatCache) {
+    vehicleHeadlightPoolSingleMatCache = createHeadlightPoolMaterial('Mat_Veh_HeadlightPoolSingle', false)
+  }
+
+  if (!vehicleLanternHaloMatCache) {
+    vehicleLanternHaloMatCache = createLensHaloMaterial({
+      name: 'Mat_Veh_LanternHalo',
+      colorCore: '#ffd480',
+      colorOuter: '#ff5c24',
+      opacity: 0.68,
+      streakStrength: 0.0,
+      facingZ: -1.0,
+      directional: 0.0,
+    })
+  }
+
+  if (!vehicleLanternPoolMatCache) {
+    vehicleLanternPoolMatCache = new THREE.ShaderMaterial({
+      uniforms: {
+        uColorCore: { value: new THREE.Color('#ffbe64') },
+        uColorOuter: { value: new THREE.Color('#ff6a26') },
         uIntensity: { value: LIVE_LIGHT_CTRL.carBeams },
       },
       vertexShader: /* glsl */ `
@@ -868,23 +1120,40 @@ export function getVehicleLightBeamMaterials() {
         varying vec2 vUv;
         varying float vCamDist;
         void main() {
-          // vUv.y = 0 at lamp lens -> 1 at far forward tip; vUv.x = 0..1 across beam cone width
-          float axial = pow( clamp( 1.0 - vUv.y, 0.0, 1.0 ), 1.65 ) * smoothstep( 0.0, 0.08, vUv.y );
-          float edge = abs( vUv.x - 0.5 ) * 2.0;
-          float lateral = pow( clamp( 1.0 - edge, 0.0, 1.0 ), 1.45 );
+          vec2 d = ( vUv - 0.5 ) * 2.0;
+          float r = length( d );
+          if ( r >= 1.0 ) discard;
+          float falloff = pow( clamp( 1.0 - r, 0.0, 1.0 ), 2.2 );
           float fogFade = 1.0 - smoothstep( 24.0, 64.0, vCamDist );
-          float alpha = axial * lateral * 0.50 * fogFade * clamp( uIntensity, 0.0, 2.5 );
-          vec3 col = mix( uColorOuter, uColorCore * ( 1.0 + 0.45 * clamp( uIntensity, 0.0, 2.0 ) ), clamp( ( 1.0 - vUv.y ) * lateral * 1.35, 0.0, 1.0 ) );
+          float inten = clamp( uIntensity, 0.0, 2.5 );
+          float alpha = falloff * 0.40 * fogFade * inten;
+          if ( alpha < 0.002 ) discard;
+          vec3 col = mix( uColorOuter, uColorCore, clamp( falloff * 1.3, 0.0, 1.0 ) );
           gl_FragColor = vec4( col, alpha );
         }
       `,
       transparent: true,
       depthWrite: false,
+      polygonOffset: true,
+      polygonOffsetFactor: -1,
+      polygonOffsetUnits: -1,
       blending: THREE.AdditiveBlending,
       side: THREE.DoubleSide,
       toneMapped: false,
     })
-    vehicleHeadlightBeamMatCache.name = 'Mat_Veh_HeadlightBeam'
+    vehicleLanternPoolMatCache.name = 'Mat_Veh_LanternPool'
+  }
+
+  if (!vehicleTaillightHaloMatCache) {
+    vehicleTaillightHaloMatCache = createLensHaloMaterial({
+      name: 'Mat_Veh_TaillightHalo',
+      colorCore: '#ff8a7a',
+      colorOuter: '#ff221e',
+      opacity: 0.58,
+      streakStrength: 0.24,
+      facingZ: 1.0,
+      directional: 1.0,
+    })
   }
 
   if (!vehicleTaillightGlowMatCache) {
@@ -912,8 +1181,8 @@ export function getVehicleLightBeamMaterials() {
           vec2 d = ( vUv - 0.5 ) * 2.0;
           float r = length( d );
           float fogFade = 1.0 - smoothstep( 24.0, 64.0, vCamDist );
-          float alpha = pow( clamp( 1.0 - r, 0.0, 1.0 ), 2.1 ) * 0.46 * fogFade * clamp( uIntensity, 0.0, 2.5 );
-          gl_FragColor = vec4( uColor * ( 0.9 + 0.45 * clamp( uIntensity, 0.0, 2.0 ) ), alpha );
+          float alpha = pow( clamp( 1.0 - r, 0.0, 1.0 ), 2.15 ) * 0.42 * fogFade * clamp( uIntensity, 0.0, 2.5 );
+          gl_FragColor = vec4( uColor * ( 0.9 + 0.42 * clamp( uIntensity, 0.0, 2.0 ) ), alpha );
         }
       `,
       transparent: true,
@@ -929,7 +1198,13 @@ export function getVehicleLightBeamMaterials() {
   }
 
   return {
-    headlightBeamMat: vehicleHeadlightBeamMatCache,
+    headlightConeMat: vehicleHeadlightConeMatCache,
+    headlightHaloMat: vehicleHeadlightHaloMatCache,
+    headlightPoolDualMat: vehicleHeadlightPoolDualMatCache,
+    headlightPoolSingleMat: vehicleHeadlightPoolSingleMatCache,
+    lanternHaloMat: vehicleLanternHaloMatCache,
+    lanternPoolMat: vehicleLanternPoolMatCache,
+    taillightHaloMat: vehicleTaillightHaloMatCache,
     taillightGlowMat: vehicleTaillightGlowMatCache,
   }
 }
@@ -957,11 +1232,20 @@ export function syncGlobalToonLighting({
     entry.mat.color.copy(entry.baseHdrColor).multiplyScalar(emissiveScale)
   }
 
-  if (vehicleHeadlightBeamMatCache) {
-    vehicleHeadlightBeamMatCache.uniforms.uIntensity.value = carBeams
-  }
-  if (vehicleTaillightGlowMatCache) {
-    vehicleTaillightGlowMatCache.uniforms.uIntensity.value = carBeams
+  const vehMats = [
+    vehicleHeadlightConeMatCache,
+    vehicleHeadlightHaloMatCache,
+    vehicleHeadlightPoolDualMatCache,
+    vehicleHeadlightPoolSingleMatCache,
+    vehicleLanternHaloMatCache,
+    vehicleLanternPoolMatCache,
+    vehicleTaillightHaloMatCache,
+    vehicleTaillightGlowMatCache,
+  ]
+  for (let i = 0; i < vehMats.length; i += 1) {
+    if (vehMats[i]) {
+      vehMats[i].uniforms.uIntensity.value = carBeams
+    }
   }
 }
 

@@ -1,4 +1,3 @@
-import { DIFFICULTY_PRESETS, STARTING_BIOME_OPTIONS } from '../../store/gameStore'
 import { soundEngine } from '../../utils/soundEngine'
 
 function HollyIcon() {
@@ -54,9 +53,6 @@ export function MainMenu({
   onOpenDebug,
   onToggleMute,
 }) {
-  const diff = DIFFICULTY_PRESETS[settings.difficulty] || DIFFICULTY_PRESETS.classic
-  const biomeLabel =
-    STARTING_BIOME_OPTIONS.find((b) => b.id === settings.startingBiome)?.label || 'Yuki City'
   const isMuted =
     (!settings.musicEnabled && !settings.sfxEnabled && !settings.ambienceEnabled) ||
     settings.masterVolume <= 0.005
@@ -141,11 +137,9 @@ export function MainMenu({
           </div>
 
           <div className="menu-quick-row">
-            <span className="menu-chip-info">
+            <span className="menu-chip-info" title="Chase the Grinch across 7 snowy realms!">
               <span>★</span>
-              <span>
-                {diff.label} · {biomeLabel}
-              </span>
+              <span>Save Christmas!</span>
             </span>
 
             <div style={{ display: 'flex', gap: '6px' }}>
