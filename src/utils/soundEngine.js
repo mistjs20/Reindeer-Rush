@@ -195,10 +195,6 @@ class ReindeerRushSoundEngine {
     this.sfx.playSleighPeelOut()
   }
 
-  playSantaStartled() {
-    this.sfx.playSantaStartled()
-  }
-
   playMugShatter() {
     this.sfx.playMugShatter()
   }

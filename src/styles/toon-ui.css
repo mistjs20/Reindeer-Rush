@@ -1260,6 +1260,146 @@
   color: var(--toon-gold-hi);
 }
 
+/* Expressive Train Crossing Double-Space Hint Card */
+.toon-train-hint-card {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  padding: 7px 16px 8px;
+  border-radius: 16px;
+  border: 3px solid var(--toon-ink);
+  background: linear-gradient(180deg, var(--toon-red) 0% 54%, var(--toon-red-lo) 54% 100%);
+  box-shadow:
+    0 5px 0 var(--toon-ink),
+    0 0 20px rgba(245, 185, 44, 0.42);
+  animation: toon-train-card-pop 0.24s cubic-bezier(0.22, 1.4, 0.36, 1);
+}
+
+.toon-train-hint-header {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-family: var(--toon-font-display);
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  color: var(--toon-gold-hi);
+  text-shadow: 0 1.5px 0 var(--toon-ink);
+}
+
+.toon-train-beacon {
+  width: 9px;
+  height: 9px;
+  border-radius: 999px;
+  border: 2px solid var(--toon-ink);
+  background: #ffe066;
+  box-shadow: 0 0 8px rgba(255, 224, 102, 0.9);
+  animation: toon-beacon-blink 0.36s steps(2, end) infinite;
+}
+
+.toon-train-beacon-alt {
+  animation-delay: 0.18s;
+}
+
+.toon-train-hint-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--toon-font-display);
+}
+
+.toon-train-keycap {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 3px 10px;
+  border-radius: 8px;
+  border: 2.5px solid var(--toon-ink);
+  background: linear-gradient(180deg, #fffdf6 0% 68%, var(--toon-gold-hi) 68% 100%);
+  color: var(--toon-ink);
+  font-size: 0.78rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  box-shadow: 0 3px 0 var(--toon-ink);
+}
+
+.toon-train-keycap-1 {
+  animation: toon-double-tap-1 0.95s ease-in-out infinite;
+}
+
+.toon-train-keycap-2 {
+  animation: toon-double-tap-2 0.95s ease-in-out infinite;
+}
+
+.toon-train-plus {
+  font-size: 0.86rem;
+  font-weight: 800;
+  color: var(--toon-gold-hi);
+  text-shadow: 0 1.5px 0 var(--toon-ink);
+}
+
+.toon-train-hint-label {
+  margin-left: 2px;
+  font-size: 0.88rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  color: #fff;
+  text-shadow: 0 2px 0 var(--toon-ink);
+}
+
+@keyframes toon-train-card-pop {
+  0% {
+    opacity: 0;
+    transform: translateY(-8px) scale(0.86);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes toon-beacon-blink {
+  0% {
+    background: #ffe066;
+    box-shadow: 0 0 8px rgba(255, 224, 102, 0.95);
+  }
+  100% {
+    background: #ff3b4e;
+    box-shadow: 0 0 8px rgba(255, 59, 78, 0.95);
+  }
+}
+
+@keyframes toon-double-tap-1 {
+  0%, 100% {
+    transform: translateY(0);
+    box-shadow: 0 3px 0 var(--toon-ink);
+  }
+  16% {
+    transform: translateY(2.5px);
+    box-shadow: 0 0.5px 0 var(--toon-ink);
+  }
+  30% {
+    transform: translateY(0);
+    box-shadow: 0 3px 0 var(--toon-ink);
+  }
+}
+
+@keyframes toon-double-tap-2 {
+  0%, 28%, 100% {
+    transform: translateY(0);
+    box-shadow: 0 3px 0 var(--toon-ink);
+  }
+  44% {
+    transform: translateY(2.5px);
+    box-shadow: 0 0.5px 0 var(--toon-ink);
+  }
+  60% {
+    transform: translateY(0);
+    box-shadow: 0 3px 0 var(--toon-ink);
+  }
+}
+
 .toon-alert-river {
   background: linear-gradient(180deg, var(--toon-cyan) 0% 70%, var(--toon-cyan-lo) 70% 100%);
 }
@@ -1277,7 +1417,7 @@
   z-index: 14;
   display: inline-flex;
   align-items: center;
-  gap: 14px;
+  gap: 13px;
   padding: 7px 16px;
   border-radius: 16px;
   border: 3px solid var(--toon-ink);
@@ -1287,8 +1427,17 @@
   font-family: var(--toon-font-display);
   font-size: 0.78rem;
   font-weight: 600;
+  white-space: nowrap;
   pointer-events: none;
   user-select: none;
+  transition: border-color 0.18s ease, box-shadow 0.18s ease;
+}
+
+.game-hud-controls-bar-train {
+  border-color: var(--toon-gold);
+  box-shadow:
+    0 4px 0 var(--toon-ink),
+    0 0 16px rgba(245, 185, 44, 0.45);
 }
 
 .game-hud-ctrl-item {
@@ -1306,6 +1455,19 @@
   font-size: 0.7rem;
   font-weight: 700;
   box-shadow: 0 2px 0 var(--toon-ink);
+}
+
+.game-hud-mini-key-boost {
+  background: linear-gradient(180deg, var(--toon-gold-hi) 0% 62%, var(--toon-gold) 62% 100%);
+  color: var(--toon-ink);
+}
+
+.game-hud-ctrl-boost {
+  color: var(--toon-gold-hi);
+}
+
+.game-hud-ctrl-boost-alert {
+  animation: hud-train-pulse 0.42s ease-in-out infinite alternate;
 }
 
 /* Upgrade Lane Telegraphs & FPS Counter to Toon Outline Style */

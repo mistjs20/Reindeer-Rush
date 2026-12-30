@@ -391,15 +391,6 @@ export class SfxEngine {
     })
   }
 
-  playSantaStartled() {
-    if (!this.ready()) return
-    this.playKey('sfx_santa_startled', {
-      vol: 0.48,
-      pan: -0.22,
-      reverb: 0.14,
-    })
-  }
-
   playMugShatter() {
     if (!this.ready()) return
     this.playKey('sfx_mug_shatter', {

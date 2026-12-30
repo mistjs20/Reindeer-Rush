@@ -148,7 +148,6 @@ export function createIntroDirectorState() {
       step6: false,
       hop: false,
       peelOut: false,
-      startled: false,
     },
     camera: {
       active: false,
@@ -205,7 +204,6 @@ export function resetIntroAudioFlags(st) {
   f.step6 = false
   f.hop = false
   f.peelOut = false
-  f.startled = false
 }
 
 /**
@@ -357,10 +355,6 @@ export function evaluateIntroDirector(
     if (!af.peelOut && t >= T_LAUNCH) {
       af.peelOut = true
       onSoundEvent('peelOut', 0)
-    }
-    if (!af.startled && t >= T_LAUNCH + 0.06) {
-      af.startled = true
-      onSoundEvent('startled', 0)
     }
   }
 

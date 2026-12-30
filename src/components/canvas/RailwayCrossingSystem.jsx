@@ -361,7 +361,7 @@ export function RailwayCrossingSystem({
       }
 
       const santaZ = santaPhys ? santaPhys.z : cartZ - 5.5
-      if (!st.trainPassed && c.z > santaZ - 1.2 && c.z < cartZ + 22.0) {
+      if (!st.trainPassed && c.z > santaZ - 1.2 && c.z < cartZ + 25.0) {
         warningActive = true
       }
 

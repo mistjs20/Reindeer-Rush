@@ -166,8 +166,24 @@ export function ScoreHUD({
         )}
 
         {mode === 'chase' && trainWarning && (
-          <div className="toon-alert-banner toon-alert-train" role="status">
-            {isTouchUi ? 'TRAIN AHEAD · TAP ×2' : 'TRAIN AHEAD · SPACE ×2'}
+          <div className="toon-train-hint-card" role="status" aria-live="assertive">
+            <div className="toon-train-hint-header">
+              <span className="toon-train-beacon" aria-hidden="true" />
+              <span>TRAIN CROSSING AHEAD!</span>
+              <span className="toon-train-beacon toon-train-beacon-alt" aria-hidden="true" />
+            </div>
+            <div className="toon-train-hint-action">
+              <span className="toon-train-keycap toon-train-keycap-1">
+                {isTouchUi ? 'TAP' : 'SPACE'}
+              </span>
+              <span className="toon-train-plus" aria-hidden="true">
+                +
+              </span>
+              <span className="toon-train-keycap toon-train-keycap-2">
+                {isTouchUi ? 'TAP' : 'SPACE'}
+              </span>
+              <span className="toon-train-hint-label">2× BOOST JUMP!</span>
+            </div>
           </div>
         )}
 
@@ -201,7 +217,12 @@ export function ScoreHUD({
       )}
 
       {isGameMode && showControlHints && (
-        <div className={`game-hud-controls-bar${isTouchUi ? ' game-hud-controls-bar-touch' : ''}`} aria-hidden="true">
+        <div
+          className={`game-hud-controls-bar${isTouchUi ? ' game-hud-controls-bar-touch' : ''}${
+            trainWarning ? ' game-hud-controls-bar-train' : ''
+          }`}
+          aria-hidden="true"
+        >
           {isTouchUi ? (
             <>
               <span className="game-hud-ctrl-item">
@@ -209,12 +230,16 @@ export function ScoreHUD({
                 <span>Lane</span>
               </span>
               <span className="game-hud-ctrl-item">
-                <span className="game-hud-mini-key">TAP</span>
-                <span>Jump</span>
+                <span className="game-hud-mini-key">TAP ×1</span>
+                <span>Single Jump</span>
               </span>
-              <span className="game-hud-ctrl-item">
-                <span className="game-hud-mini-key">TAP ×2</span>
-                <span>Double Jump</span>
+              <span
+                className={`game-hud-ctrl-item game-hud-ctrl-boost${
+                  trainWarning ? ' game-hud-ctrl-boost-alert' : ''
+                }`}
+              >
+                <span className="game-hud-mini-key game-hud-mini-key-boost">TAP ×2</span>
+                <span>Boost Jump</span>
               </span>
             </>
           ) : (
@@ -225,8 +250,16 @@ export function ScoreHUD({
                 <span>Lane</span>
               </span>
               <span className="game-hud-ctrl-item">
-                <span className="game-hud-mini-key">SPACE</span>
-                <span>Jump / ×2</span>
+                <span className="game-hud-mini-key">SPACE ×1</span>
+                <span>Single Jump</span>
+              </span>
+              <span
+                className={`game-hud-ctrl-item game-hud-ctrl-boost${
+                  trainWarning ? ' game-hud-ctrl-boost-alert' : ''
+                }`}
+              >
+                <span className="game-hud-mini-key game-hud-mini-key-boost">SPACE ×2</span>
+                <span>Boost Jump</span>
               </span>
               <span className="game-hud-ctrl-item">
                 <span className="game-hud-mini-key">SHIFT</span>

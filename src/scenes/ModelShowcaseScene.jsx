@@ -1091,7 +1091,6 @@ function IntroDirector({
     if (kind === 'tiptoe') soundEngine.playSneakTiptoe(arg)
     else if (kind === 'hop') soundEngine.playGrinchHop()
     else if (kind === 'peelOut') soundEngine.playSleighPeelOut()
-    else if (kind === 'startled') soundEngine.playSantaStartled()
   }, [])
 
   // Immediately sync initial parked Yuki Cafe / intro state on mode transitions, viewport rotation, or replay resets!
