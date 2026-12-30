@@ -78,6 +78,8 @@ const VEHICLE_SPECS = [
     weight: 0.32,
     halfLen: 1.54 * VEH_S,
     halfWidth: 0.73 * VEH_S,
+    visualHalfLen: 1.32,
+    visualHalfWidth: 0.72,
     jumpClearY: 0.96,
     wheelRF: 0.27 * VEH_S,
     wheelRR: 0.27 * VEH_S,
@@ -103,6 +105,8 @@ const VEHICLE_SPECS = [
     weight: 0.28,
     halfLen: 1.48 * VEH_S,
     halfWidth: 0.71 * VEH_S,
+    visualHalfLen: 1.25,
+    visualHalfWidth: 0.7,
     jumpClearY: 1.02,
     wheelRF: 0.25 * VEH_S,
     wheelRR: 0.25 * VEH_S,
@@ -128,6 +132,8 @@ const VEHICLE_SPECS = [
     weight: 0.22,
     halfLen: 1.5 * VEH_S,
     halfWidth: 0.73 * VEH_S,
+    visualHalfLen: 1.28,
+    visualHalfWidth: 0.71,
     jumpClearY: 1.06,
     wheelRF: 0.26 * VEH_S,
     wheelRR: 0.26 * VEH_S,
@@ -153,6 +159,8 @@ const VEHICLE_SPECS = [
     weight: 0.26,
     halfLen: 0.96 * VEH_S,
     halfWidth: 0.42 * VEH_S,
+    visualHalfLen: 0.76,
+    visualHalfWidth: 0.38,
     jumpClearY: 1.14,
     wheelRF: 0.24 * VEH_S,
     wheelRR: 0.24 * VEH_S,
@@ -178,6 +186,8 @@ const VEHICLE_SPECS = [
     weight: 0.22,
     halfLen: 1.32 * VEH_S,
     halfWidth: 0.64 * VEH_S,
+    visualHalfLen: 1.08,
+    visualHalfWidth: 0.62,
     jumpClearY: 1.12,
     wheelRF: 0.3 * VEH_S,
     wheelRR: 0.14 * VEH_S,
@@ -708,6 +718,7 @@ export function TrafficSystem({
     const santaPhys = santaPhysicsRef?.current
     const cartPhys = cartPhysicsRef?.current
     const liveCartX = cartPhys ? cartPhys.x : committedCartLaneRef.current * LANE_WIDTH
+    const liveCartVelX = cartPhys ? cartPhys.velX : 0
     const threatWarnMaxZ = Math.max(18.0, (speed + 6.4) * 1.65)
     let laneThreatMask = 0
 
@@ -968,6 +979,7 @@ export function TrafficSystem({
         pool,
         curLane: committedCartLaneRef.current,
         liveCartX,
+        liveCartVelX,
         cartZ,
         speed,
         laneWidth: LANE_WIDTH,
