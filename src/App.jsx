@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Canvas } from '@react-three/fiber'
 import * as THREE from 'three'
 import { ModelShowcaseScene } from './scenes/ModelShowcaseScene'
-import { ShowcaseHUD } from './components/ui/ShowcaseHUD'
+import { DebugGui } from './components/ui/DebugGui'
 import { ScoreHUD } from './components/ui/ScoreHUD'
 import { FpsCounter } from './components/ui/FpsCounter'
 import { MainMenu } from './components/ui/MainMenu'
@@ -29,7 +29,7 @@ function isInteractiveTouchTarget(target) {
   if (!target || typeof target.closest !== 'function') return false
   return Boolean(
     target.closest(
-      'button, a, input, select, textarea, label, .toon-modal, .hud, .hud-bubble, .game-hud-top-left, .game-hud-top-right, .intro-skip-bar',
+      'button, a, input, select, textarea, label, .toon-modal, .lil-gui, .debug-gui-host, .game-hud-top-left, .game-hud-top-right, .intro-skip-bar',
     ),
   )
 }
@@ -147,7 +147,7 @@ function App() {
   const [gamePhase, setGamePhase] = useState('menu')
   const [sceneReady, setSceneReady] = useState(false)
   const [activeModal, setActiveModal] = useState(null) // null | 'howtoplay' | 'options'
-  const [devStudioOpen, setDevStudioOpen] = useState(false)
+  const [debugModeOpen, setDebugModeOpen] = useState(false)
   const [runId, setRunId] = useState(0)
 
   // Active run telemetry: live distance & speed live in `liveTelemetryRef` (0 React re-renders/sec!)
@@ -172,14 +172,23 @@ function App() {
   })
   const [canQuickRestart, setCanQuickRestart] = useState(false)
 
-  // Dev Studio sandbox overrides (only used when devStudioOpen === true)
+  // Debug Mode sandbox overrides (only used when debugModeOpen === true)
   const [mode, setMode] = useState('chase')
-  const [studioPlaying, setStudioPlaying] = useState(true)
-  const [studioTimeScale, setStudioTimeScale] = useState(1)
-  const [studioCartSpeed, setStudioCartSpeed] = useState(6.0)
+  const [debugPlaying, setDebugPlaying] = useState(true)
+  const [debugTimeScale, setDebugTimeScale] = useState(1)
+  const [debugCartSpeed, setDebugCartSpeed] = useState(6.0)
+  const [debugAutoSpeedRamp, setDebugAutoSpeedRamp] = useState(false)
+  const [debugWireframe, setDebugWireframe] = useState(false)
   const [santaDistance, setSantaDistance] = useState(DEFAULT_SANTA_DISTANCE)
   const [fallingGifts, setFallingGifts] = useState(true)
-  const [studioObstacles, setStudioObstacles] = useState(true)
+  const [debugObstacles, setDebugObstacles] = useState(true)
+  const debugStatsRef = useRef({
+    calls: 0,
+    triangles: 0,
+    geometries: 0,
+    textures: 0,
+    cartCollisions: 0,
+  })
   const [activeBiome, setActiveBiome] = useState(settings.startingBiome || 'city')
   const lastMainBiomeRef = useRef(settings.startingBiome || 'city')
   const [biomeCommand, setBiomeCommand] = useState({
@@ -219,15 +228,15 @@ function App() {
     distance: 0,
     maxCombo: 0,
     gamePhase: 'menu',
-    devStudioOpen: false,
+    debugModeOpen: false,
   })
   useEffect(() => {
     liveRunRef.current.score = giftScore.count
     liveRunRef.current.distance = runDistance
     liveRunRef.current.maxCombo = giftScore.maxCombo
     liveRunRef.current.gamePhase = gamePhase
-    liveRunRef.current.devStudioOpen = devStudioOpen
-  }, [giftScore.count, runDistance, giftScore.maxCombo, gamePhase, devStudioOpen])
+    liveRunRef.current.debugModeOpen = debugModeOpen
+  }, [giftScore.count, runDistance, giftScore.maxCombo, gamePhase, debugModeOpen])
 
   // Unlock Web Audio seamlessly on the first user gesture & expose DEV audio telemetry
   useEffect(() => {
@@ -277,25 +286,25 @@ function App() {
 
   // Play jump, double-jump, boat-touchdown & crossing-bell chimes cleanly on state edges
   useEffect(() => {
-    if (gamePhase === 'playing' && !devStudioOpen && santaJumpCount > prevJumpCountRef.current) {
+    if (gamePhase === 'playing' && !debugModeOpen && santaJumpCount > prevJumpCountRef.current) {
       soundEngine.playJump(santaJumpCount >= 2)
     }
     prevJumpCountRef.current = santaJumpCount
-  }, [santaJumpCount, gamePhase, devStudioOpen])
+  }, [santaJumpCount, gamePhase, debugModeOpen])
 
   useEffect(() => {
-    if (gamePhase === 'playing' && !devStudioOpen && santaOnBoat && !prevOnBoatRef.current) {
+    if (gamePhase === 'playing' && !debugModeOpen && santaOnBoat && !prevOnBoatRef.current) {
       soundEngine.playBoatLand()
     }
     prevOnBoatRef.current = santaOnBoat
-  }, [santaOnBoat, gamePhase, devStudioOpen])
+  }, [santaOnBoat, gamePhase, debugModeOpen])
 
   useEffect(() => {
-    if (gamePhase === 'playing' && !devStudioOpen && trainWarning && !prevTrainWarnRef.current) {
+    if (gamePhase === 'playing' && !debugModeOpen && trainWarning && !prevTrainWarnRef.current) {
       soundEngine.playCrossingDing()
     }
     prevTrainWarnRef.current = trainWarning
-  }, [trainWarning, gamePhase, devStudioOpen])
+  }, [trainWarning, gamePhase, debugModeOpen])
 
   // Cleanup all timers on unmount
   useEffect(() => {
@@ -306,15 +315,15 @@ function App() {
     }
   }, [])
 
-  // Effective live scene parameters derived from Game Mode vs Dev Studio
-  const isGamePlaying = !devStudioOpen && gamePhase === 'playing'
-  const isMenuAttract = !devStudioOpen && gamePhase === 'menu'
-  const isIntroCutscene = !devStudioOpen && gamePhase === 'intro'
-  const isCrashing = !devStudioOpen && gamePhase === 'crashing'
+  // Effective live scene parameters derived from Game Mode vs Debug Mode
+  const isGamePlaying = !debugModeOpen && gamePhase === 'playing'
+  const isMenuAttract = !debugModeOpen && gamePhase === 'menu'
+  const isIntroCutscene = !debugModeOpen && gamePhase === 'intro'
+  const isCrashing = !debugModeOpen && gamePhase === 'crashing'
 
   // Subway-Surfers parked Yuki Cafe scene & seamless heist intro when starting in Yuki City!
   const introSceneMode =
-    !devStudioOpen && activeBiome === 'city'
+    !debugModeOpen && activeBiome === 'city'
       ? gamePhase === 'menu'
         ? 'menu'
         : gamePhase === 'intro'
@@ -322,35 +331,41 @@ function App() {
           : 'inactive'
       : 'inactive'
 
-  const effectivePlaying = devStudioOpen
-    ? studioPlaying
+  const effectivePlaying = debugModeOpen
+    ? debugPlaying
     : gamePhase === 'playing' || gamePhase === 'menu' || gamePhase === 'intro' || gamePhase === 'crashing'
 
-  const effectiveTimeScale = devStudioOpen
-    ? studioTimeScale
+  const effectiveTimeScale = debugModeOpen
+    ? debugTimeScale
     : isCrashing
       ? 0.24
       : 1.0
 
   // Base speed prop stays CONSTANT during active gameplay (live ramp runs inside `liveTelemetryRef` with 0 re-renders!)
   const effectiveCartSpeed = useMemo(() => {
-    if (devStudioOpen) return studioCartSpeed
+    if (debugModeOpen) {
+      if (debugAutoSpeedRamp) {
+        const diff = DIFFICULTY_PRESETS[settings.difficulty] || DIFFICULTY_PRESETS.classic
+        return diff.baseSpeed
+      }
+      return debugCartSpeed
+    }
     if (gamePhase === 'menu') return 5.4
     const diff = DIFFICULTY_PRESETS[settings.difficulty] || DIFFICULTY_PRESETS.classic
     return diff.baseSpeed
-  }, [devStudioOpen, studioCartSpeed, gamePhase, settings.difficulty])
+  }, [debugModeOpen, debugAutoSpeedRamp, debugCartSpeed, gamePhase, settings.difficulty])
 
-  // Sync difficulty / Dev Studio speed bounds into `liveTelemetryRef` without triggering per-meter re-renders
+  // Sync difficulty / Debug Mode speed bounds into `liveTelemetryRef` without triggering per-meter re-renders
   useEffect(() => {
     const tel = liveTelemetryRef.current
-    if (devStudioOpen) {
-      tel.baseSpeed = studioCartSpeed
-      tel.maxSpeed = studioCartSpeed
+    if (debugModeOpen && !debugAutoSpeedRamp) {
+      tel.baseSpeed = debugCartSpeed
+      tel.maxSpeed = debugCartSpeed
       tel.rampMeters = 1
       tel.overdrivePer200m = 0
       tel.overdriveCap = 0
-      tel.cartSpeed = studioCartSpeed
-    } else if (gamePhase === 'menu') {
+      tel.cartSpeed = debugCartSpeed
+    } else if (!debugModeOpen && gamePhase === 'menu') {
       tel.baseSpeed = 5.4
       tel.maxSpeed = 5.4
       tel.rampMeters = 1
@@ -366,7 +381,7 @@ function App() {
       tel.overdriveCap = diff.overdriveCap
       tel.cartSpeed = computeProgressiveChaseSpeed(tel.distance, diff)
     }
-  }, [devStudioOpen, studioCartSpeed, gamePhase, settings.difficulty])
+  }, [debugModeOpen, debugAutoSpeedRamp, debugCartSpeed, gamePhase, settings.difficulty])
 
   // Drive live BGM state (Menu Waltz vs Chase Anthem vs Paused Muffle) & biome ambience beds!
   useEffect(() => {
@@ -375,19 +390,19 @@ function App() {
       activeBiome,
       cartSpeed: effectiveCartSpeed,
       snowDensity: settings.snowDensity,
-      devStudioOpen,
+      debugModeOpen,
     })
-  }, [gamePhase, activeBiome, effectiveCartSpeed, settings.snowDensity, devStudioOpen])
+  }, [gamePhase, activeBiome, effectiveCartSpeed, settings.snowDensity, debugModeOpen])
 
-  const effectiveMode = devStudioOpen ? mode : 'chase'
-  const effectiveObstacles = devStudioOpen ? studioObstacles : gamePhase === 'playing' || isCrashing
-  const effectiveAutoCycle = devStudioOpen
+  const effectiveMode = debugModeOpen ? mode : 'chase'
+  const effectiveObstacles = debugModeOpen ? debugObstacles : gamePhase === 'playing' || isCrashing
+  const effectiveAutoCycle = debugModeOpen
     ? settings.autoCycleBiomes
     : gamePhase === 'playing' && settings.autoCycleBiomes
 
-  // Live graphics lighting profile driven by Options (or manual Dev Studio sliders)
+  // Live graphics lighting profile driven by Options (or manual Debug lil-gui sliders)
   const effectiveLightState = useMemo(() => {
-    if (devStudioOpen) return devLightState
+    if (debugModeOpen) return devLightState
     const atm = ATMOSPHERE_PRESETS[settings.atmosphere] || ATMOSPHERE_PRESETS.default
     return {
       ...createDefaultLightState(),
@@ -397,7 +412,7 @@ function App() {
       sunShadow: settings.sunShadow,
     }
   }, [
-    devStudioOpen,
+    debugModeOpen,
     devLightState,
     settings.atmosphere,
     settings.worldBrightness,
@@ -421,8 +436,8 @@ function App() {
     [effectiveTargetDpr],
   )
 
-  const canControlSantaLane = devStudioOpen
-    ? studioPlaying && (mode === 'chase' || mode === 'santa')
+  const canControlSantaLane = debugModeOpen
+    ? debugPlaying && (mode === 'chase' || mode === 'santa')
     : isGamePlaying && !activeModal
 
   // Start or restart a clean gameplay run!
@@ -448,7 +463,8 @@ function App() {
         soundEngine.playStartFanfare()
       }
 
-      setDevStudioOpen(false)
+      setDebugModeOpen(false)
+      setDebugWireframe(false)
       setMode('chase')
       setActiveModal(null)
       setCrashReason(null)
@@ -521,7 +537,9 @@ function App() {
     }
 
     const startBiome = settings.startingBiome || 'city'
-    setDevStudioOpen(false)
+    setDebugModeOpen(false)
+    setDebugWireframe(false)
+    setDebugAutoSpeedRamp(false)
     setMode('chase')
     setActiveModal(null)
     setCrashReason(null)
@@ -547,10 +565,38 @@ function App() {
     setGamePhase('menu')
   }, [settings.startingBiome])
 
-  const openDevStudio = useCallback(() => {
+  const openDebugMode = useCallback(() => {
     setActiveModal(null)
-    setStudioPlaying(true)
-    setDevStudioOpen(true)
+    setDebugPlaying(true)
+    setDebugWireframe(false)
+    setSantaStats((prev) => ({ dodged: 0, hits: 0, hitSeq: prev.hitSeq, hitFlash: false }))
+    debugStatsRef.current.cartCollisions = 0
+    liveTelemetryRef.current.distance = 0
+    setDebugModeOpen(true)
+  }, [])
+
+  const handleResetDebugRun = useCallback(() => {
+    liveTelemetryRef.current.distance = 0
+    liveTelemetryRef.current.cartSpeed = liveTelemetryRef.current.baseSpeed
+    if (distanceSpanRef.current) distanceSpanRef.current.textContent = '0m'
+    setGiftScore({ count: 0, seq: 0, combo: 0, maxCombo: 0 })
+    setSantaStats((prev) => ({ dodged: 0, hits: 0, hitSeq: prev.hitSeq, hitFlash: false }))
+    debugStatsRef.current.cartCollisions = 0
+    setSantaLaneState((prev) => ({ index: 0, dir: 0, seq: prev.seq + 1 }))
+    setCartLaneState((prev) => ({ index: 0, dir: 0, seq: prev.seq + 1 }))
+    setTrainWarning(false)
+    setRiverWarning(false)
+    setLaneThreats(0)
+    setRunId((id) => id + 1)
+  }, [])
+
+  const handleResetDebugCounters = useCallback(() => {
+    setSantaStats((prev) => ({ dodged: 0, hits: 0, hitSeq: prev.hitSeq, hitFlash: false }))
+    debugStatsRef.current.cartCollisions = 0
+  }, [])
+
+  const handleCartCollisionDetected = useCallback(() => {
+    debugStatsRef.current.cartCollisions += 1
   }, [])
 
   const triggerSantaJump = useCallback(() => {
@@ -560,16 +606,16 @@ function App() {
 
   const triggerSantaFastFall = useCallback(() => {
     if (!canControlSantaLane) return
-    if (santaJumpCount > 0 && !devStudioOpen) {
+    if (santaJumpCount > 0 && !debugModeOpen) {
       soundEngine.playFastFall()
     }
     setSantaFastFallSeq((s) => s + 1)
-  }, [canControlSantaLane, santaJumpCount, devStudioOpen])
+  }, [canControlSantaLane, santaJumpCount, debugModeOpen])
 
   const handleGiftCollected = useCallback((amount = 1) => {
     setGiftScore((prev) => {
       const nextCombo = prev.combo + 1
-      if (!liveRunRef.current.devStudioOpen && liveRunRef.current.gamePhase === 'playing') {
+      if (!liveRunRef.current.debugModeOpen && liveRunRef.current.gamePhase === 'playing') {
         soundEngine.playGiftCollect(nextCombo)
       }
       return {
@@ -593,7 +639,7 @@ function App() {
         if (nextIdx < MIN_LANE || nextIdx > MAX_LANE) {
           return prev
         }
-        if (!liveRunRef.current.devStudioOpen) {
+        if (!liveRunRef.current.debugModeOpen) {
           soundEngine.playLaneSwitch(delta)
         }
         return {
@@ -618,12 +664,12 @@ function App() {
     })
   }, [])
 
-  // Santa collision handler: non-fatal counter in Dev Studio, full dramatic Game Over in Game Mode!
+  // Santa collision handler: non-fatal blink & keep running in Debug Mode, dramatic Game Over in Game Mode!
   const handleSantaHit = useCallback(
     (reason = null) => {
       const state = liveRunRef.current
 
-      if (state.devStudioOpen) {
+      if (state.debugModeOpen) {
         setSantaStats((prev) => ({
           ...prev,
           hits: prev.hits + 1,
@@ -719,11 +765,16 @@ function App() {
     updateSettings,
   ])
 
-  // Global keyboard handler across Menu, Playing, Paused, Game Over & Dev Studio
+  // Global keyboard handler across Menu, Playing, Paused, Game Over & Debug Mode
   useEffect(() => {
     const handleKeyDown = (e) => {
-      const tag = document.activeElement?.tagName
-      if (tag === 'TEXTAREA' || (tag === 'INPUT' && document.activeElement.type === 'text')) {
+      const activeEl = document.activeElement
+      const tag = activeEl?.tagName
+      if (
+        tag === 'TEXTAREA' ||
+        tag === 'SELECT' ||
+        (tag === 'INPUT' && (activeEl.type === 'text' || activeEl.type === 'number'))
+      ) {
         return
       }
       if (e.metaKey || e.ctrlKey || e.altKey) return
@@ -735,13 +786,13 @@ function App() {
       const isPauseKey = e.code === 'KeyP' || e.key === 'Escape'
       const isEnterKey = e.key === 'Enter'
 
-      // Dev Studio sandbox controls
-      if (devStudioOpen) {
+      // Debug Mode sandbox controls
+      if (debugModeOpen) {
         if (!isUpKey && !isDownKey && !isJumpKey && !isFastFallKey && !isPauseKey) return
         e.preventDefault()
         if (e.repeat) return
         if (e.code === 'KeyP') {
-          setStudioPlaying((p) => !p)
+          setDebugPlaying((p) => !p)
         } else if (isJumpKey) {
           triggerSantaJump()
         } else if (isFastFallKey) {
@@ -820,7 +871,7 @@ function App() {
     window.addEventListener('keydown', handleKeyDown)
     return () => window.removeEventListener('keydown', handleKeyDown)
   }, [
-    devStudioOpen,
+    debugModeOpen,
     activeModal,
     gamePhase,
     canQuickRestart,
@@ -1035,11 +1086,11 @@ function App() {
   const handleOptionsUpdate = useCallback(
     (patch) => {
       updateSettings(patch)
-      if (patch.startingBiome && gamePhase === 'menu' && !devStudioOpen) {
+      if (patch.startingBiome && gamePhase === 'menu' && !debugModeOpen) {
         handleSelectBiome(patch.startingBiome)
       }
     },
-    [updateSettings, gamePhase, devStudioOpen, handleSelectBiome],
+    [updateSettings, gamePhase, debugModeOpen, handleSelectBiome],
   )
 
   const handleSceneReady = useCallback(() => {
@@ -1091,8 +1142,8 @@ function App() {
           playing={effectivePlaying}
           resetSeq={runId}
           santaInvincible={isMenuAttract || isIntroCutscene}
-          allowGiftPickup={devStudioOpen || gamePhase === 'playing'}
-          trackDistance={!devStudioOpen && gamePhase === 'playing'}
+          allowGiftPickup={debugModeOpen || gamePhase === 'playing'}
+          trackDistance={debugModeOpen ? mode === 'chase' : gamePhase === 'playing'}
           liveTelemetryRef={liveTelemetryRef}
           distanceSpanRef={distanceSpanRef}
           snowCount={snowCount}
@@ -1100,12 +1151,12 @@ function App() {
           lowEndMode={lowEndMode}
           targetDpr={effectiveTargetDpr}
           viewportProfile={viewportProfile}
-          orbitEnabled={devStudioOpen}
+          orbitEnabled={debugModeOpen}
           timeScale={effectiveTimeScale}
           cartSpeed={effectiveCartSpeed}
           santaDistance={santaDistance}
           cartZ={DEFAULT_CART_Z}
-          fallingGifts={devStudioOpen ? fallingGifts : true}
+          fallingGifts={debugModeOpen ? fallingGifts : true}
           obstaclesEnabled={effectiveObstacles}
           showBuildings={settings.showBuildings}
           showTrafficLights={settings.showTrafficLights}
@@ -1128,46 +1179,60 @@ function App() {
           onGiftMissed={handleGiftMissed}
           onSantaHit={handleSantaHit}
           onSantaDodged={handleSantaDodged}
+          onCartCollisionDetected={handleCartCollisionDetected}
+          debugMode={debugModeOpen}
+          debugWireframe={debugWireframe}
+          debugStatsRef={debugStatsRef}
           cameraState={cameraState}
-          syncCameraUi={devStudioOpen && cameraPanelOpen}
+          syncCameraUi={debugModeOpen && cameraPanelOpen}
           laneCameraEnabled={settings.laneCameraEnabled}
           lightState={effectiveLightState}
           onCameraOrbitSync={handleCameraOrbitSync}
         />
       </Canvas>
 
-      {/* Optional 3D Developer / Model Inspection Studio (preserves all previous preview tools!) */}
-      {devStudioOpen && (
+      {/* lil-gui Debug Inspector (non-fatal Santa hits: blinks & keeps running!) */}
+      {debugModeOpen && (
         <>
-          <ShowcaseHUD
+          <DebugGui
             mode={mode}
             onModeChange={setMode}
-            playing={studioPlaying}
-            onTogglePlaying={() => setStudioPlaying((p) => !p)}
-            timeScale={studioTimeScale}
-            onTimeScaleChange={setStudioTimeScale}
-            cartSpeed={studioCartSpeed}
-            onCartSpeedChange={setStudioCartSpeed}
+            playing={debugPlaying}
+            onSetPlaying={setDebugPlaying}
+            timeScale={debugTimeScale}
+            onTimeScaleChange={setDebugTimeScale}
+            cartSpeed={debugCartSpeed}
+            onCartSpeedChange={setDebugCartSpeed}
+            autoSpeedRamp={debugAutoSpeedRamp}
+            onToggleAutoSpeedRamp={setDebugAutoSpeedRamp}
+            difficulty={settings.difficulty}
+            onDifficultyChange={(difficulty) => updateSettings({ difficulty })}
             santaDistance={santaDistance}
             cartZ={DEFAULT_CART_Z}
             onSantaDistanceChange={setSantaDistance}
             fallingGifts={fallingGifts}
-            onToggleFallingGifts={() => setFallingGifts((v) => !v)}
-            obstaclesEnabled={studioObstacles}
-            onToggleObstacles={() => setStudioObstacles((v) => !v)}
+            onSetFallingGifts={setFallingGifts}
+            obstaclesEnabled={debugObstacles}
+            onSetObstacles={setDebugObstacles}
             showBuildings={settings.showBuildings}
-            onToggleBuildings={() => updateSettings({ showBuildings: !settings.showBuildings })}
+            onSetBuildings={(showBuildings) => updateSettings({ showBuildings })}
             showTrafficLights={settings.showTrafficLights}
-            onToggleTrafficLights={() =>
-              updateSettings({ showTrafficLights: !settings.showTrafficLights })
-            }
+            onSetTrafficLights={(showTrafficLights) => updateSettings({ showTrafficLights })}
+            showLaneAlerts={settings.showLaneAlerts}
+            onSetLaneAlerts={(showLaneAlerts) => updateSettings({ showLaneAlerts })}
+            showFps={settings.showFps}
+            onSetShowFps={(showFps) => updateSettings({ showFps })}
             bloomEnabled={settings.bloomEnabled}
-            onToggleBloom={() => updateSettings({ bloomEnabled: !settings.bloomEnabled })}
+            onSetBloom={(bloomEnabled) => updateSettings({ bloomEnabled })}
+            lowEndMode={lowEndMode}
+            onSetLowEndMode={(nextLow) => updateSettings({ lowEndMode: nextLow })}
+            snowDensity={settings.snowDensity}
+            onSnowDensityChange={(snowDensity) => updateSettings({ snowDensity })}
+            isMuted={isMuted}
+            onToggleMute={handleToggleMute}
             activeBiome={activeBiome}
             autoCycleBiomes={settings.autoCycleBiomes}
-            onToggleAutoCycleBiomes={() =>
-              updateSettings({ autoCycleBiomes: !settings.autoCycleBiomes })
-            }
+            onSetAutoCycleBiomes={(autoCycleBiomes) => updateSettings({ autoCycleBiomes })}
             onSelectBiome={handleSelectBiome}
             onStreamNextBiome={handleStreamNextBiome}
             onStreamClosedTrain={handleStreamClosedTrain}
@@ -1182,34 +1247,40 @@ function App() {
             onMoveSantaLaneUp={() => moveSantaLane(-1)}
             onMoveSantaLaneDown={() => moveSantaLane(1)}
             onSantaJump={triggerSantaJump}
+            onSantaFastFall={triggerSantaFastFall}
+            onSimulateSantaHit={() => handleSantaHit({ type: 'debug', label: 'Debug Hit Test' })}
+            onResetDebugRun={handleResetDebugRun}
+            onResetDebugCounters={handleResetDebugCounters}
             cameraState={cameraState}
-            cameraOpen={cameraPanelOpen}
-            onToggleCameraOpen={() => setCameraPanelOpen((v) => !v)}
+            onCameraFolderToggle={setCameraPanelOpen}
             laneCameraEnabled={settings.laneCameraEnabled}
-            onToggleLaneCamera={() =>
-              updateSettings({ laneCameraEnabled: !settings.laneCameraEnabled })
-            }
+            onSetLaneCamera={(laneCameraEnabled) => updateSettings({ laneCameraEnabled })}
             onCameraChange={handleCameraUiChange}
             onCameraReset={handleCameraReset}
             lightState={devLightState}
             onLightChange={handleLightChange}
             onLightReset={handleLightReset}
+            wireframe={debugWireframe}
+            onSetWireframe={setDebugWireframe}
+            liveTelemetryRef={liveTelemetryRef}
+            debugStatsRef={debugStatsRef}
+            onExitDebug={returnToMainMenu}
           />
           <button
             type="button"
-            className="toon-btn toon-btn-red toon-btn-sm dev-studio-exit-btn"
+            className="toon-btn toon-btn-red toon-btn-sm debug-exit-btn"
             onClick={() => {
               soundEngine.playClick()
               returnToMainMenu()
             }}
           >
-            ← Back to Game Menu
+            ← Back to Menu
           </button>
         </>
       )}
 
-      {/* Live Cel-Shaded Gameplay HUD (during active play, crash beat, or Dev Studio chase preview) */}
-      {(devStudioOpen || gamePhase === 'playing' || gamePhase === 'crashing') && (
+      {/* Live Cel-Shaded Gameplay HUD (during active play, crash beat, or Debug Mode chase preview) */}
+      {(debugModeOpen || gamePhase === 'playing' || gamePhase === 'crashing') && (
         <ScoreHUD
           score={giftScore.count}
           scoreSeq={giftScore.seq}
@@ -1219,7 +1290,7 @@ function App() {
           bestScore={records.bestScore}
           activeBiome={activeBiome}
           mode={effectiveMode}
-          isGameMode={!devStudioOpen}
+          isGameMode={!debugModeOpen}
           obstaclesEnabled={effectiveObstacles}
           showLaneAlerts={settings.showLaneAlerts}
           showControlHints={settings.showControlHints}
@@ -1262,7 +1333,7 @@ function App() {
       )}
 
       {/* Main Title Menu on Site Start (reveals cleanly once 3D Yuki Cafe scene is 100% loaded & warmed!) */}
-      {sceneReady && !devStudioOpen && gamePhase === 'menu' && !activeModal && (
+      {sceneReady && !debugModeOpen && gamePhase === 'menu' && !activeModal && (
         <MainMenu
           settings={settings}
           records={records}
@@ -1270,13 +1341,13 @@ function App() {
           onPlay={handlePlayFromMenu}
           onOpenHowToPlay={() => setActiveModal('howtoplay')}
           onOpenOptions={() => setActiveModal('options')}
-          onOpenDevStudio={openDevStudio}
+          onOpenDebug={openDebugMode}
           onToggleMute={handleToggleMute}
         />
       )}
 
       {/* Pause Menu */}
-      {!devStudioOpen && gamePhase === 'paused' && !activeModal && (
+      {!debugModeOpen && gamePhase === 'paused' && !activeModal && (
         <PauseModal
           score={giftScore.count}
           distance={runDistance}
@@ -1291,7 +1362,7 @@ function App() {
       )}
 
       {/* Game Over Summary Screen */}
-      {!devStudioOpen && gamePhase === 'gameover' && !activeModal && (
+      {!debugModeOpen && gamePhase === 'gameover' && !activeModal && (
         <GameOverModal
           crashReason={crashReason}
           score={giftScore.count}
@@ -1310,7 +1381,7 @@ function App() {
       )}
 
       {/* Shared Modals: How to Play & Options (accessible from Main Menu, Pause & Game Over!) */}
-      {!devStudioOpen && activeModal === 'howtoplay' && (
+      {!debugModeOpen && activeModal === 'howtoplay' && (
         <HowToPlayModal
           isTouchUi={isTouchUi}
           onClose={() => setActiveModal(null)}
@@ -1318,13 +1389,13 @@ function App() {
         />
       )}
 
-      {!devStudioOpen && activeModal === 'options' && (
+      {!debugModeOpen && activeModal === 'options' && (
         <OptionsModal
           settings={settings}
           onUpdateSettings={handleOptionsUpdate}
           onApplyGraphicsPreset={applyGraphicsPreset}
           onResetSettings={resetSettings}
-          onOpenDevStudio={gamePhase === 'menu' ? openDevStudio : null}
+          onOpenDebug={gamePhase === 'menu' ? openDebugMode : null}
           onClose={() => setActiveModal(null)}
         />
       )}

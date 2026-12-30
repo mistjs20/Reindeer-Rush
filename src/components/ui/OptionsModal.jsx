@@ -44,7 +44,7 @@ export function OptionsModal({
   onUpdateSettings,
   onApplyGraphicsPreset,
   onResetSettings,
-  onOpenDevStudio = null,
+  onOpenDebug = null,
   onClose,
 }) {
   const [tab, setTab] = useState('graphics')
@@ -429,12 +429,12 @@ export function OptionsModal({
                 />
               </div>
 
-              {onOpenDevStudio && (
+              {onOpenDebug && (
                 <div className="opt-row">
                   <div className="opt-row-meta">
-                    <span className="opt-label">3D Model &amp; Lighting Studio</span>
+                    <span className="opt-label">Debug Mode (lil-gui)</span>
                     <span className="opt-desc">
-                      Open sandbox inspector (individual characters, orbit camera, custom lighting)
+                      Open sandbox inspector with non-fatal Santa hits, camera/lighting controls &amp; telemetry
                     </span>
                   </div>
                   <button
@@ -442,10 +442,10 @@ export function OptionsModal({
                     className="toon-btn toon-btn-sm toon-btn-navy"
                     onClick={() => {
                       soundEngine.playClick()
-                      onOpenDevStudio()
+                      onOpenDebug()
                     }}
                   >
-                    Open Studio
+                    Open Debug
                   </button>
                 </div>
               )}

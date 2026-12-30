@@ -786,7 +786,8 @@ export function SantaModel({
     const tiltGrp = bodyTiltRef.current
     if (tiltGrp) {
       tiltGrp.rotation.set(p.slopePitchSmooth + hitPitch, 0, p.bankSmooth)
-      tiltGrp.visible = hitT <= 0 || Math.floor(hitT * 10) % 2 === 0
+      const invulnT = invulnTimerRef.current
+      tiltGrp.visible = invulnT <= 0 || Math.floor(invulnT * 14) % 2 === 0
     }
 
     if (santaPhysicsRef) {

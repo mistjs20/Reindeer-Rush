@@ -33,11 +33,11 @@ class ReindeerRushSoundEngine {
     this.bus.configure(patch)
   }
 
-  setGameAudioState({ gamePhase, activeBiome, cartSpeed, snowDensity, devStudioOpen }) {
-    const isPaused = !devStudioOpen && gamePhase === 'paused'
-    const isGameOver = !devStudioOpen && (gamePhase === 'gameover' || gamePhase === 'crashing')
-    const isMenu = !devStudioOpen && gamePhase === 'menu'
-    const isIntro = !devStudioOpen && gamePhase === 'intro'
+  setGameAudioState({ gamePhase, activeBiome, cartSpeed, snowDensity, debugModeOpen }) {
+    const isPaused = !debugModeOpen && gamePhase === 'paused'
+    const isGameOver = !debugModeOpen && (gamePhase === 'gameover' || gamePhase === 'crashing')
+    const isMenu = !debugModeOpen && gamePhase === 'menu'
+    const isIntro = !debugModeOpen && gamePhase === 'intro'
 
     this.music.setBiome(activeBiome)
     this.music.setSpeedFactor(cartSpeed)

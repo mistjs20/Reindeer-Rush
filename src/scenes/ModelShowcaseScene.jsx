@@ -661,8 +661,8 @@ function CameraRig({
 
     const pos = applyPoseToCamera(posed)
 
-    // Sync Camera Adjust UI readout ONLY when the Camera panel is actually open!
-    // Prevents 12Hz full root `<App />` & `<ShowcaseHUD />` React re-renders during gameplay!
+    // Sync Camera Adjust UI readout ONLY when the Camera folder is open!
+    // Prevents 12Hz full root `<App />` React re-renders during gameplay!
     if (syncCameraUi && onOrbitSync) {
       if (finishedTween && !cineActive) {
         onOrbitSync(pos, [posed.tx, posed.ty, posed.tz], posed.fov)
@@ -1276,6 +1276,63 @@ function HeroSceneReadySignal({ onReady }) {
  * streaming environments (`city`, `bamboo`, `river`, downhill `shrine`) with
  * our Blender-matched toon shader, GPU snowfall, aurora sky, and falling gifts.
  */
+function DebugSceneInspector({ active, wireframe, debugStatsRef }) {
+  const getThree = useThree((s) => s.get)
+  const accumRef = useRef(0)
+
+  // Disable automatic per-pass reset while Debug Inspector is mounted so multi-pass
+  // post-processing (Bloom EffectComposer) reports TRUE cumulative frame draw calls & triangles!
+  useEffect(() => {
+    if (!active) return undefined
+    const { gl } = getThree()
+    const prevAutoReset = gl.info.autoReset
+    gl.info.autoReset = false
+    return () => {
+      gl.info.autoReset = prevAutoReset
+    }
+  }, [active, getThree])
+
+  useEffect(() => {
+    if (!active) return undefined
+    const { scene } = getThree()
+    const touched = []
+    scene.traverse((obj) => {
+      if (!obj.isMesh || !obj.material) return
+      const mats = Array.isArray(obj.material) ? obj.material : [obj.material]
+      for (let i = 0; i < mats.length; i += 1) {
+        const m = mats[i]
+        if (!m || typeof m.wireframe !== 'boolean') continue
+        if (m.name && m.name.startsWith('Mat_ToonOutline')) continue
+        if (m.wireframe !== wireframe) {
+          touched.push({ mat: m, prev: m.wireframe })
+          m.wireframe = wireframe
+        }
+      }
+    })
+    return () => {
+      for (let i = 0; i < touched.length; i += 1) {
+        touched[i].mat.wireframe = touched[i].prev
+      }
+    }
+  }, [active, wireframe, getThree])
+
+  useFrame((state, rawDelta) => {
+    if (!active) return
+    accumRef.current += rawDelta
+    if (accumRef.current >= 0.25 && debugStatsRef?.current) {
+      accumRef.current = 0
+      const out = debugStatsRef.current
+      out.calls = state.gl.info.render.calls
+      out.triangles = state.gl.info.render.triangles
+      out.geometries = state.gl.info.memory.geometries
+      out.textures = state.gl.info.memory.textures
+    }
+    state.gl.info.reset()
+  })
+
+  return null
+}
+
 export function ModelShowcaseScene({
   mode = 'chase',
   introMode = 'inactive',
@@ -1322,6 +1379,10 @@ export function ModelShowcaseScene({
   onGiftMissed = null,
   onSantaHit = null,
   onSantaDodged = null,
+  onCartCollisionDetected = null,
+  debugMode = false,
+  debugWireframe = false,
+  debugStatsRef = null,
   cameraState = null,
   syncCameraUi = false,
   laneCameraEnabled = true,
@@ -1765,8 +1826,17 @@ export function ModelShowcaseScene({
             onLaneThreatsChange={mode === 'chase' ? onLaneThreatsChange : null}
             onSantaHit={mode === 'chase' ? onSantaHit : null}
             onSantaDodged={mode === 'chase' ? onSantaDodged : null}
+            onCartCollisionDetected={debugMode ? onCartCollisionDetected : null}
           />
         </Suspense>
+      )}
+
+      {debugMode && (
+        <DebugSceneInspector
+          active={debugMode}
+          wireframe={debugWireframe}
+          debugStatsRef={debugStatsRef}
+        />
       )}
 
       <CameraRig

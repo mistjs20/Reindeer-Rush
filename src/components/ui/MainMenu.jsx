@@ -51,7 +51,7 @@ export function MainMenu({
   onPlay,
   onOpenHowToPlay,
   onOpenOptions,
-  onOpenDevStudio,
+  onOpenDebug,
   onToggleMute,
 }) {
   const diff = DIFFICULTY_PRESETS[settings.difficulty] || DIFFICULTY_PRESETS.classic
@@ -163,11 +163,11 @@ export function MainMenu({
                 className="toon-btn toon-btn-sm toon-btn-navy"
                 onClick={() => {
                   soundEngine.playClick()
-                  onOpenDevStudio()
+                  onOpenDebug()
                 }}
-                title="Open 3D Model, Camera & Lighting Studio Preview"
+                title="Open Debug Mode (lil-gui Inspector, Sandbox & Telemetry)"
               >
-                Studio
+                Debug
               </button>
             </div>
           </div>

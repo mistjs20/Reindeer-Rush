@@ -1356,7 +1356,7 @@
   text-shadow: 0 1.5px 0 var(--toon-ink);
 }
 
-.dev-studio-exit-btn {
+.debug-exit-btn {
   position: fixed;
   bottom: 16px;
   right: 16px;
