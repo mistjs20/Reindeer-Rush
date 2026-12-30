@@ -14,6 +14,7 @@ import { pickRandomNextBiome } from './config/environments/biomes'
 import { INITIAL_HARDWARE, useViewportProfile } from './utils/deviceProfile'
 import {
   ATMOSPHERE_PRESETS,
+  computeProgressiveChaseSpeed,
   DIFFICULTY_PRESETS,
   SNOW_DENSITY_COUNTS,
   useGameStore,
@@ -153,12 +154,15 @@ function App() {
   // `runDistance` is snapshotted ONLY on Pause or Game Over for modal display!
   const [runDistance, setRunDistance] = useState(0)
   const distanceSpanRef = useRef(null)
+  const initDiff = DIFFICULTY_PRESETS[settings.difficulty] || DIFFICULTY_PRESETS.classic
   const liveTelemetryRef = useRef({
     distance: 0,
-    cartSpeed: (DIFFICULTY_PRESETS[settings.difficulty] || DIFFICULTY_PRESETS.classic).baseSpeed,
-    baseSpeed: (DIFFICULTY_PRESETS[settings.difficulty] || DIFFICULTY_PRESETS.classic).baseSpeed,
-    maxSpeed: (DIFFICULTY_PRESETS[settings.difficulty] || DIFFICULTY_PRESETS.classic).maxSpeed,
-    rampMeters: (DIFFICULTY_PRESETS[settings.difficulty] || DIFFICULTY_PRESETS.classic).rampMeters,
+    cartSpeed: initDiff.baseSpeed,
+    baseSpeed: initDiff.baseSpeed,
+    maxSpeed: initDiff.maxSpeed,
+    rampMeters: initDiff.rampMeters,
+    overdrivePer200m: initDiff.overdrivePer200m,
+    overdriveCap: initDiff.overdriveCap,
   })
   const [giftScore, setGiftScore] = useState({ count: 0, seq: 0, combo: 0, maxCombo: 0 })
   const [crashReason, setCrashReason] = useState(null)
@@ -343,19 +347,24 @@ function App() {
       tel.baseSpeed = studioCartSpeed
       tel.maxSpeed = studioCartSpeed
       tel.rampMeters = 1
+      tel.overdrivePer200m = 0
+      tel.overdriveCap = 0
       tel.cartSpeed = studioCartSpeed
     } else if (gamePhase === 'menu') {
       tel.baseSpeed = 5.4
       tel.maxSpeed = 5.4
       tel.rampMeters = 1
+      tel.overdrivePer200m = 0
+      tel.overdriveCap = 0
       tel.cartSpeed = 5.4
     } else {
       const diff = DIFFICULTY_PRESETS[settings.difficulty] || DIFFICULTY_PRESETS.classic
       tel.baseSpeed = diff.baseSpeed
       tel.maxSpeed = diff.maxSpeed
       tel.rampMeters = diff.rampMeters
-      const ramp = Math.min(1, tel.distance / Math.max(1, diff.rampMeters))
-      tel.cartSpeed = diff.baseSpeed + (diff.maxSpeed - diff.baseSpeed) * ramp
+      tel.overdrivePer200m = diff.overdrivePer200m
+      tel.overdriveCap = diff.overdriveCap
+      tel.cartSpeed = computeProgressiveChaseSpeed(tel.distance, diff)
     }
   }, [devStudioOpen, studioCartSpeed, gamePhase, settings.difficulty])
 

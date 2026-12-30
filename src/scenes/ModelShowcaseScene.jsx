@@ -16,6 +16,7 @@ import {
   MENU_CAMERA_TARGET,
   resetIntroAudioFlags,
 } from '../config/introCutscene'
+import { computeProgressiveChaseSpeed } from '../store/gameStore'
 import { syncGlobalToonLighting } from '../utils/toonMaterial'
 import { soundEngine } from '../utils/soundEngine'
 import { AuroraSky } from '../components/canvas/AuroraSky'
@@ -1087,8 +1088,7 @@ function RunDistanceTracker({
     const tel = liveTelemetryRef?.current
     if (!active || !playing || !tel) return
     const dt = Math.min(rawDelta, 0.05) * timeScale
-    const ramp = Math.min(1, accumRef.current / Math.max(1, tel.rampMeters))
-    const liveSpeed = tel.baseSpeed + (tel.maxSpeed - tel.baseSpeed) * ramp
+    const liveSpeed = computeProgressiveChaseSpeed(accumRef.current, tel)
 
     accumRef.current += Math.max(0, liveSpeed) * dt
     const meters = Math.floor(accumRef.current)

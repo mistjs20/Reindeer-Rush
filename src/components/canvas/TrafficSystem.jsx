@@ -14,20 +14,23 @@ import {
   getCharacterOutfitMaterials,
   getVehicleLightBeamMaterials,
 } from '../../utils/toonMaterial'
+import {
+  CART_FRONT_EXTENT,
+  CART_HALF_WIDTH,
+  CART_REAR_EXTENT,
+  computeNextWaveGapZ,
+  createSleighPlannerScratch,
+  pickChoreographedWave,
+  planSleighSafeLane,
+} from '../../utils/trafficDirector'
 import { soundEngine } from '../../utils/soundEngine'
 
 const LANE_WIDTH = (SHARED_ROAD_HALF_WIDTH * 2) / 3
-const LANES = [-1, 0, 1]
 
 const SPAWN_Z = 56.0
-// Far past the 68m midnight fog horizon behind Santa (-Z) so vehicles stay 100% visible
-// all the way down the street and dissolve naturally into the night fog instead of popping out!
-const DESPAWN_Z = -78.0
-
-// Longitudinal bounds of Reindeer + Sleigh relative to `cartZ` (nose ~+3.45m, sleigh rear ~-1.55m)
-const CART_FRONT_EXTENT = 3.55
-const CART_REAR_EXTENT = 1.6
-const CART_HALF_WIDTH = 0.78
+// Past the dense midnight fog curtain behind Santa (-Z) so vehicles fade naturally into fog
+// while recycling pooled vehicle slots ~18% faster (eliminates pool starvation on dense waves!).
+const DESPAWN_Z = -62.0
 
 // Forgiving arcade Santa player collision core (slightly tighter than visual coat for thrilling close dodges!)
 const SANTA_HALF_LENGTH = 0.38
@@ -71,7 +74,7 @@ const VEHICLE_SPECS = [
   {
     key: 'taxi',
     prefix: 'Vehicle_Taxi',
-    copies: 4,
+    copies: 6,
     weight: 0.32,
     halfLen: 1.54 * VEH_S,
     halfWidth: 0.73 * VEH_S,
@@ -96,7 +99,7 @@ const VEHICLE_SPECS = [
   {
     key: 'keiTruck',
     prefix: 'Vehicle_KeiTruck',
-    copies: 4,
+    copies: 6,
     weight: 0.28,
     halfLen: 1.48 * VEH_S,
     halfWidth: 0.71 * VEH_S,
@@ -121,7 +124,7 @@ const VEHICLE_SPECS = [
   {
     key: 'keiVan',
     prefix: 'Vehicle_KeiVan',
-    copies: 4,
+    copies: 6,
     weight: 0.22,
     halfLen: 1.5 * VEH_S,
     halfWidth: 0.73 * VEH_S,
@@ -146,7 +149,7 @@ const VEHICLE_SPECS = [
   {
     key: 'bike',
     prefix: 'Vehicle_DeliveryBike',
-    copies: 5,
+    copies: 7,
     weight: 0.26,
     halfLen: 0.96 * VEH_S,
     halfWidth: 0.42 * VEH_S,
@@ -171,7 +174,7 @@ const VEHICLE_SPECS = [
   {
     key: 'cart',
     prefix: 'Vehicle_StreetCart',
-    copies: 10,
+    copies: 16,
     weight: 0.22,
     halfLen: 1.32 * VEH_S,
     halfWidth: 0.64 * VEH_S,
@@ -195,7 +198,7 @@ const VEHICLE_SPECS = [
   },
 ]
 
-const POOL_SIZE = VEHICLE_SPECS.reduce((acc, s) => acc + s.copies, 0) // 27 pre-cloned slots
+const POOL_SIZE = VEHICLE_SPECS.reduce((acc, s) => acc + s.copies, 0) // 41 pre-cloned slots (zero pool starvation!)
 
 function buildHeadlightBeamGeometry(nearW, farW, len, startY) {
   const geo = new THREE.BufferGeometry()
@@ -276,39 +279,11 @@ function createVehicleSlot(spec, index) {
   }
 }
 
-function pickWaveBlockedLanes(prevSafeLanes, singleLaneBias = false) {
-  const twoVehicles = Math.random() < (singleLaneBias ? 0.18 : 0.26)
-  const candidates = []
-
-  if (twoVehicles) {
-    for (let safeIdx = 0; safeIdx < LANES.length; safeIdx += 1) {
-      const safe = LANES[safeIdx]
-      if (prevSafeLanes.some((p) => Math.abs(p - safe) <= 1)) {
-        candidates.push({
-          blocked: LANES.filter((l) => l !== safe),
-          safe: [safe],
-        })
-      }
-    }
-  } else {
-    for (let bIdx = 0; bIdx < LANES.length; bIdx += 1) {
-      const blocked = LANES[bIdx]
-      const safe = LANES.filter((l) => l !== blocked)
-      if (safe.some((s) => prevSafeLanes.some((p) => Math.abs(p - s) <= 1))) {
-        candidates.push({ blocked: [blocked], safe })
-      }
-    }
-  }
-
-  if (candidates.length === 0) {
-    return { blocked: [0], safe: [-1, 1] }
-  }
-  return candidates[Math.floor(Math.random() * candidates.length)]
-}
-
-function pickAvailableSlotForBiome(pool, allowedKeys) {
+function pickAvailableSlotForBiome(pool, allowedKeys, excludeSlots = null) {
   if (!allowedKeys || allowedKeys.length === 0) return null
-  const free = pool.filter((s) => !s.active && allowedKeys.includes(s.spec.key))
+  const free = pool.filter(
+    (s) => !s.active && allowedKeys.includes(s.spec.key) && (!excludeSlots || !excludeSlots.includes(s)),
+  )
   if (free.length === 0) return null
   let totalW = 0
   for (let i = 0; i < free.length; i += 1) {
@@ -443,13 +418,16 @@ export function TrafficSystem({
 
   const poolRef = useRef(null)
   const scratchRef = useRef(null)
-  const spawnDistCountdownRef = useRef(5.0)
+  const spawnDistCountdownRef = useRef(2.0)
+  const needsStarterSeedRef = useRef(true)
   const prevSafeLanesRef = useRef([-1, 0, 1])
+  const lastWavePatternRef = useRef(null)
   const lastUniformBiomeRef = useRef('city')
   const clockRef = useRef(0)
 
   const committedCartLaneRef = useRef(cartLaneIndex)
   const cartSwitchCooldownRef = useRef(0)
+  const tieBreakerBiasRef = useRef(1)
   const lastThreatMaskRef = useRef(0)
   const lastResetSeqRef = useRef(resetSeq)
 
@@ -471,8 +449,10 @@ export function TrafficSystem({
         if (grp) grp.visible = false
       }
     }
-    spawnDistCountdownRef.current = 18.0
+    spawnDistCountdownRef.current = 1.5
+    needsStarterSeedRef.current = true
     prevSafeLanesRef.current = [-1, 0, 1]
+    lastWavePatternRef.current = null
     cartSwitchCooldownRef.current = 0
     if (onLaneThreatsChange && lastThreatMaskRef.current !== 0) {
       lastThreatMaskRef.current = 0
@@ -491,6 +471,7 @@ export function TrafficSystem({
         frontSample: { y: 0, slope: 0, biomeId: 'city' },
         rearSample: { y: 0, slope: 0, biomeId: 'city' },
         spawnSample: { y: 0, slope: 0, biomeId: 'city' },
+        planner: createSleighPlannerScratch(POOL_SIZE + 4),
       }
     }
 
@@ -503,7 +484,8 @@ export function TrafficSystem({
         const grp = rootRefs.current[i]
         if (grp) grp.visible = false
       }
-      spawnDistCountdownRef.current = 12.0
+      spawnDistCountdownRef.current = 1.5
+      needsStarterSeedRef.current = true
       if (onLaneThreatsChange && lastThreatMaskRef.current !== 0) {
         lastThreatMaskRef.current = 0
         onLaneThreatsChange(0)
@@ -518,11 +500,62 @@ export function TrafficSystem({
 
     clockRef.current += dt
     const tClock = clockRef.current
-    const rawSpeed = liveTelemetryRef?.current ? liveTelemetryRef.current.cartSpeed : cartSpeed
+    const tel = liveTelemetryRef?.current
+    const rawSpeed = tel ? tel.cartSpeed : cartSpeed
+    const liveDistance = tel ? tel.distance : 0
     const speed = Math.max(0.5, rawSpeed)
     const prof = roadProfileRef?.current
     const crossings = prof?.crossings
     const canals = prof?.canals
+
+    const activateVehicle = (slot, lane, zPos, driveSpd) => {
+      const sp = slot.spec
+      slot.active = true
+      slot.lane = lane
+      slot.x = lane * LANE_WIDTH
+      slot.z = zPos
+      slot.baseDriveSpeed = driveSpd
+      slot.liveDriveSpeed = driveSpd
+      slot.wheelAngleF = Math.random() * Math.PI * 2
+      slot.wheelAngleR = slot.wheelAngleF
+      slot.stridePhase = Math.random() * Math.PI * 2
+      slot.hitBySanta = false
+      slot.countedDodged = false
+      slot.honked = false
+      slot.passedByAudio = false
+      slot.hitJoltTimer = 0
+      slot.hitPushSign = 1
+      slot.brakeFactor = 0
+
+      // Assign a fresh randomized winter dress code to bike riders & cart pullers on every spawn!
+      if (sp.hasRider || sp.hasPuller) {
+        const outfits = poolVisuals.outfits
+        const outfit = outfits[Math.floor(Math.random() * outfits.length)]
+        const idx = slot.id
+        if (sp.hasRider && riderRefs.current[idx]) {
+          applyRandomOutfitToCharacter(riderRefs.current[idx], outfit)
+        }
+        if (sp.hasPuller) {
+          if (pullerRefs.current[idx]) applyRandomOutfitToCharacter(pullerRefs.current[idx], outfit)
+          if (legLRefs.current[idx]) applyRandomOutfitToCharacter(legLRefs.current[idx], outfit)
+          if (legRRefs.current[idx]) applyRandomOutfitToCharacter(legRRefs.current[idx], outfit)
+        }
+      }
+    }
+
+    const isZNearHazard = (zCheck) => {
+      if (crossings) {
+        for (let ci = 0; ci < crossings.length; ci += 1) {
+          if (zCheck > crossings[ci].z - 9.5 && zCheck < crossings[ci].z + 11.5) return true
+        }
+      }
+      if (canals) {
+        for (let ci = 0; ci < canals.length; ci += 1) {
+          if (zCheck > canals[ci].z - 11.5 && zCheck < canals[ci].z + 14.5) return true
+        }
+      }
+      return false
+    }
 
     // Detect immediate HUD biome jumps (all 6 slots switched uniformly to a new biome!) and clear
     // any active vehicles that are not allowed in that biome so Shrine/Bamboo/City/Metro stay 100% pure!
@@ -545,102 +578,129 @@ export function TrafficSystem({
             if (grp) grp.visible = false
           }
         }
-        spawnDistCountdownRef.current = Math.min(spawnDistCountdownRef.current, 1.5)
+        spawnDistCountdownRef.current = Math.min(spawnDistCountdownRef.current, 1.0)
       }
     }
 
-    // 1. Biome-aware oncoming traffic wave spawning!
+    // 1. Biome-aware choreographed oncoming traffic wave spawning!
     //    Sample the road biome where this oncoming vehicle will actually meet the chase (~Z = 34m)
-    //    so City gets only Cars+Vans, Shrine gets only Carts, Bamboo gets only Carts+Bikes, Metro gets Bikes+Cars+Vans!
+    //    so City gets Cars+Vans, Shrine/Park get Carts, Bamboo gets Carts+Bikes, Metro gets Bikes+Cars+Vans!
     const targetBiomeId = prof
       ? sampleRoadProfile(prof, 34.0, sc.spawnSample).biomeId
       : 'city'
     const allowedKeys = BIOME_ALLOWED_VEHICLES[targetBiomeId] || []
+    const isSlowBiome = targetBiomeId === 'shrine' || targetBiomeId === 'park'
+    const trafficSpeedBoost = 1.0 + Math.min(1, liveDistance / 420) * 0.14
     const nominalClosing =
-      targetBiomeId === 'shrine' ? speed + 1.8 : speed + 4.4
+      (isSlowBiome ? speed + 1.85 : speed + 4.45 * trafficSpeedBoost)
+
+    // Pre-seed two readable starter vehicles right as an active run begins so the boulevard
+    // immediately feels alive instead of starting with a 6-second barren road!
+    if (needsStarterSeedRef.current) {
+      needsStarterSeedRef.current = false
+      if (allowedKeys.length > 0 && targetBiomeId !== 'crossing' && targetBiomeId !== 'canal') {
+        const starterLanes = Math.random() < 0.5 ? [-1, 1] : [1, -1]
+        const z1 = 35.0
+        const z2 = 50.0
+        if (!isZNearHazard(z1)) {
+          const s1 = pickAvailableSlotForBiome(pool, allowedKeys)
+          if (s1) {
+            const sp = s1.spec
+            const v1 = (sp.driveMin + Math.random() * (sp.driveMax - sp.driveMin)) * trafficSpeedBoost
+            activateVehicle(s1, starterLanes[0], z1, v1)
+            prevSafeLanesRef.current = [-1, 0, 1].filter((l) => l !== starterLanes[0])
+          }
+        }
+        if (!isZNearHazard(z2)) {
+          const s2 = pickAvailableSlotForBiome(pool, allowedKeys)
+          if (s2) {
+            const sp = s2.spec
+            const v2 = (sp.driveMin + Math.random() * (sp.driveMax - sp.driveMin)) * trafficSpeedBoost
+            activateVehicle(s2, starterLanes[1], z2, v2)
+            prevSafeLanesRef.current = [-1, 0, 1].filter((l) => l !== starterLanes[1])
+          }
+        }
+        spawnDistCountdownRef.current = isSlowBiome ? 9.5 : 11.5
+      }
+    }
 
     spawnDistCountdownRef.current -= nominalClosing * dt
     if (spawnDistCountdownRef.current <= 0) {
-      let nearHazard =
-        targetBiomeId === 'crossing' || targetBiomeId === 'canal' || allowedKeys.length === 0
-      if (!nearHazard && crossings) {
-        for (let ci = 0; ci < crossings.length; ci += 1) {
-          if (SPAWN_Z > crossings[ci].z - 14.0 && SPAWN_Z < crossings[ci].z + 18.0) {
-            nearHazard = true
-            break
-          }
-        }
-      }
-      if (!nearHazard && canals) {
-        for (let ci = 0; ci < canals.length; ci += 1) {
-          if (SPAWN_Z > canals[ci].z - 18.0 && SPAWN_Z < canals[ci].z + 24.0) {
-            nearHazard = true
-            break
-          }
-        }
-      }
+      const nearHazard =
+        targetBiomeId === 'crossing' ||
+        targetBiomeId === 'canal' ||
+        allowedKeys.length === 0 ||
+        isZNearHazard(SPAWN_Z)
 
       if (nearHazard) {
-        spawnDistCountdownRef.current = 4.0
+        spawnDistCountdownRef.current = 2.0
       } else {
-        const wave = pickWaveBlockedLanes(prevSafeLanesRef.current, targetBiomeId === 'shrine')
-        let spawnedAny = false
+        const wave = pickChoreographedWave({
+          prevSafeLanes: prevSafeLanesRef.current,
+          lastPattern: lastWavePatternRef.current,
+          distance: liveDistance,
+          isSlowBiome,
+          nominalClosing,
+        })
 
-        for (let bi = 0; bi < wave.blocked.length; bi += 1) {
-          const lane = wave.blocked[bi]
-          const slot = pickAvailableSlotForBiome(pool, allowedKeys)
-          if (!slot) break
+        // Anti-overtake fairness cap: prevent a faster trailing wave from catching up to a slower
+        // wave ahead of it over the 50m approach and accidentally sealing all 3 lanes!
+        let maxFairSpeed = Infinity
+        for (let j = 0; j < pool.length; j += 1) {
+          const other = pool[j]
+          if (other.active && other.z > SPAWN_Z - 30.0 && other.z < SPAWN_Z + 4.0) {
+            const cap = other.baseDriveSpeed + 0.15
+            if (cap < maxFairSpeed) maxFairSpeed = cap
+          }
+        }
 
-          let laneClearAtSpawn = true
+        // Pre-pick all slots for this wave so side-by-side walls & convoys can lock to a matched speed
+        // (keeps side-by-side pairs cleanly aligned instead of drifting apart into accidental traps!)
+        const reserved = []
+        let sharedSpeed = Infinity
+        for (let bi = 0; bi < wave.spawns.length; bi += 1) {
+          const item = wave.spawns[bi]
+          const zCand = SPAWN_Z + item.zOffset
+          let laneClear = true
           for (let j = 0; j < pool.length; j += 1) {
             const other = pool[j]
-            if (other.active && other.lane === lane && other.z > SPAWN_Z - 14.0) {
-              laneClearAtSpawn = false
+            if (other.active && other.lane === item.lane && Math.abs(other.z - zCand) < 7.5) {
+              laneClear = false
               break
             }
           }
-          if (!laneClearAtSpawn) continue
+          if (!laneClear) continue
 
+          const slot = pickAvailableSlotForBiome(pool, allowedKeys, reserved.map((r) => r.slot))
+          if (!slot) break
           const sp = slot.spec
-          slot.active = true
-          slot.lane = lane
-          slot.x = lane * LANE_WIDTH
-          slot.z = SPAWN_Z + (bi > 0 ? 1.8 + Math.random() * 1.4 : 0)
-          slot.baseDriveSpeed = sp.driveMin + Math.random() * (sp.driveMax - sp.driveMin)
-          slot.liveDriveSpeed = slot.baseDriveSpeed
-          slot.wheelAngleF = Math.random() * Math.PI * 2
-          slot.wheelAngleR = slot.wheelAngleF
-          slot.stridePhase = Math.random() * Math.PI * 2
-          slot.hitBySanta = false
-          slot.countedDodged = false
-          slot.honked = false
-          slot.passedByAudio = false
-          slot.hitJoltTimer = 0
-          slot.hitPushSign = 1
-          slot.brakeFactor = 0
-
-          // Assign a fresh randomized winter dress code to bike riders & cart pullers on every spawn!
-          if (sp.hasRider || sp.hasPuller) {
-            const outfits = poolVisuals.outfits
-            const outfit = outfits[Math.floor(Math.random() * outfits.length)]
-            const idx = slot.id
-            if (sp.hasRider && riderRefs.current[idx]) {
-              applyRandomOutfitToCharacter(riderRefs.current[idx], outfit)
-            }
-            if (sp.hasPuller) {
-              if (pullerRefs.current[idx]) applyRandomOutfitToCharacter(pullerRefs.current[idx], outfit)
-              if (legLRefs.current[idx]) applyRandomOutfitToCharacter(legLRefs.current[idx], outfit)
-              if (legRRefs.current[idx]) applyRandomOutfitToCharacter(legRRefs.current[idx], outfit)
-            }
+          const rawV = (sp.driveMin + Math.random() * (sp.driveMax - sp.driveMin)) * trafficSpeedBoost
+          const randV = Math.min(rawV, maxFairSpeed)
+          if (item.matchWaveSpeed && randV < sharedSpeed) {
+            sharedSpeed = randV
           }
+          reserved.push({ slot, item, zCand, randV })
+        }
+
+        let spawnedAny = false
+        for (let ri = 0; ri < reserved.length; ri += 1) {
+          const { slot, item, zCand, randV } = reserved[ri]
+          const finalV = item.matchWaveSpeed && sharedSpeed < Infinity ? sharedSpeed : randV
+          activateVehicle(slot, item.lane, zCand, finalV)
           spawnedAny = true
         }
 
         if (spawnedAny) {
           prevSafeLanesRef.current = wave.safe
+          lastWavePatternRef.current = wave.pattern
         }
-        const baseGapZ = Math.max(17.5, nominalClosing * 1.85)
-        spawnDistCountdownRef.current = baseGapZ + Math.random() * 5.0
+        spawnDistCountdownRef.current = computeNextWaveGapZ({
+          nominalClosing,
+          distance: liveDistance,
+          isSlowBiome,
+          tailExtentZ: spawnedAny ? wave.tailExtentZ : 0,
+          extraGapMult: spawnedAny ? wave.extraGapMult : 0.75,
+        })
       }
     }
 
@@ -896,67 +956,31 @@ export function TrafficSystem({
       onLaneThreatsChange(laneThreatMask)
     }
 
-    // 3. 100% Collision-Free Reindeer + Cart Automatic Oncoming-Traffic Avoidance AI
+    // 3. Predictive Multi-Lane Corridor Planner for Reindeer + Sleigh Auto-Dodge AI!
+    //    Sees ALL 3 lanes 3.6s ahead (both vehicles in side-by-side & staggered waves), verifies Center
+    //    transit clearance for direct 2-lane sweeps (-1 <-> +1), and commits cleanly ONCE per wave!
     if (cartSwitchCooldownRef.current > 0) {
       cartSwitchCooldownRef.current = Math.max(0, cartSwitchCooldownRef.current - dt)
     }
 
     if (onCartAutoLaneChange) {
-      const curLane = committedCartLaneRef.current
-      const maxClosing = speed + 6.4
-      const lookahead = Math.max(12.0, maxClosing * 1.48)
-      const threatMinZ = cartZ - CART_REAR_EXTENT - 0.6
-      const threatMaxZ = cartZ + CART_FRONT_EXTENT + lookahead
-      const sideMinZ = cartZ - CART_REAR_EXTENT - 0.9
-      const sideMaxZ = cartZ + CART_FRONT_EXTENT + Math.max(5.2, maxClosing * 0.55)
+      const plan = planSleighSafeLane({
+        pool,
+        curLane: committedCartLaneRef.current,
+        liveCartX,
+        cartZ,
+        speed,
+        laneWidth: LANE_WIDTH,
+        cooldownRemaining: cartSwitchCooldownRef.current,
+        tieBreakerBias: tieBreakerBiasRef.current,
+        scratch: sc.planner,
+      })
 
-      const closestInLane = (lane, minZ, maxZ) => {
-        let best = Infinity
-        for (let i = 0; i < pool.length; i += 1) {
-          const o = pool[i]
-          if (!o.active || o.lane !== lane) continue
-          const hl = o.spec.halfLen
-          if (o.z + hl >= minZ && o.z - hl <= maxZ) {
-            const frontZ = o.z - hl
-            if (frontZ < best) best = frontZ
-          }
-        }
-        return best
-      }
-
-      const curThreatZ = closestInLane(curLane, threatMinZ, threatMaxZ)
-
-      if (curThreatZ < Infinity) {
-        const adj = []
-        if (curLane > -1) adj.push(curLane - 1)
-        if (curLane < 1) adj.push(curLane + 1)
-
-        const fullySafeAdj = adj.filter((l) => closestInLane(l, sideMinZ, threatMaxZ) === Infinity)
-
-        let chosenLane = null
-        if (fullySafeAdj.length === 2) {
-          chosenLane = Math.random() < 0.5 ? fullySafeAdj[0] : fullySafeAdj[1]
-        } else if (fullySafeAdj.length === 1) {
-          chosenLane = fullySafeAdj[0]
-        } else {
-          const mergeSafeAdj = adj.filter((l) => closestInLane(l, sideMinZ, sideMaxZ) === Infinity)
-          if (mergeSafeAdj.length > 0) {
-            mergeSafeAdj.sort((a, b) => {
-              const farA = closestInLane(a, sideMinZ, threatMaxZ + 12)
-              const farB = closestInLane(b, sideMinZ, threatMaxZ + 12)
-              return farB - farA
-            })
-            chosenLane = mergeSafeAdj[0]
-          }
-        }
-
-        const urgent = curThreatZ < cartZ + CART_FRONT_EXTENT + 9.0
-        if (chosenLane !== null && (urgent || cartSwitchCooldownRef.current <= 0)) {
-          const dir = chosenLane > curLane ? 1 : -1
-          committedCartLaneRef.current = chosenLane
-          cartSwitchCooldownRef.current = 0.22
-          onCartAutoLaneChange(chosenLane, dir)
-        }
+      if (plan) {
+        committedCartLaneRef.current = plan.targetLane
+        cartSwitchCooldownRef.current = plan.cooldown
+        tieBreakerBiasRef.current = -tieBreakerBiasRef.current
+        onCartAutoLaneChange(plan.targetLane, plan.dir)
       }
     }
   })

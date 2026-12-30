@@ -464,8 +464,8 @@ export function SantaModel({
       }
 
       // Speed-normalized jump time scale (`V*k`, `G*k²`) keeps peak height exact (1.70m / ~3.5m)
-      // while preventing high-speed overshooting or low-speed undershooting on canal boats!
-      const jumpK = THREE.MathUtils.clamp(0.62 * (liveSpeed / 6.0) + 0.38, 0.78, 1.55)
+      // while preventing high-speed overshooting or low-speed undershooting on canal boats up to 16+ m/s!
+      const jumpK = THREE.MathUtils.clamp(0.62 * (liveSpeed / 6.0) + 0.38, 0.78, 1.82)
       const effV1 = JUMP_V1 * jumpK
       const effV2 = JUMP_V2 * jumpK
       const effGravity = JUMP_GRAVITY * jumpK * jumpK

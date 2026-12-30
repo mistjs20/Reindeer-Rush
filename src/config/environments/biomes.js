@@ -24,7 +24,7 @@ export const BIOMES = [
     roadHalfWidth: cityLayout.roadHalfWidth || 4.875,
     hasAurora: false,
     minRunTiles: 2,
-    maxRunTiles: 3,
+    maxRunTiles: 2,
   },
   {
     id: 'metro',
@@ -36,7 +36,7 @@ export const BIOMES = [
     roadHalfWidth: metroLayout.roadHalfWidth || 4.875,
     hasAurora: false,
     minRunTiles: 3,
-    maxRunTiles: 4,
+    maxRunTiles: 3,
   },
   {
     id: 'bamboo',
@@ -48,7 +48,7 @@ export const BIOMES = [
     roadHalfWidth: bambooLayout.roadHalfWidth || 4.875,
     hasAurora: false,
     minRunTiles: 2,
-    maxRunTiles: 3,
+    maxRunTiles: 2,
   },
   {
     id: 'river',
@@ -60,7 +60,7 @@ export const BIOMES = [
     roadHalfWidth: riverLayout.roadHalfWidth || 4.875,
     hasAurora: false,
     minRunTiles: 2,
-    maxRunTiles: 3,
+    maxRunTiles: 2,
   },
   {
     id: 'canal',
@@ -84,7 +84,7 @@ export const BIOMES = [
     roadHalfWidth: parkLayout.roadHalfWidth || 4.875,
     hasAurora: false,
     minRunTiles: 2,
-    maxRunTiles: 3,
+    maxRunTiles: 2,
   },
   {
     id: 'shrine',
@@ -96,7 +96,7 @@ export const BIOMES = [
     roadHalfWidth: shrineLayout.roadHalfWidth || 4.875,
     hasAurora: true,
     minRunTiles: 2,
-    maxRunTiles: 3,
+    maxRunTiles: 2,
   },
 ]
 
@@ -371,4 +371,64 @@ export function pickRandomNextBiome(currentBiomeId) {
   const choices = BIOME_IDS.filter((id) => id !== currentBiomeId)
   if (choices.length === 0) return currentBiomeId
   return choices[Math.floor(Math.random() * choices.length)]
+}
+
+/**
+ * Fisher-Yates shuffle-bag deck guaranteeing EVERY playable biome (`city`, `metro`, `bamboo`,
+ * `river`, `canal`, `park`, `shrine`) is visited ONCE in a fresh randomized permutation before
+ * any biome repeats! Prevents RNG droughts where Park, Shrine, Bamboo, or Canal rarely appear.
+ */
+export function createShuffledBiomeBag(excludeBiomeId = null) {
+  const bag = BIOME_IDS.filter((id) => id !== excludeBiomeId)
+  for (let i = bag.length - 1; i > 0; i -= 1) {
+    const j = Math.floor(Math.random() * (i + 1))
+    const tmp = bag[i]
+    bag[i] = bag[j]
+    bag[j] = tmp
+  }
+  return bag
+}
+
+/**
+ * Draw the next fair biome from `bag` (mutating `bag` in place and auto-refilling with a fresh
+ * Fisher-Yates shuffle when exhausted). If a biome hasn't finished lazy GLB decoding yet, scans
+ * forward for the next loaded biome while leaving the unloaded one IN the bag so it still gets
+ * played immediately once decoded — zero silent fallback bias toward `city`!
+ */
+export function drawNextBiomeFromBag(bag, currentBiomeId, loadedSet = null, forbidBiomeId = null) {
+  const isEligible = (id) =>
+    id !== currentBiomeId &&
+    id !== forbidBiomeId &&
+    (!loadedSet || loadedSet.has(id))
+
+  for (let i = 0; i < bag.length; i += 1) {
+    if (isEligible(bag[i])) {
+      return bag.splice(i, 1)[0]
+    }
+  }
+
+  // Bag had no eligible loaded items left -> refill with all biomes NOT already waiting in bag
+  const fresh = createShuffledBiomeBag(null)
+  const existing = new Set(bag)
+  for (let i = 0; i < fresh.length; i += 1) {
+    if (!existing.has(fresh[i])) {
+      bag.push(fresh[i])
+    }
+  }
+
+  for (let i = 0; i < bag.length; i += 1) {
+    if (isEligible(bag[i])) {
+      return bag.splice(i, 1)[0]
+    }
+  }
+
+  // Final cold-start fallback if literally only `city` is decoded on Frame 1
+  if (loadedSet) {
+    for (const id of loadedSet) {
+      if (id !== 'crossing' && id !== currentBiomeId && id !== forbidBiomeId) {
+        return id
+      }
+    }
+  }
+  return currentBiomeId === 'city' ? pickRandomNextBiome('city') : 'city'
 }

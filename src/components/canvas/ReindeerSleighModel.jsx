@@ -395,14 +395,15 @@ export function ReindeerSleighModel({
       const dt = Math.min(rawDelta, 0.05) * timeScale
       const liveSpeed = liveTelemetryRef?.current ? liveTelemetryRef.current.cartSpeed : cartSpeed
 
-      // 1. Primary 2nd-order lane-change spring across 3.25m lanes
-      //    Scales cleanly with live speed so auto-dodge clears obstacles even at 14 m/s!
+      // 1. Primary 2nd-order lane-change spring across 3.25m lanes (with smooth lateral speed cap
+      //    so direct 2-lane sweeps `-1 <-> +1` glide in one athletic, weighted arc instead of snapping!)
       const speedBoost = Math.max(1.0, liveSpeed / 6.5)
       const effStiff = POS_STIFFNESS * speedBoost * speedBoost * 0.72 + POS_STIFFNESS * 0.28
       const effDamp = POS_DAMPING * Math.sqrt(effStiff / POS_STIFFNESS)
       const disp = targetX - p.x
       const accelX = effStiff * disp - effDamp * p.velX
-      p.velX += accelX * dt
+      const maxLatVel = 10.6 * Math.sqrt(speedBoost * speedBoost * 0.72 + 0.28)
+      p.velX = THREE.MathUtils.clamp(p.velX + accelX * dt, -maxLatVel, maxLatVel)
       p.x += p.velX * dt
       p.accelX = accelX
 

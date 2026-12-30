@@ -6,6 +6,8 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { DRACO_DECODER_PATH } from '../../config/assets'
 import {
   BIOME_MAP,
+  createShuffledBiomeBag,
+  drawNextBiomeFromBag,
   METRO_CURVE_TAIL_T,
   METRO_TRACK_RAIL_Y,
   pickRandomNextBiome,
@@ -21,7 +23,8 @@ const SLOT_OFFSET_INDEX = [-2, -1, 0, 1, 2, 3]
 const Q_B2G = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), -Math.PI / 2)
 const Q_B2G_INV = Q_B2G.clone().invert()
 
-const LAZY_BIOME_IDS = ['metro', 'bamboo', 'river', 'canal', 'park', 'shrine', 'crossing']
+// Decode `crossing` FIRST so biome transitions never stall waiting on it, then interleave scenic worlds!
+const LAZY_BIOME_IDS = ['crossing', 'bamboo', 'shrine', 'park', 'metro', 'river', 'canal']
 
 const ROAD_BASE_PREFABS = new Set([
   'Prefab_RoadTile',
@@ -339,15 +342,15 @@ export const EnvironmentModel = memo(function EnvironmentModel({
   useEffect(() => {
     if (deferSecondaryBiomes || unlockedLazyCount >= LAZY_BIOME_IDS.length) return undefined
     const delay = lowEndMode
-      ? (unlockedLazyCount === 0 ? 1100 : 1200)
-      : (unlockedLazyCount === 0 ? 550 : 420)
+      ? (unlockedLazyCount === 0 ? 950 : 950)
+      : (unlockedLazyCount === 0 ? 320 : 220)
     let idleHandle = null
     const timerId = window.setTimeout(() => {
       const unlockNext = () => {
         setUnlockedLazyCount((c) => Math.min(LAZY_BIOME_IDS.length, c + 1))
       }
       if (typeof window.requestIdleCallback === 'function') {
-        idleHandle = window.requestIdleCallback(unlockNext, { timeout: lowEndMode ? 1200 : 600 })
+        idleHandle = window.requestIdleCallback(unlockNext, { timeout: lowEndMode ? 1000 : 450 })
       } else {
         unlockNext()
       }
@@ -419,7 +422,10 @@ export const EnvironmentModel = memo(function EnvironmentModel({
     scrollOffset: 0,
     spawningBiome: 'city',
     pendingNextBiome: null,
-    tilesRemaining: 2,
+    biomeBag: createShuffledBiomeBag('city'),
+    // 3 full tiles (84m) of the starting biome are already laid out ahead of Santa (slots 2..5),
+    // so tilesRemaining=0 triggers the first scenic transition cleanly right around ~84-112m!
+    tilesRemaining: 0,
     lastReportedBiome: 'city',
   })
 
@@ -559,7 +565,9 @@ export const EnvironmentModel = memo(function EnvironmentModel({
       st.prevRecycledBiome = targetId
       st.spawningBiome = targetId
       st.pendingNextBiome = null
-      st.tilesRemaining = randomRunLength(targetId)
+      st.biomeBag = createShuffledBiomeBag(targetId)
+      // Starting biome already fills slots 2..5 (84-112m ahead), so trigger first world shift cleanly!
+      st.tilesRemaining = targetId === 'metro' ? 1 : 0
       syncBiomeInstances()
     } else if (biomeCommand.type === 'streamCanal') {
       const slot3Z = 0.5 * SHARED_TILE_LENGTH - st.scrollOffset
@@ -668,30 +676,35 @@ export const EnvironmentModel = memo(function EnvironmentModel({
             const loaded = loadedBiomesRef.current
             if (st.spawningBiome === 'crossing' || st.spawningBiome === 'canal') {
               // Never sandwich a Railway Crossing right next to a River Canal — always resume a scenic road biome!
-              let nextMain = st.pendingNextBiome || pickRandomNextBiome(st.prevRecycledBiome)
-              if (nextMain === 'canal' || !loaded.has(nextMain)) {
-                nextMain = pickRandomNextBiome('canal')
-                if (!loaded.has(nextMain)) nextMain = 'city'
-              }
+              let nextMain =
+                st.pendingNextBiome && st.pendingNextBiome !== 'canal' && loaded.has(st.pendingNextBiome)
+                  ? st.pendingNextBiome
+                  : drawNextBiomeFromBag(st.biomeBag, st.prevRecycledBiome, loaded, 'canal')
+              if (!loaded.has(nextMain)) nextMain = 'city'
               st.spawningBiome = nextMain
               st.pendingNextBiome = null
               st.tilesRemaining = randomRunLength(nextMain)
-            } else if (loaded.has('crossing')) {
-              const candidate = pickRandomNextBiome(st.spawningBiome)
-              const resolvedCandidate = loaded.has(candidate) ? candidate : 'city'
-              if (resolvedCandidate === 'canal') {
+            } else {
+              // Fair 7-biome Shuffle-Bag draw: visits ALL 7 environments before any biome repeats!
+              const nextBiome = drawNextBiomeFromBag(st.biomeBag, st.spawningBiome, loaded)
+              if (nextBiome === 'canal') {
                 // Canal is already a major river set-piece — transition straight into it without a crossing right before!
                 st.spawningBiome = 'canal'
-                st.pendingNextBiome = pickRandomNextBiome('canal')
+                st.pendingNextBiome = drawNextBiomeFromBag(st.biomeBag, 'canal', loaded, 'canal')
                 st.tilesRemaining = 1
-              } else {
-                st.pendingNextBiome = resolvedCandidate
+              } else if (
+                loaded.has('crossing') &&
+                (st.spawningBiome === 'shrine' || nextBiome === 'shrine' || Math.random() < 0.65)
+              ) {
+                // Always insert a flat Railway Crossing buffer before/after downhill Shrine, and ~65% of flat transitions!
+                st.pendingNextBiome = nextBiome
                 st.spawningBiome = 'crossing'
                 st.tilesRemaining = 1
+              } else {
+                st.spawningBiome = nextBiome
+                st.pendingNextBiome = null
+                st.tilesRemaining = randomRunLength(nextBiome)
               }
-            } else {
-              st.spawningBiome = 'city'
-              st.tilesRemaining = 1
             }
           }
         }
@@ -707,6 +720,14 @@ export const EnvironmentModel = memo(function EnvironmentModel({
             y: 0,
             closed: Math.random() < 0.72,
             trainDir: Math.random() < 0.5 ? 1 : -1,
+          })
+        } else if (st.spawningBiome === 'canal') {
+          st.canalsByTileId.set(newId, {
+            id: newId,
+            z: 0,
+            y: 0,
+            flowDir: Math.random() < 0.5 ? 1 : -1,
+            boats: [],
           })
         }
         recycled = true
