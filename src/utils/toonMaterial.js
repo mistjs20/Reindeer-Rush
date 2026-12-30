@@ -1,11 +1,11 @@
-import * as THREE from 'three'
-import toonPalette from '../config/toonPalette.json'
+import * as THREE from "three";
+import toonPalette from "../config/toonPalette.json";
 
-const RAMP_WIDTH = 512
+const RAMP_WIDTH = 512;
 
-const materialCache = new Map()
-const rampTextureCache = new Map()
-const emissiveRegistry = []
+const materialCache = new Map();
+const rampTextureCache = new Map();
+const emissiveRegistry = [];
 
 // Live real-time lighting uniforms shared by ALL non-emissive toon shaders (zero shader recompiles!)
 // - `uWorldLight`: dims/brightens all world surfaces (road, snow, buildings, trees, characters)
@@ -14,76 +14,82 @@ const emissiveRegistry = []
 const GLOBAL_LIGHT_UNIFORMS = {
   uWorldLight: { value: 1.0 },
   uLocalBounce: { value: 1.0 },
-}
+};
 
 const LIVE_LIGHT_CTRL = {
   worldLight: 1.0,
   localBounce: 1.0,
   emissiveScale: 1.0,
   carBeams: 1.0,
-}
+};
 
 function linearColor(rgb) {
-  return new THREE.Color().setRGB(rgb[0], rgb[1], rgb[2], THREE.LinearSRGBColorSpace)
+  return new THREE.Color().setRGB(
+    rgb[0],
+    rgb[1],
+    rgb[2],
+    THREE.LinearSRGBColorSpace,
+  );
 }
 
 function linearToSrgbByte(value) {
-  const clamped = Math.max(0, Math.min(1, value))
-  const srgb = clamped <= 0.0031308
-    ? clamped * 12.92
-    : 1.055 * Math.pow(clamped, 1 / 2.4) - 0.055
-  return Math.round(Math.max(0, Math.min(1, srgb)) * 255)
+  const clamped = Math.max(0, Math.min(1, value));
+  const srgb =
+    clamped <= 0.0031308
+      ? clamped * 12.92
+      : 1.055 * Math.pow(clamped, 1 / 2.4) - 0.055;
+  return Math.round(Math.max(0, Math.min(1, srgb)) * 255);
 }
 
 function createRampTexture(stops, cacheKey) {
   if (rampTextureCache.has(cacheKey)) {
-    return rampTextureCache.get(cacheKey)
+    return rampTextureCache.get(cacheKey);
   }
 
-  const sorted = [...stops].sort((a, b) => a.pos - b.pos)
-  const data = new Uint8Array(RAMP_WIDTH * 4)
+  const sorted = [...stops].sort((a, b) => a.pos - b.pos);
+  const data = new Uint8Array(RAMP_WIDTH * 4);
 
   for (let i = 0; i < RAMP_WIDTH; i += 1) {
-    const t = i / (RAMP_WIDTH - 1)
-    let rgb = sorted[0].color
+    const t = i / (RAMP_WIDTH - 1);
+    let rgb = sorted[0].color;
 
     if (t >= sorted[sorted.length - 1].pos) {
-      rgb = sorted[sorted.length - 1].color
+      rgb = sorted[sorted.length - 1].color;
     } else if (t > sorted[0].pos) {
       for (let j = 0; j < sorted.length - 1; j += 1) {
-        const a = sorted[j]
-        const b = sorted[j + 1]
+        const a = sorted[j];
+        const b = sorted[j + 1];
         if (t >= a.pos && t <= b.pos) {
-          const span = Math.max(1e-5, b.pos - a.pos)
-          const f = (t - a.pos) / span
+          const span = Math.max(1e-5, b.pos - a.pos);
+          const f = (t - a.pos) / span;
           rgb = [
             a.color[0] + (b.color[0] - a.color[0]) * f,
             a.color[1] + (b.color[1] - a.color[1]) * f,
             a.color[2] + (b.color[2] - a.color[2]) * f,
-          ]
-          break
+          ];
+          break;
         }
       }
     }
 
-    const offset = i * 4
-    data[offset] = linearToSrgbByte(rgb[0])
-    data[offset + 1] = linearToSrgbByte(rgb[1])
-    data[offset + 2] = linearToSrgbByte(rgb[2])
-    data[offset + 3] = 255
+    const offset = i * 4;
+    data[offset] = linearToSrgbByte(rgb[0]);
+    data[offset + 1] = linearToSrgbByte(rgb[1]);
+    data[offset + 2] = linearToSrgbByte(rgb[2]);
+    data[offset + 3] = 255;
   }
 
-  const texture = new THREE.DataTexture(data, RAMP_WIDTH, 1, THREE.RGBAFormat)
-  texture.colorSpace = THREE.SRGBColorSpace
-  texture.minFilter = THREE.LinearFilter
-  texture.magFilter = THREE.LinearFilter
-  texture.wrapS = THREE.ClampToEdgeWrapping
-  texture.wrapT = THREE.ClampToEdgeWrapping
-  texture.generateMipmaps = false
-  texture.needsUpdate = true
+  const texture = new THREE.DataTexture(data, RAMP_WIDTH, 1, THREE.RGBAFormat);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.minFilter = THREE.LinearFilter;
+  texture.magFilter = THREE.LinearFilter;
+  texture.wrapS = THREE.ClampToEdgeWrapping;
+  texture.wrapT = THREE.ClampToEdgeWrapping;
+  texture.generateMipmaps = false;
+  texture.needsUpdate = true;
 
-  rampTextureCache.set(cacheKey, texture)
-  return texture
+  rampTextureCache.set(cacheKey, texture);
+  return texture;
 }
 
 const SHARED_TOON_LIGHT_ACCUMULATOR = /* glsl */ `
@@ -91,7 +97,7 @@ float rrDiffuseLum = 0.0;
 float rrSpecPeak = 0.0;
 float rrSpecRoughnessLocal = 0.22;
 float rrRimFacing = 0.0;
-`
+`;
 
 // Deterministic 9-tap (3x3 Tent) Hardware-PCF shadow filter replacing Three.js 0.187's
 // randomized Interleaved Gradient Noise (IGN) Vogel disk sampler, which otherwise creates
@@ -130,17 +136,18 @@ const RR_TOON_SHADOW_HELPER_GLSL = /* glsl */ `
     }
   #endif
 #endif
-`
+`;
 
 // Patch Three.js's lights_fragment_begin once so directional shadow attenuation is captured
 // cleanly in `rrCastShadow` instead of contaminating `directLight.color` before cel quantization.
-const PATCHED_LIGHTS_FRAGMENT_BEGIN = THREE.ShaderChunk.lights_fragment_begin.replace(
-  'directLight.color *= ( directLight.visible && receiveShadow ) ? getShadow( directionalShadowMap[ i ], directionalLightShadow.shadowMapSize, directionalLightShadow.shadowIntensity, directionalLightShadow.shadowBias, directionalLightShadow.shadowRadius, vDirectionalShadowCoord[ i ] ) : 1.0;',
-  `{
+const PATCHED_LIGHTS_FRAGMENT_BEGIN =
+  THREE.ShaderChunk.lights_fragment_begin.replace(
+    "directLight.color *= ( directLight.visible && receiveShadow ) ? getShadow( directionalShadowMap[ i ], directionalLightShadow.shadowMapSize, directionalLightShadow.shadowIntensity, directionalLightShadow.shadowBias, directionalLightShadow.shadowRadius, vDirectionalShadowCoord[ i ] ) : 1.0;",
+    `{
     float rrSh = ( directLight.visible && receiveShadow ) ? rrGetToonShadow( directionalShadowMap[ i ], directionalLightShadow.shadowMapSize, directionalLightShadow.shadowIntensity, directionalLightShadow.shadowBias, directionalLightShadow.shadowRadius, vDirectionalShadowCoord[ i ] ) : 1.0;
     rrCastShadow = min( rrCastShadow, rrSh );
   }`,
-)
+  );
 
 function patchToonLightPipeline(
   shader,
@@ -156,42 +163,42 @@ function patchToonLightPipeline(
   const ndlExpr =
     diffuseWrap > 0.001
       ? `clamp( ( dot( geometryNormal, directLight.direction ) + ${diffuseWrap.toFixed(3)} ) / ${(1.0 + diffuseWrap).toFixed(3)}, 0.0, 1.0 )`
-      : 'max( dot( geometryNormal, directLight.direction ), 0.0 )'
-  const ambWeightLiteral = ambientWeight.toFixed(3)
+      : "max( dot( geometryNormal, directLight.direction ), 0.0 )";
+  const ambWeightLiteral = ambientWeight.toFixed(3);
 
   if (needsRestPos) {
     shader.vertexShader = shader.vertexShader
       .replace(
-        '#include <common>',
+        "#include <common>",
         `#include <common>
 varying vec3 vRestBlenderPos;`,
       )
       .replace(
-        '#include <begin_vertex>',
+        "#include <begin_vertex>",
         `vRestBlenderPos = vec3( position.x, -position.z, position.y );
 #include <begin_vertex>`,
-      )
+      );
   }
 
-  shader.uniforms.uWorldLight = GLOBAL_LIGHT_UNIFORMS.uWorldLight
-  shader.uniforms.uLocalBounce = GLOBAL_LIGHT_UNIFORMS.uLocalBounce
+  shader.uniforms.uWorldLight = GLOBAL_LIGHT_UNIFORMS.uWorldLight;
+  shader.uniforms.uLocalBounce = GLOBAL_LIGHT_UNIFORMS.uLocalBounce;
 
   shader.fragmentShader = shader.fragmentShader
     .replace(
-      '#include <common>',
+      "#include <common>",
       `#include <common>
 uniform float uWorldLight;
 uniform float uLocalBounce;
-${needsRestPos ? 'varying vec3 vRestBlenderPos;' : ''}
+${needsRestPos ? "varying vec3 vRestBlenderPos;" : ""}
 ${extraUniformDecls}`,
     )
     .replace(
-      '#include <shadowmap_pars_fragment>',
+      "#include <shadowmap_pars_fragment>",
       `#include <shadowmap_pars_fragment>
 ${RR_TOON_SHADOW_HELPER_GLSL}`,
     )
     .replace(
-      '#include <lights_toon_pars_fragment>',
+      "#include <lights_toon_pars_fragment>",
       `varying vec3 vViewPosition;
 struct ToonMaterial {
   vec3 diffuseColor;
@@ -226,7 +233,7 @@ void RE_IndirectDiffuse_Toon( const in vec3 irradiance, const in vec3 geometryPo
 #define RE_IndirectDiffuse RE_IndirectDiffuse_Toon`,
     )
     .replace(
-      '#include <lights_toon_fragment>',
+      "#include <lights_toon_fragment>",
       `ToonMaterial material;
 material.diffuseColor = diffuseColor.rgb;
 material.diffuseLum = 0.0;
@@ -234,9 +241,9 @@ material.specPeak = 0.0;
 material.specRoughness = ${specRoughnessExpr};
 float rrCastShadow = 1.0;`,
     )
-    .replace('#include <lights_fragment_begin>', PATCHED_LIGHTS_FRAGMENT_BEGIN)
+    .replace("#include <lights_fragment_begin>", PATCHED_LIGHTS_FRAGMENT_BEGIN)
     .replace(
-      '#include <lights_fragment_end>',
+      "#include <lights_fragment_end>",
       `#include <lights_fragment_end>
 {
   ${SHARED_TOON_LIGHT_ACCUMULATOR}
@@ -259,39 +266,42 @@ float rrCastShadow = 1.0;`,
   reflectedLight.indirectDiffuse = vec3( 0.0 );
   reflectedLight.directSpecular = vec3( 0.0 );
 }`,
-    )
+    );
 }
 
 function createNgToonMaterial(name, entry) {
   const mat = new THREE.MeshToonMaterial({
     color: linearColor(entry.baseColor),
     side: THREE.FrontSide,
-  })
+  });
 
   // Crisp anime cel shading with subtle organic fur contour on reindeer legs/ears
   // and glossy dual-lobe automotive clearcoat / diagonal anime windshield reflections on vehicles!
-  const isReindeerFur = name === 'Mat_Reindeer_Fur' || name === 'Mat_Reindeer_Cream'
-  const isVehicleGlass = name === 'Mat_Veh_Glass'
+  const isReindeerFur =
+    name === "Mat_Reindeer_Fur" || name === "Mat_Reindeer_Cream";
+  const isVehicleGlass = name === "Mat_Veh_Glass";
   const isVehiclePaint =
-    (name.startsWith('Mat_Veh_') &&
+    (name.startsWith("Mat_Veh_") &&
       !isVehicleGlass &&
-      name !== 'Mat_Veh_Rubber' &&
-      name !== 'Mat_Veh_Snow' &&
-      name !== 'Mat_Veh_CartWood') ||
-    name === 'Mat_Train_BodyCream' ||
-    name === 'Mat_Train_GoldStripe' ||
-    name === 'Mat_Train_RoofSilver' ||
-    name === 'Mat_Train_MaskCharcoal'
+      name !== "Mat_Veh_Rubber" &&
+      name !== "Mat_Veh_Snow" &&
+      name !== "Mat_Veh_CartWood") ||
+    name === "Mat_Train_BodyCream" ||
+    name === "Mat_Train_GoldStripe" ||
+    name === "Mat_Train_RoofSilver" ||
+    name === "Mat_Train_MaskCharcoal";
 
   mat.onBeforeCompile = (shader) => {
-    shader.uniforms.uBaseColor = { value: linearColor(entry.baseColor) }
-    shader.uniforms.uShadowColor = { value: linearColor(entry.shadowColor) }
-    shader.uniforms.uHighlightColor = { value: linearColor(entry.highlightColor) }
-    shader.uniforms.uRimColor = { value: linearColor(entry.rimColor) }
-    shader.uniforms.uRimStrength = { value: entry.rimStrength }
-    shader.uniforms.uSpecStrength = { value: entry.specularStrength }
-    shader.uniforms.uSpecRoughness = { value: entry.specularRoughness }
-    shader.uniforms.uShadowThreshold = { value: entry.shadowThreshold }
+    shader.uniforms.uBaseColor = { value: linearColor(entry.baseColor) };
+    shader.uniforms.uShadowColor = { value: linearColor(entry.shadowColor) };
+    shader.uniforms.uHighlightColor = {
+      value: linearColor(entry.highlightColor),
+    };
+    shader.uniforms.uRimColor = { value: linearColor(entry.rimColor) };
+    shader.uniforms.uRimStrength = { value: entry.rimStrength };
+    shader.uniforms.uSpecStrength = { value: entry.specularStrength };
+    shader.uniforms.uSpecRoughness = { value: entry.specularRoughness };
+    shader.uniforms.uShadowThreshold = { value: entry.shadowThreshold };
 
     let evalGlsl = /* glsl */ `
 float rrFwForm = max( fwidth( rrDiffuseLum ) * 0.85, 0.012 );
@@ -302,7 +312,7 @@ float specMask = smoothstep( 0.56, 0.62, rrSpecPeak ) * uSpecStrength;
 col = mix( col, uHighlightColor, specMask );
 float rimMask = smoothstep( 0.66, 0.72, rrRimFacing ) * lit * uRimStrength;
 col = mix( col, uRimColor, rimMask );
-rrFinalColor = col;`
+rrFinalColor = col;`;
 
     if (isReindeerFur) {
       evalGlsl = /* glsl */ `
@@ -314,7 +324,7 @@ float specMask = smoothstep( 0.56, 0.62, rrSpecPeak ) * uSpecStrength;
 col = mix( col, uHighlightColor, specMask );
 float rimMask = smoothstep( 0.64, 0.74, rrRimFacing ) * lit * uRimStrength;
 col = mix( col, uRimColor, rimMask );
-rrFinalColor = col;`
+rrFinalColor = col;`;
     } else if (isVehicleGlass) {
       evalGlsl = /* glsl */ `
 float rrFwForm = max( fwidth( rrDiffuseLum ) * 0.85, 0.015 );
@@ -330,7 +340,7 @@ float specMask = smoothstep( 0.42, 0.48, rrSpecPeak ) * uSpecStrength;
 col = mix( col, uHighlightColor, specMask );
 float rimMask = smoothstep( 0.56, 0.68, rrRimFacing ) * uRimStrength;
 col = mix( col, uRimColor, rimMask * 0.75 );
-rrFinalColor = col;`
+rrFinalColor = col;`;
     } else if (isVehiclePaint) {
       evalGlsl = /* glsl */ `
 float rrFwForm = max( fwidth( rrDiffuseLum ) * 0.85, 0.012 );
@@ -343,7 +353,7 @@ float coatGlint = smoothstep( 0.58, 0.64, rrSpecPeak ) * uSpecStrength;
 col = mix( col, uHighlightColor, clamp( coatSheen + coatGlint, 0.0, 0.92 ) );
 float rimMask = smoothstep( 0.58, 0.68, rrRimFacing ) * ( 0.35 + 0.65 * lit ) * uRimStrength;
 col = mix( col, uRimColor, rimMask );
-rrFinalColor = col;`
+rrFinalColor = col;`;
     }
 
     patchToonLightPipeline(shader, {
@@ -359,34 +369,36 @@ uniform float uRimStrength;
 uniform float uSpecStrength;
 uniform float uSpecRoughness;
 uniform float uShadowThreshold;`,
-      specRoughnessExpr: 'uSpecRoughness',
+      specRoughnessExpr: "uSpecRoughness",
       evalColorGlsl: evalGlsl,
-    })
-  }
+    });
+  };
   mat.customProgramCacheKey = () => {
-    if (isReindeerFur) return 'rr_reindeer_fur_toon_v2'
-    if (isVehicleGlass) return 'rr_veh_glass_toon_v1'
-    if (isVehiclePaint) return 'rr_veh_paint_toon_v1'
-    return 'rr_ng_toon_v2'
-  }
-  return mat
+    if (isReindeerFur) return "rr_reindeer_fur_toon_v2";
+    if (isVehicleGlass) return "rr_veh_glass_toon_v1";
+    if (isVehiclePaint) return "rr_veh_paint_toon_v1";
+    return "rr_ng_toon_v2";
+  };
+  return mat;
 }
 
 function createColorRampMaterial(name, entry) {
   const mat = new THREE.MeshToonMaterial({
     color: linearColor(entry.fallbackColor),
     side: THREE.FrontSide,
-  })
-  const rampTex = createRampTexture(entry.stops, `${name}_ramp`)
-  const spec = entry.specular
+  });
+  const rampTex = createRampTexture(entry.stops, `${name}_ramp`);
+  const spec = entry.specular;
 
   mat.onBeforeCompile = (shader) => {
-    shader.uniforms.uRampTex = { value: rampTex }
-    shader.uniforms.uSpecMin = { value: spec ? spec.min : 0.6 }
-    shader.uniforms.uSpecMax = { value: spec ? spec.max : 0.66 }
-    shader.uniforms.uSpecStrength = { value: spec ? spec.strength : 0.0 }
-    shader.uniforms.uSpecRoughness = { value: spec ? spec.roughness : 0.24 }
-    shader.uniforms.uSpecColor = { value: spec ? linearColor(spec.color) : new THREE.Color(1, 1, 1) }
+    shader.uniforms.uRampTex = { value: rampTex };
+    shader.uniforms.uSpecMin = { value: spec ? spec.min : 0.6 };
+    shader.uniforms.uSpecMax = { value: spec ? spec.max : 0.66 };
+    shader.uniforms.uSpecStrength = { value: spec ? spec.strength : 0.0 };
+    shader.uniforms.uSpecRoughness = { value: spec ? spec.roughness : 0.24 };
+    shader.uniforms.uSpecColor = {
+      value: spec ? linearColor(spec.color) : new THREE.Color(1, 1, 1),
+    };
 
     patchToonLightPipeline(shader, {
       needsRestPos: false,
@@ -397,7 +409,7 @@ uniform float uSpecMax;
 uniform float uSpecStrength;
 uniform float uSpecRoughness;
 uniform vec3 uSpecColor;`,
-      specRoughnessExpr: 'uSpecRoughness',
+      specRoughnessExpr: "uSpecRoughness",
       evalColorGlsl: /* glsl */ `
 // Crisp anime cast shadow shifts the ramp lookup cleanly into the dark shadow band
 float rrRampLum = min( rrDiffuseLum, mix( 0.08, 1.0, rrCastLit ) );
@@ -407,31 +419,39 @@ if ( uSpecStrength > 0.001 ) {
   col = mix( col, uSpecColor, specMask );
 }
 rrFinalColor = col;`,
-    })
-  }
-  mat.customProgramCacheKey = () => 'rr_color_ramp_v2'
-  return mat
+    });
+  };
+  mat.customProgramCacheKey = () => "rr_color_ramp_v2";
+  return mat;
 }
 
 function createReindeerCoatMaterial(entry) {
   const mat = new THREE.MeshToonMaterial({
     color: linearColor(entry.coat.baseColor),
     side: THREE.FrontSide,
-  })
+  });
 
   mat.onBeforeCompile = (shader) => {
-    shader.uniforms.uCoatBase = { value: linearColor(entry.coat.baseColor) }
-    shader.uniforms.uCoatShadow = { value: linearColor(entry.coat.shadowColor) }
-    shader.uniforms.uCoatHighlight = { value: linearColor(entry.coat.highlightColor) }
-    shader.uniforms.uCoatRim = { value: linearColor(entry.coat.rimColor) }
-    shader.uniforms.uCreamBase = { value: linearColor(entry.cream.baseColor) }
-    shader.uniforms.uCreamShadow = { value: linearColor(entry.cream.shadowColor) }
-    shader.uniforms.uCreamHighlight = { value: linearColor(entry.cream.highlightColor) }
-    shader.uniforms.uCreamRim = { value: linearColor(entry.cream.rimColor) }
-    shader.uniforms.uRimStrength = { value: entry.rimStrength }
-    shader.uniforms.uSpecStrength = { value: entry.specularStrength }
-    shader.uniforms.uSpecRoughness = { value: entry.specularRoughness }
-    shader.uniforms.uShadowThreshold = { value: entry.shadowThreshold }
+    shader.uniforms.uCoatBase = { value: linearColor(entry.coat.baseColor) };
+    shader.uniforms.uCoatShadow = {
+      value: linearColor(entry.coat.shadowColor),
+    };
+    shader.uniforms.uCoatHighlight = {
+      value: linearColor(entry.coat.highlightColor),
+    };
+    shader.uniforms.uCoatRim = { value: linearColor(entry.coat.rimColor) };
+    shader.uniforms.uCreamBase = { value: linearColor(entry.cream.baseColor) };
+    shader.uniforms.uCreamShadow = {
+      value: linearColor(entry.cream.shadowColor),
+    };
+    shader.uniforms.uCreamHighlight = {
+      value: linearColor(entry.cream.highlightColor),
+    };
+    shader.uniforms.uCreamRim = { value: linearColor(entry.cream.rimColor) };
+    shader.uniforms.uRimStrength = { value: entry.rimStrength };
+    shader.uniforms.uSpecStrength = { value: entry.specularStrength };
+    shader.uniforms.uSpecRoughness = { value: entry.specularRoughness };
+    shader.uniforms.uShadowThreshold = { value: entry.shadowThreshold };
 
     patchToonLightPipeline(shader, {
       needsRestPos: true,
@@ -460,7 +480,7 @@ vec3 rrRotateX( vec3 v, float angle ) {
   float s = sin( angle );
   return vec3( v.x, c * v.y - s * v.z, s * v.y + c * v.z );
 }`,
-      specRoughnessExpr: 'uSpecRoughness',
+      specRoughnessExpr: "uSpecRoughness",
       evalColorGlsl: /* glsl */ `
 // Exact Blender Mat_Reindeer_Coat procedural cream neck/chest/belly/muzzle/tail mask
 vec3 p = vRestBlenderPos;
@@ -490,24 +510,27 @@ col = mix( col, highC, specMask );
 float rimMask = smoothstep( 0.64, 0.74, rrRimFacing ) * lit * uRimStrength;
 col = mix( col, rimC, rimMask );
 rrFinalColor = col;`,
-    })
-  }
-  mat.customProgramCacheKey = () => 'rr_reindeer_coat_toon_v2'
-  return mat
+    });
+  };
+  mat.customProgramCacheKey = () => "rr_reindeer_coat_toon_v2";
+  return mat;
 }
 
 function createGrinchHeadMaterial(entry) {
   const mat = new THREE.MeshToonMaterial({
     color: linearColor(entry.fallbackColor),
     side: THREE.FrontSide,
-  })
-  const furRampTex = createRampTexture(entry.furStops, 'Mat_Grinch_Head_fur')
-  const faceRampTex = createRampTexture(entry.faceStops, 'Mat_Grinch_Head_face')
+  });
+  const furRampTex = createRampTexture(entry.furStops, "Mat_Grinch_Head_fur");
+  const faceRampTex = createRampTexture(
+    entry.faceStops,
+    "Mat_Grinch_Head_face",
+  );
 
   mat.onBeforeCompile = (shader) => {
-    shader.uniforms.uFurRampTex = { value: furRampTex }
-    shader.uniforms.uFaceRampTex = { value: faceRampTex }
-    shader.uniforms.uLipTint = { value: linearColor(entry.lipTint) }
+    shader.uniforms.uFurRampTex = { value: furRampTex };
+    shader.uniforms.uFaceRampTex = { value: faceRampTex };
+    shader.uniforms.uLipTint = { value: linearColor(entry.lipTint) };
 
     patchToonLightPipeline(shader, {
       needsRestPos: true,
@@ -515,7 +538,7 @@ function createGrinchHeadMaterial(entry) {
 uniform sampler2D uFurRampTex;
 uniform sampler2D uFaceRampTex;
 uniform vec3 uLipTint;`,
-      specRoughnessExpr: '0.25',
+      specRoughnessExpr: "0.25",
       evalColorGlsl: /* glsl */ `
 vec3 p = vRestBlenderPos;
 float rrRampLum = min( rrDiffuseLum, mix( 0.08, 1.0, rrCastLit ) );
@@ -529,32 +552,34 @@ float frontMask = clamp( ( p.y - ( -0.068 ) ) / ( -0.098 - ( -0.068 ) ), 0.0, 1.
 float ellipseMask = clamp( ( e - 1.03 ) / ( 0.94 - 1.03 ), 0.0, 1.0 );
 vec3 col = mix( furCol, faceCol, ellipseMask * frontMask );
 rrFinalColor = col;`,
-    })
-  }
-  mat.customProgramCacheKey = () => 'rr_grinch_head_v2'
-  return mat
+    });
+  };
+  mat.customProgramCacheKey = () => "rr_grinch_head_v2";
+  return mat;
 }
 
 function createGrinchEyeMaterial(name, entry) {
   const mat = new THREE.MeshToonMaterial({
     color: linearColor(entry.fallbackColor),
     side: THREE.FrontSide,
-  })
-  const irisRampTex = createRampTexture(entry.irisStops, `${name}_iris`)
-  const shadeRampTex = createRampTexture(entry.shadeStops, `${name}_shade`)
+  });
+  const irisRampTex = createRampTexture(entry.irisStops, `${name}_iris`);
+  const shadeRampTex = createRampTexture(entry.shadeStops, `${name}_shade`);
 
   mat.onBeforeCompile = (shader) => {
-    shader.uniforms.uIrisRampTex = { value: irisRampTex }
-    shader.uniforms.uShadeRampTex = { value: shadeRampTex }
-    shader.uniforms.uBboxMin = { value: new THREE.Vector3(...entry.bboxMin) }
+    shader.uniforms.uIrisRampTex = { value: irisRampTex };
+    shader.uniforms.uShadeRampTex = { value: shadeRampTex };
+    shader.uniforms.uBboxMin = { value: new THREE.Vector3(...entry.bboxMin) };
     shader.uniforms.uBboxSize = {
       value: new THREE.Vector3(
         entry.bboxMax[0] - entry.bboxMin[0],
         entry.bboxMax[1] - entry.bboxMin[1],
         entry.bboxMax[2] - entry.bboxMin[2],
       ),
-    }
-    shader.uniforms.uCenterXZ = { value: new THREE.Vector2(entry.centerX, entry.centerZ) }
+    };
+    shader.uniforms.uCenterXZ = {
+      value: new THREE.Vector2(entry.centerX, entry.centerZ),
+    };
 
     patchToonLightPipeline(shader, {
       needsRestPos: true,
@@ -564,7 +589,7 @@ uniform sampler2D uShadeRampTex;
 uniform vec3 uBboxMin;
 uniform vec3 uBboxSize;
 uniform vec2 uCenterXZ;`,
-      specRoughnessExpr: '0.1',
+      specRoughnessExpr: "0.1",
       evalColorGlsl: /* glsl */ `
 vec3 gen = ( vRestBlenderPos - uBboxMin ) / max( uBboxSize, vec3( 1e-5 ) );
 float dx = gen.x - uCenterXZ.x;
@@ -580,10 +605,10 @@ float gz = dz - 0.05;
 float glintDist = sqrt( gx * gx + gz * gz );
 float glint = ( glintDist < 0.044 && gen.y < 0.5 ) ? 1.0 : 0.0;
 rrFinalColor = mix( col, vec3( 1.0 ), glint );`,
-    })
-  }
-  mat.customProgramCacheKey = () => 'rr_grinch_eye_v2'
-  return mat
+    });
+  };
+  mat.customProgramCacheKey = () => "rr_grinch_eye_v2";
+  return mat;
 }
 
 // Per-category HDR bloom radiance multipliers for all emissive light sources across
@@ -607,101 +632,105 @@ const EMISSIVE_HDR_GAINS = {
   Mat_Env_GlowFairyCyan: 2.35,
   Mat_Veh_TaxiSignGlow: 2.3,
 
-  // Warm paper chochin & stone garden lanterns
+  // Warm paper chochin & stone garden lanterns (pulled Street Cart red lantern reduced ~50% bloom!)
   Mat_Canal_ChochinRed: 2.35,
   Mat_Env_GlowRedLantern: 2.25,
-  Mat_Veh_LanternRed: 2.25,
+  Mat_Veh_LanternRed: 1.48,
   Mat_Env_GlowLantern: 2.15,
   Mat_Env_GlowWarmAmber: 2.15,
 
-  // Neon Japanese vending machines & glowing storefront signage
-  Mat_Env_GlowVendCyan: 1.85,
-  Mat_Env_GlowVendPink: 1.8,
-  Mat_Env_GlowVendMint: 1.8,
-  Mat_Env_GlowSignCyan: 1.72,
-  Mat_Env_GlowSignWhite: 1.5,
+  // Neon Japanese vending machines & glowing storefront signage (visually matched to 1.20 store-window glow!)
+  Mat_Env_GlowVendCyan: 1.28,
+  Mat_Env_GlowVendPink: 1.25,
+  Mat_Env_GlowVendMint: 1.25,
+  Mat_Env_GlowSignCyan: 0.96,
+  Mat_Env_GlowSignWhite: 0.88,
 
-  // Glowing train glass windows, cockpit windshields & cozy vehicle cabins
+  // Glowing train glass windows, cockpit windshields & cozy vehicle/cart cabins
   Mat_Train_GlowWindow: 1.72,
   Mat_Train_GlowCabGlass: 1.62,
-  Mat_Veh_WarmCabinGlow: 1.65,
+  Mat_Veh_WarmCabinGlow: 1.22,
 
-  // Cozy warm shop, cafe, ramen stall, guard shack & houseboat windows
-  Mat_Env_GlowWarmWindow: 1.5,
-  Mat_Env_GlowSoftWindow: 1.4,
-  Mat_Env_GlowWindowShelf: 1.2,
+  // Cozy warm shop, cafe (incl. Yuki Cafe signboard), ramen stall, guard shack & houseboat windows
+  Mat_Env_GlowWarmWindow: 1.2,
+  Mat_Env_GlowSoftWindow: 1.2,
+  Mat_Env_GlowWindowShelf: 1.0,
 
   // Shimmering wet-road, canal & frosted crossing rail glints
   Mat_Env_RoadGlintPink: 1.48,
   Mat_Env_WaterGlowCyan: 1.44,
   Mat_Env_WaterGlowWarm: 1.44,
   Mat_Cross_RailFrost: 1.38,
-}
+};
 
 function getEmissiveHdrGain(name, entry) {
   if (EMISSIVE_HDR_GAINS[name] !== undefined) {
-    return EMISSIVE_HDR_GAINS[name]
+    return EMISSIVE_HDR_GAINS[name];
   }
-  const s = entry?.strength ?? 1.5
-  return Math.max(1.25, Math.min(2.6, s))
+  const s = entry?.strength ?? 1.5;
+  return Math.max(1.25, Math.min(2.6, s));
 }
 
 export function getToonMaterial(name) {
-  if (!name) return null
+  if (!name) return null;
   if (materialCache.has(name)) {
-    return materialCache.get(name)
+    return materialCache.get(name);
   }
 
-  const entry = toonPalette[name]
-  if (!entry) return null
+  const entry = toonPalette[name];
+  if (!entry) return null;
 
-  let mat = null
+  let mat = null;
   switch (entry.type) {
-    case 'outline':
+    case "outline":
       mat = new THREE.MeshBasicMaterial({
         color: linearColor(entry.color),
         side: THREE.FrontSide,
-      })
-      break
-    case 'flat':
+      });
+      break;
+    case "flat":
       mat = new THREE.MeshBasicMaterial({
         color: linearColor(entry.color),
         side: THREE.DoubleSide,
-      })
-      break
-    case 'emissive': {
-      const baseHdrColor = linearColor(entry.color).multiplyScalar(getEmissiveHdrGain(name, entry))
-      const liveHdrColor = baseHdrColor.clone().multiplyScalar(LIVE_LIGHT_CTRL.emissiveScale)
+      });
+      break;
+    case "emissive": {
+      const baseHdrColor = linearColor(entry.color).multiplyScalar(
+        getEmissiveHdrGain(name, entry),
+      );
+      const liveHdrColor = baseHdrColor
+        .clone()
+        .multiplyScalar(LIVE_LIGHT_CTRL.emissiveScale);
       mat = new THREE.MeshBasicMaterial({
         color: liveHdrColor,
         side: THREE.FrontSide,
         toneMapped: false,
-      })
-      emissiveRegistry.push({ mat, baseHdrColor })
-      break
+      });
+      emissiveRegistry.push({ mat, baseHdrColor });
+      break;
     }
-    case 'ng_toon':
-      mat = createNgToonMaterial(name, entry)
-      break
-    case 'color_ramp':
-      mat = createColorRampMaterial(name, entry)
-      break
-    case 'reindeer_coat':
-      mat = createReindeerCoatMaterial(entry)
-      break
-    case 'grinch_head':
-      mat = createGrinchHeadMaterial(entry)
-      break
-    case 'grinch_eye':
-      mat = createGrinchEyeMaterial(name, entry)
-      break
+    case "ng_toon":
+      mat = createNgToonMaterial(name, entry);
+      break;
+    case "color_ramp":
+      mat = createColorRampMaterial(name, entry);
+      break;
+    case "reindeer_coat":
+      mat = createReindeerCoatMaterial(entry);
+      break;
+    case "grinch_head":
+      mat = createGrinchHeadMaterial(entry);
+      break;
+    case "grinch_eye":
+      mat = createGrinchEyeMaterial(name, entry);
+      break;
     default:
-      return null
+      return null;
   }
 
-  mat.name = name
-  materialCache.set(name, mat)
-  return mat
+  mat.name = name;
+  materialCache.set(name, mat);
+  return mat;
 }
 
 /**
@@ -710,9 +739,9 @@ export function getToonMaterial(name) {
  * `uWorldLight`, crisp shadow quantization, glaze specular highlight, and rim light.
  */
 export function getCustomToonMaterial(name, entry) {
-  if (!name) return null
+  if (!name) return null;
   if (materialCache.has(name)) {
-    return materialCache.get(name)
+    return materialCache.get(name);
   }
   const mat = createNgToonMaterial(name, {
     baseColor: entry.baseColor,
@@ -723,28 +752,28 @@ export function getCustomToonMaterial(name, entry) {
     specularStrength: entry.specularStrength ?? 0.32,
     specularRoughness: entry.specularRoughness ?? 0.18,
     shadowThreshold: entry.shadowThreshold ?? 0.33,
-  })
-  mat.name = name
-  materialCache.set(name, mat)
-  return mat
+  });
+  mat.name = name;
+  materialCache.set(name, mat);
+  return mat;
 }
 
 export const GIFT_PALETTE_NAMES = [
-  'Mat_Gift_Blue',
-  'Mat_Gift_Green',
-  'Mat_Gift_Pink',
-  'Mat_Gift_Purple',
-  'Mat_Gift_Red',
-  'Mat_Gift_Teal',
-  'Mat_Gift_Yellow',
-]
+  "Mat_Gift_Blue",
+  "Mat_Gift_Green",
+  "Mat_Gift_Pink",
+  "Mat_Gift_Purple",
+  "Mat_Gift_Red",
+  "Mat_Gift_Teal",
+  "Mat_Gift_Yellow",
+];
 
 export function getGiftPaletteIndex(matName) {
-  const idx = GIFT_PALETTE_NAMES.indexOf(matName)
-  return idx >= 0 ? idx : 4 // default Mat_Gift_Red
+  const idx = GIFT_PALETTE_NAMES.indexOf(matName);
+  return idx >= 0 ? idx : 4; // default Mat_Gift_Red
 }
 
-let instancedGiftMatCache = null
+let instancedGiftMatCache = null;
 
 /**
  * Single shared NG_ToonShader material for GPU `THREE.InstancedMesh` gifts.
@@ -752,7 +781,7 @@ let instancedGiftMatCache = null
  * shadow, and rim colors in ONE draw call for all 60+ sleigh or falling gifts.
  */
 export function getInstancedGiftToonMaterial() {
-  if (instancedGiftMatCache) return instancedGiftMatCache
+  if (instancedGiftMatCache) return instancedGiftMatCache;
 
   const fallbackEntry = toonPalette.Mat_Gift_Red || {
     baseColor: [0.62, 0.085, 0.075],
@@ -761,42 +790,44 @@ export function getInstancedGiftToonMaterial() {
     rimStrength: 0.24,
     shadowThreshold: 0.33,
     specularRoughness: 0.22,
-  }
+  };
 
   const baseColors = GIFT_PALETTE_NAMES.map((name) =>
     linearColor((toonPalette[name] || fallbackEntry).baseColor),
-  )
+  );
   const shadowColors = GIFT_PALETTE_NAMES.map((name) =>
     linearColor((toonPalette[name] || fallbackEntry).shadowColor),
-  )
+  );
   const rimColors = GIFT_PALETTE_NAMES.map((name) =>
     linearColor((toonPalette[name] || fallbackEntry).rimColor),
-  )
+  );
 
   const mat = new THREE.MeshToonMaterial({
     color: new THREE.Color(1, 1, 1),
     side: THREE.FrontSide,
-  })
+  });
 
   mat.onBeforeCompile = (shader) => {
-    shader.uniforms.uGiftBase = { value: baseColors }
-    shader.uniforms.uGiftShadow = { value: shadowColors }
-    shader.uniforms.uGiftRim = { value: rimColors }
-    shader.uniforms.uRimStrength = { value: fallbackEntry.rimStrength ?? 0.24 }
-    shader.uniforms.uShadowThreshold = { value: fallbackEntry.shadowThreshold ?? 0.33 }
+    shader.uniforms.uGiftBase = { value: baseColors };
+    shader.uniforms.uGiftShadow = { value: shadowColors };
+    shader.uniforms.uGiftRim = { value: rimColors };
+    shader.uniforms.uRimStrength = { value: fallbackEntry.rimStrength ?? 0.24 };
+    shader.uniforms.uShadowThreshold = {
+      value: fallbackEntry.shadowThreshold ?? 0.33,
+    };
 
     shader.vertexShader = shader.vertexShader
       .replace(
-        '#include <common>',
+        "#include <common>",
         `#include <common>
 attribute float aGiftPaletteIdx;
 varying float vGiftPaletteIdx;`,
       )
       .replace(
-        '#include <begin_vertex>',
+        "#include <begin_vertex>",
         `vGiftPaletteIdx = aGiftPaletteIdx;
 #include <begin_vertex>`,
-      )
+      );
 
     patchToonLightPipeline(shader, {
       needsRestPos: false,
@@ -807,7 +838,7 @@ uniform vec3 uGiftShadow[7];
 uniform vec3 uGiftRim[7];
 uniform float uRimStrength;
 uniform float uShadowThreshold;`,
-      specRoughnessExpr: '0.22',
+      specRoughnessExpr: "0.22",
       evalColorGlsl: /* glsl */ `
 int gIdx = int( floor( vGiftPaletteIdx + 0.5 ) );
 vec3 gBase = uGiftBase[4];
@@ -827,23 +858,23 @@ vec3 col = mix( gShadow, gBase, lit );
 float rimMask = smoothstep( 0.66, 0.72, rrRimFacing ) * lit * uRimStrength;
 col = mix( col, gRim, rimMask );
 rrFinalColor = col;`,
-    })
-  }
+    });
+  };
 
-  mat.customProgramCacheKey = () => 'rr_instanced_gift_toon_v2'
-  mat.name = 'Mat_Instanced_Gift_Toon'
-  instancedGiftMatCache = mat
-  return mat
+  mat.customProgramCacheKey = () => "rr_instanced_gift_toon_v2";
+  mat.name = "Mat_Instanced_Gift_Toon";
+  instancedGiftMatCache = mat;
+  return mat;
 }
 
-let vehicleHeadlightConeMatCache = null
-let vehicleHeadlightHaloMatCache = null
-let vehicleHeadlightPoolDualMatCache = null
-let vehicleHeadlightPoolSingleMatCache = null
-let vehicleLanternHaloMatCache = null
-let vehicleLanternPoolMatCache = null
-let vehicleTaillightHaloMatCache = null
-let vehicleTaillightGlowMatCache = null
+let vehicleHeadlightConeMatCache = null;
+let vehicleHeadlightHaloMatCache = null;
+let vehicleHeadlightPoolDualMatCache = null;
+let vehicleHeadlightPoolSingleMatCache = null;
+let vehicleLanternHaloMatCache = null;
+let vehicleLanternPoolMatCache = null;
+let vehicleTaillightHaloMatCache = null;
+let vehicleTaillightGlowMatCache = null;
 
 function createLensHaloMaterial({
   name,
@@ -924,16 +955,16 @@ function createLensHaloMaterial({
     blending: THREE.AdditiveBlending,
     side: THREE.DoubleSide,
     toneMapped: false,
-  })
-  mat.name = name
-  return mat
+  });
+  mat.name = name;
+  return mat;
 }
 
 function createHeadlightPoolMaterial(name, dualLobe) {
   const mat = new THREE.ShaderMaterial({
     uniforms: {
-      uColorCore: { value: new THREE.Color('#fff1bd') },
-      uColorOuter: { value: new THREE.Color('#f7a236') },
+      uColorCore: { value: new THREE.Color("#fff1bd") },
+      uColorOuter: { value: new THREE.Color("#f7a236") },
       uIntensity: { value: LIVE_LIGHT_CTRL.carBeams },
       uDual: { value: dualLobe ? 1.0 : 0.0 },
     },
@@ -994,9 +1025,9 @@ function createHeadlightPoolMaterial(name, dualLobe) {
     blending: THREE.AdditiveBlending,
     side: THREE.DoubleSide,
     toneMapped: false,
-  })
-  mat.name = name
-  return mat
+  });
+  mat.name = name;
+  return mat;
 }
 
 /**
@@ -1007,8 +1038,8 @@ export function getVehicleLightBeamMaterials() {
   if (!vehicleHeadlightConeMatCache) {
     vehicleHeadlightConeMatCache = new THREE.ShaderMaterial({
       uniforms: {
-        uColorCore: { value: new THREE.Color('#fff4c4') },
-        uColorOuter: { value: new THREE.Color('#f7a93b') },
+        uColorCore: { value: new THREE.Color("#fff4c4") },
+        uColorOuter: { value: new THREE.Color("#f7a93b") },
         uIntensity: { value: LIVE_LIGHT_CTRL.carBeams },
       },
       vertexShader: /* glsl */ `
@@ -1060,47 +1091,53 @@ export function getVehicleLightBeamMaterials() {
       blending: THREE.AdditiveBlending,
       side: THREE.FrontSide,
       toneMapped: false,
-    })
-    vehicleHeadlightConeMatCache.name = 'Mat_Veh_HeadlightSpotCone'
+    });
+    vehicleHeadlightConeMatCache.name = "Mat_Veh_HeadlightSpotCone";
   }
 
   if (!vehicleHeadlightHaloMatCache) {
     vehicleHeadlightHaloMatCache = createLensHaloMaterial({
-      name: 'Mat_Veh_HeadlightHalo',
-      colorCore: '#fff9de',
-      colorOuter: '#f8ad3d',
+      name: "Mat_Veh_HeadlightHalo",
+      colorCore: "#fff9de",
+      colorOuter: "#f8ad3d",
       opacity: 0.78,
       streakStrength: 0.46,
       facingZ: -1.0,
       directional: 1.0,
-    })
+    });
   }
 
   if (!vehicleHeadlightPoolDualMatCache) {
-    vehicleHeadlightPoolDualMatCache = createHeadlightPoolMaterial('Mat_Veh_HeadlightPoolDual', true)
+    vehicleHeadlightPoolDualMatCache = createHeadlightPoolMaterial(
+      "Mat_Veh_HeadlightPoolDual",
+      true,
+    );
   }
 
   if (!vehicleHeadlightPoolSingleMatCache) {
-    vehicleHeadlightPoolSingleMatCache = createHeadlightPoolMaterial('Mat_Veh_HeadlightPoolSingle', false)
+    vehicleHeadlightPoolSingleMatCache = createHeadlightPoolMaterial(
+      "Mat_Veh_HeadlightPoolSingle",
+      false,
+    );
   }
 
   if (!vehicleLanternHaloMatCache) {
     vehicleLanternHaloMatCache = createLensHaloMaterial({
-      name: 'Mat_Veh_LanternHalo',
-      colorCore: '#ffd480',
-      colorOuter: '#ff5c24',
-      opacity: 0.68,
+      name: "Mat_Veh_LanternHalo",
+      colorCore: "#ffd480",
+      colorOuter: "#ff5c24",
+      opacity: 0.36,
       streakStrength: 0.0,
       facingZ: -1.0,
       directional: 0.0,
-    })
+    });
   }
 
   if (!vehicleLanternPoolMatCache) {
     vehicleLanternPoolMatCache = new THREE.ShaderMaterial({
       uniforms: {
-        uColorCore: { value: new THREE.Color('#ffbe64') },
-        uColorOuter: { value: new THREE.Color('#ff6a26') },
+        uColorCore: { value: new THREE.Color("#ffbe64") },
+        uColorOuter: { value: new THREE.Color("#ff6a26") },
         uIntensity: { value: LIVE_LIGHT_CTRL.carBeams },
       },
       vertexShader: /* glsl */ `
@@ -1126,7 +1163,7 @@ export function getVehicleLightBeamMaterials() {
           float falloff = pow( clamp( 1.0 - r, 0.0, 1.0 ), 2.2 );
           float fogFade = 1.0 - smoothstep( 24.0, 64.0, vCamDist );
           float inten = clamp( uIntensity, 0.0, 2.5 );
-          float alpha = falloff * 0.40 * fogFade * inten;
+          float alpha = falloff * 0.24 * fogFade * inten;
           if ( alpha < 0.002 ) discard;
           vec3 col = mix( uColorOuter, uColorCore, clamp( falloff * 1.3, 0.0, 1.0 ) );
           gl_FragColor = vec4( col, alpha );
@@ -1140,26 +1177,26 @@ export function getVehicleLightBeamMaterials() {
       blending: THREE.AdditiveBlending,
       side: THREE.DoubleSide,
       toneMapped: false,
-    })
-    vehicleLanternPoolMatCache.name = 'Mat_Veh_LanternPool'
+    });
+    vehicleLanternPoolMatCache.name = "Mat_Veh_LanternPool";
   }
 
   if (!vehicleTaillightHaloMatCache) {
     vehicleTaillightHaloMatCache = createLensHaloMaterial({
-      name: 'Mat_Veh_TaillightHalo',
-      colorCore: '#ff8a7a',
-      colorOuter: '#ff221e',
+      name: "Mat_Veh_TaillightHalo",
+      colorCore: "#ff8a7a",
+      colorOuter: "#ff221e",
       opacity: 0.58,
       streakStrength: 0.24,
       facingZ: 1.0,
       directional: 1.0,
-    })
+    });
   }
 
   if (!vehicleTaillightGlowMatCache) {
     vehicleTaillightGlowMatCache = new THREE.ShaderMaterial({
       uniforms: {
-        uColor: { value: new THREE.Color('#ff2924') },
+        uColor: { value: new THREE.Color("#ff2924") },
         uIntensity: { value: LIVE_LIGHT_CTRL.carBeams },
       },
       vertexShader: /* glsl */ `
@@ -1193,8 +1230,8 @@ export function getVehicleLightBeamMaterials() {
       blending: THREE.AdditiveBlending,
       side: THREE.DoubleSide,
       toneMapped: false,
-    })
-    vehicleTaillightGlowMatCache.name = 'Mat_Veh_TaillightGlow'
+    });
+    vehicleTaillightGlowMatCache.name = "Mat_Veh_TaillightGlow";
   }
 
   return {
@@ -1206,7 +1243,7 @@ export function getVehicleLightBeamMaterials() {
     lanternPoolMat: vehicleLanternPoolMatCache,
     taillightHaloMat: vehicleTaillightHaloMatCache,
     taillightGlowMat: vehicleTaillightGlowMatCache,
-  }
+  };
 }
 
 /**
@@ -1219,17 +1256,17 @@ export function syncGlobalToonLighting({
   emissiveScale = 1.0,
   carBeams = 1.0,
 } = {}) {
-  LIVE_LIGHT_CTRL.worldLight = worldLight
-  LIVE_LIGHT_CTRL.localBounce = localBounce
-  LIVE_LIGHT_CTRL.emissiveScale = emissiveScale
-  LIVE_LIGHT_CTRL.carBeams = carBeams
+  LIVE_LIGHT_CTRL.worldLight = worldLight;
+  LIVE_LIGHT_CTRL.localBounce = localBounce;
+  LIVE_LIGHT_CTRL.emissiveScale = emissiveScale;
+  LIVE_LIGHT_CTRL.carBeams = carBeams;
 
-  GLOBAL_LIGHT_UNIFORMS.uWorldLight.value = worldLight
-  GLOBAL_LIGHT_UNIFORMS.uLocalBounce.value = localBounce
+  GLOBAL_LIGHT_UNIFORMS.uWorldLight.value = worldLight;
+  GLOBAL_LIGHT_UNIFORMS.uLocalBounce.value = localBounce;
 
   for (let i = 0; i < emissiveRegistry.length; i += 1) {
-    const entry = emissiveRegistry[i]
-    entry.mat.color.copy(entry.baseHdrColor).multiplyScalar(emissiveScale)
+    const entry = emissiveRegistry[i];
+    entry.mat.color.copy(entry.baseHdrColor).multiplyScalar(emissiveScale);
   }
 
   const vehMats = [
@@ -1241,10 +1278,10 @@ export function syncGlobalToonLighting({
     vehicleLanternPoolMatCache,
     vehicleTaillightHaloMatCache,
     vehicleTaillightGlowMatCache,
-  ]
+  ];
   for (let i = 0; i < vehMats.length; i += 1) {
     if (vehMats[i]) {
-      vehMats[i].uniforms.uIntensity.value = carBeams
+      vehMats[i].uniforms.uIntensity.value = carBeams;
     }
   }
 }
@@ -1253,50 +1290,170 @@ export function syncGlobalToonLighting({
 // with cool moonlight shadows & rims matching the winter environment seamlessly!)
 const CHARACTER_OUTFIT_PALETTES = [
   {
-    name: 'navy_crimson',
-    jacket: { baseColor: [0.13, 0.28, 0.54], shadowColor: [0.04, 0.10, 0.25], highlightColor: [0.42, 0.62, 0.88], rimColor: [0.54, 0.76, 0.98] },
-    scarf: { baseColor: [0.84, 0.16, 0.16], shadowColor: [0.36, 0.045, 0.068], highlightColor: [1.0, 0.52, 0.44], rimColor: [1.0, 0.58, 0.50] },
-    pants: { baseColor: [0.11, 0.14, 0.22], shadowColor: [0.038, 0.052, 0.095], highlightColor: [0.28, 0.34, 0.46], rimColor: [0.38, 0.46, 0.62] },
-    helmet: { baseColor: [0.92, 0.74, 0.14], shadowColor: [0.42, 0.28, 0.04], highlightColor: [1.0, 0.96, 0.60], rimColor: [1.0, 0.92, 0.55] },
+    name: "navy_crimson",
+    jacket: {
+      baseColor: [0.13, 0.28, 0.54],
+      shadowColor: [0.04, 0.1, 0.25],
+      highlightColor: [0.42, 0.62, 0.88],
+      rimColor: [0.54, 0.76, 0.98],
+    },
+    scarf: {
+      baseColor: [0.84, 0.16, 0.16],
+      shadowColor: [0.36, 0.045, 0.068],
+      highlightColor: [1.0, 0.52, 0.44],
+      rimColor: [1.0, 0.58, 0.5],
+    },
+    pants: {
+      baseColor: [0.11, 0.14, 0.22],
+      shadowColor: [0.038, 0.052, 0.095],
+      highlightColor: [0.28, 0.34, 0.46],
+      rimColor: [0.38, 0.46, 0.62],
+    },
+    helmet: {
+      baseColor: [0.92, 0.74, 0.14],
+      shadowColor: [0.42, 0.28, 0.04],
+      highlightColor: [1.0, 0.96, 0.6],
+      rimColor: [1.0, 0.92, 0.55],
+    },
   },
   {
-    name: 'forest_ochre',
-    jacket: { baseColor: [0.11, 0.40, 0.28], shadowColor: [0.032, 0.15, 0.14], highlightColor: [0.38, 0.74, 0.56], rimColor: [0.48, 0.82, 0.68] },
-    scarf: { baseColor: [0.92, 0.58, 0.12], shadowColor: [0.42, 0.22, 0.04], highlightColor: [1.0, 0.86, 0.44], rimColor: [1.0, 0.84, 0.46] },
-    pants: { baseColor: [0.16, 0.14, 0.14], shadowColor: [0.055, 0.048, 0.068], highlightColor: [0.34, 0.30, 0.30], rimColor: [0.44, 0.42, 0.46] },
-    helmet: { baseColor: [0.84, 0.88, 0.94], shadowColor: [0.32, 0.38, 0.54], highlightColor: [1.0, 1.0, 1.0], rimColor: [0.86, 0.94, 1.0] },
+    name: "forest_ochre",
+    jacket: {
+      baseColor: [0.11, 0.4, 0.28],
+      shadowColor: [0.032, 0.15, 0.14],
+      highlightColor: [0.38, 0.74, 0.56],
+      rimColor: [0.48, 0.82, 0.68],
+    },
+    scarf: {
+      baseColor: [0.92, 0.58, 0.12],
+      shadowColor: [0.42, 0.22, 0.04],
+      highlightColor: [1.0, 0.86, 0.44],
+      rimColor: [1.0, 0.84, 0.46],
+    },
+    pants: {
+      baseColor: [0.16, 0.14, 0.14],
+      shadowColor: [0.055, 0.048, 0.068],
+      highlightColor: [0.34, 0.3, 0.3],
+      rimColor: [0.44, 0.42, 0.46],
+    },
+    helmet: {
+      baseColor: [0.84, 0.88, 0.94],
+      shadowColor: [0.32, 0.38, 0.54],
+      highlightColor: [1.0, 1.0, 1.0],
+      rimColor: [0.86, 0.94, 1.0],
+    },
   },
   {
-    name: 'mustard_cream',
-    jacket: { baseColor: [0.84, 0.56, 0.12], shadowColor: [0.38, 0.21, 0.042], highlightColor: [1.0, 0.84, 0.42], rimColor: [1.0, 0.86, 0.48] },
-    scarf: { baseColor: [0.86, 0.84, 0.76], shadowColor: [0.36, 0.36, 0.40], highlightColor: [1.0, 0.99, 0.95], rimColor: [0.92, 0.94, 0.98] },
-    pants: { baseColor: [0.13, 0.20, 0.34], shadowColor: [0.042, 0.075, 0.16], highlightColor: [0.32, 0.42, 0.60], rimColor: [0.42, 0.56, 0.76] },
-    helmet: { baseColor: [0.14, 0.50, 0.46], shadowColor: [0.042, 0.20, 0.22], highlightColor: [0.48, 0.88, 0.80], rimColor: [0.56, 0.92, 0.86] },
+    name: "mustard_cream",
+    jacket: {
+      baseColor: [0.84, 0.56, 0.12],
+      shadowColor: [0.38, 0.21, 0.042],
+      highlightColor: [1.0, 0.84, 0.42],
+      rimColor: [1.0, 0.86, 0.48],
+    },
+    scarf: {
+      baseColor: [0.86, 0.84, 0.76],
+      shadowColor: [0.36, 0.36, 0.4],
+      highlightColor: [1.0, 0.99, 0.95],
+      rimColor: [0.92, 0.94, 0.98],
+    },
+    pants: {
+      baseColor: [0.13, 0.2, 0.34],
+      shadowColor: [0.042, 0.075, 0.16],
+      highlightColor: [0.32, 0.42, 0.6],
+      rimColor: [0.42, 0.56, 0.76],
+    },
+    helmet: {
+      baseColor: [0.14, 0.5, 0.46],
+      shadowColor: [0.042, 0.2, 0.22],
+      highlightColor: [0.48, 0.88, 0.8],
+      rimColor: [0.56, 0.92, 0.86],
+    },
   },
   {
-    name: 'plum_mint',
-    jacket: { baseColor: [0.44, 0.16, 0.38], shadowColor: [0.18, 0.05, 0.19], highlightColor: [0.76, 0.44, 0.70], rimColor: [0.84, 0.56, 0.80] },
-    scarf: { baseColor: [0.22, 0.68, 0.58], shadowColor: [0.068, 0.28, 0.28], highlightColor: [0.58, 0.94, 0.86], rimColor: [0.64, 0.96, 0.90] },
-    pants: { baseColor: [0.14, 0.14, 0.20], shadowColor: [0.048, 0.048, 0.09], highlightColor: [0.32, 0.32, 0.42], rimColor: [0.42, 0.44, 0.58] },
-    helmet: { baseColor: [0.82, 0.18, 0.20], shadowColor: [0.34, 0.045, 0.075], highlightColor: [1.0, 0.56, 0.52], rimColor: [1.0, 0.62, 0.58] },
+    name: "plum_mint",
+    jacket: {
+      baseColor: [0.44, 0.16, 0.38],
+      shadowColor: [0.18, 0.05, 0.19],
+      highlightColor: [0.76, 0.44, 0.7],
+      rimColor: [0.84, 0.56, 0.8],
+    },
+    scarf: {
+      baseColor: [0.22, 0.68, 0.58],
+      shadowColor: [0.068, 0.28, 0.28],
+      highlightColor: [0.58, 0.94, 0.86],
+      rimColor: [0.64, 0.96, 0.9],
+    },
+    pants: {
+      baseColor: [0.14, 0.14, 0.2],
+      shadowColor: [0.048, 0.048, 0.09],
+      highlightColor: [0.32, 0.32, 0.42],
+      rimColor: [0.42, 0.44, 0.58],
+    },
+    helmet: {
+      baseColor: [0.82, 0.18, 0.2],
+      shadowColor: [0.34, 0.045, 0.075],
+      highlightColor: [1.0, 0.56, 0.52],
+      rimColor: [1.0, 0.62, 0.58],
+    },
   },
   {
-    name: 'crimson_gold',
-    jacket: { baseColor: [0.72, 0.15, 0.17], shadowColor: [0.30, 0.042, 0.072], highlightColor: [0.98, 0.48, 0.44], rimColor: [1.0, 0.56, 0.54] },
-    scarf: { baseColor: [0.92, 0.74, 0.18], shadowColor: [0.44, 0.30, 0.045], highlightColor: [1.0, 0.94, 0.56], rimColor: [1.0, 0.92, 0.54] },
-    pants: { baseColor: [0.10, 0.15, 0.22], shadowColor: [0.032, 0.055, 0.10], highlightColor: [0.26, 0.34, 0.46], rimColor: [0.38, 0.48, 0.62] },
-    helmet: { baseColor: [0.20, 0.44, 0.72], shadowColor: [0.065, 0.16, 0.34], highlightColor: [0.58, 0.80, 1.0], rimColor: [0.68, 0.88, 1.0] },
+    name: "crimson_gold",
+    jacket: {
+      baseColor: [0.72, 0.15, 0.17],
+      shadowColor: [0.3, 0.042, 0.072],
+      highlightColor: [0.98, 0.48, 0.44],
+      rimColor: [1.0, 0.56, 0.54],
+    },
+    scarf: {
+      baseColor: [0.92, 0.74, 0.18],
+      shadowColor: [0.44, 0.3, 0.045],
+      highlightColor: [1.0, 0.94, 0.56],
+      rimColor: [1.0, 0.92, 0.54],
+    },
+    pants: {
+      baseColor: [0.1, 0.15, 0.22],
+      shadowColor: [0.032, 0.055, 0.1],
+      highlightColor: [0.26, 0.34, 0.46],
+      rimColor: [0.38, 0.48, 0.62],
+    },
+    helmet: {
+      baseColor: [0.2, 0.44, 0.72],
+      shadowColor: [0.065, 0.16, 0.34],
+      highlightColor: [0.58, 0.8, 1.0],
+      rimColor: [0.68, 0.88, 1.0],
+    },
   },
   {
-    name: 'slate_coral',
-    jacket: { baseColor: [0.24, 0.36, 0.48], shadowColor: [0.085, 0.14, 0.24], highlightColor: [0.54, 0.70, 0.84], rimColor: [0.64, 0.80, 0.94] },
-    scarf: { baseColor: [0.92, 0.38, 0.26], shadowColor: [0.44, 0.12, 0.10], highlightColor: [1.0, 0.72, 0.58], rimColor: [1.0, 0.74, 0.62] },
-    pants: { baseColor: [0.20, 0.15, 0.12], shadowColor: [0.075, 0.052, 0.052], highlightColor: [0.40, 0.32, 0.26], rimColor: [0.50, 0.42, 0.38] },
-    helmet: { baseColor: [0.94, 0.46, 0.18], shadowColor: [0.44, 0.16, 0.05], highlightColor: [1.0, 0.78, 0.46], rimColor: [1.0, 0.80, 0.52] },
+    name: "slate_coral",
+    jacket: {
+      baseColor: [0.24, 0.36, 0.48],
+      shadowColor: [0.085, 0.14, 0.24],
+      highlightColor: [0.54, 0.7, 0.84],
+      rimColor: [0.64, 0.8, 0.94],
+    },
+    scarf: {
+      baseColor: [0.92, 0.38, 0.26],
+      shadowColor: [0.44, 0.12, 0.1],
+      highlightColor: [1.0, 0.72, 0.58],
+      rimColor: [1.0, 0.74, 0.62],
+    },
+    pants: {
+      baseColor: [0.2, 0.15, 0.12],
+      shadowColor: [0.075, 0.052, 0.052],
+      highlightColor: [0.4, 0.32, 0.26],
+      rimColor: [0.5, 0.42, 0.38],
+    },
+    helmet: {
+      baseColor: [0.94, 0.46, 0.18],
+      shadowColor: [0.44, 0.16, 0.05],
+      highlightColor: [1.0, 0.78, 0.46],
+      rimColor: [1.0, 0.8, 0.52],
+    },
   },
-]
+];
 
-let characterOutfitsCache = null
+let characterOutfitsCache = null;
 
 /**
  * Returns 6 cached winter street-character toon material outfits (Jacket, Scarf, Pants, Helmet)
@@ -1304,7 +1461,7 @@ let characterOutfitsCache = null
  * runtime shader recompilation!
  */
 export function getCharacterOutfitMaterials() {
-  if (characterOutfitsCache) return characterOutfitsCache
+  if (characterOutfitsCache) return characterOutfitsCache;
 
   const buildMat = (key, spec, rimStrength, specStrength, specRoughness) => {
     const m = createNgToonMaterial(key, {
@@ -1316,27 +1473,56 @@ export function getCharacterOutfitMaterials() {
       specularStrength: specStrength,
       specularRoughness: specRoughness,
       shadowThreshold: 0.34,
-    })
-    m.name = key
-    return m
-  }
+    });
+    m.name = key;
+    return m;
+  };
 
   characterOutfitsCache = CHARACTER_OUTFIT_PALETTES.map((p) => ({
-    Mat_Char_Jacket: buildMat(`Mat_Char_Jacket_${p.name}`, p.jacket, 0.3, 0.16, 0.26),
-    Mat_Char_Scarf: buildMat(`Mat_Char_Scarf_${p.name}`, p.scarf, 0.26, 0.1, 0.32),
-    Mat_Char_Pants: buildMat(`Mat_Char_Pants_${p.name}`, p.pants, 0.22, 0.08, 0.34),
-    Mat_Char_Helmet: buildMat(`Mat_Veh_Helmet_${p.name}`, p.helmet, 0.4, 0.62, 0.09),
-  }))
+    Mat_Char_Jacket: buildMat(
+      `Mat_Char_Jacket_${p.name}`,
+      p.jacket,
+      0.3,
+      0.16,
+      0.26,
+    ),
+    Mat_Char_Scarf: buildMat(
+      `Mat_Char_Scarf_${p.name}`,
+      p.scarf,
+      0.26,
+      0.1,
+      0.32,
+    ),
+    Mat_Char_Pants: buildMat(
+      `Mat_Char_Pants_${p.name}`,
+      p.pants,
+      0.22,
+      0.08,
+      0.34,
+    ),
+    Mat_Char_Helmet: buildMat(
+      `Mat_Veh_Helmet_${p.name}`,
+      p.helmet,
+      0.4,
+      0.62,
+      0.09,
+    ),
+  }));
 
-  return characterOutfitsCache
+  return characterOutfitsCache;
 }
 
 function isNonShadowMaterial(mat) {
-  if (!mat) return false
-  const name = mat.name || ''
-  if (name.startsWith('Mat_ToonOutline') || name === 'Mat_Toon_Outline') return true
-  const entry = toonPalette[name]
-  return entry?.type === 'outline' || entry?.type === 'flat' || entry?.type === 'emissive'
+  if (!mat) return false;
+  const name = mat.name || "";
+  if (name.startsWith("Mat_ToonOutline") || name === "Mat_Toon_Outline")
+    return true;
+  const entry = toonPalette[name];
+  return (
+    entry?.type === "outline" ||
+    entry?.type === "flat" ||
+    entry?.type === "emissive"
+  );
 }
 
 /**
@@ -1350,42 +1536,42 @@ function isNonShadowMaterial(mat) {
  */
 export function applyToonMaterials(root, { receiveShadow = true } = {}) {
   root.traverse((obj) => {
-    if (!obj.isMesh) return
+    if (!obj.isMesh) return;
 
     const mapSingle = (m) => {
-      if (!m) return m
-      const custom = getToonMaterial(m.name)
-      return custom || m
-    }
+      if (!m) return m;
+      const custom = getToonMaterial(m.name);
+      return custom || m;
+    };
 
     if (Array.isArray(obj.material)) {
-      obj.material = obj.material.map(mapSingle)
+      obj.material = obj.material.map(mapSingle);
     } else {
-      obj.material = mapSingle(obj.material)
+      obj.material = mapSingle(obj.material);
     }
 
     const isNonShadowMat = Array.isArray(obj.material)
       ? obj.material.every(isNonShadowMaterial)
-      : isNonShadowMaterial(obj.material)
+      : isNonShadowMaterial(obj.material);
 
     const isFaceDecalOrCavity =
-      obj.name.startsWith('Grinch_Eyelids') ||
-      obj.name.startsWith('Grinch_FaceLines') ||
-      obj.name.startsWith('Grinch_OpenMouth') ||
-      obj.name.startsWith('Grinch_Eye_')
+      obj.name.startsWith("Grinch_Eyelids") ||
+      obj.name.startsWith("Grinch_FaceLines") ||
+      obj.name.startsWith("Grinch_OpenMouth") ||
+      obj.name.startsWith("Grinch_Eye_");
 
     // Sub-centimeter ropes & flush leather straps still RECEIVE crisp anime shadows
     // from the reindeer's head/neck, but don't cast 1cm aliasing scratches onto the coat
     const isThinHarnessDetail =
-      obj.name.startsWith('Harness_Traces_And_Reins') ||
-      obj.name.startsWith('Harness_Reindeer_')
+      obj.name.startsWith("Harness_Traces_And_Reins") ||
+      obj.name.startsWith("Harness_Reindeer_");
 
-    const canReceive = !isNonShadowMat && !isFaceDecalOrCavity
-    obj.castShadow = canReceive && !isThinHarnessDetail
-    obj.receiveShadow = receiveShadow && canReceive
+    const canReceive = !isNonShadowMat && !isFaceDecalOrCavity;
+    obj.castShadow = canReceive && !isThinHarnessDetail;
+    obj.receiveShadow = receiveShadow && canReceive;
     // Prevent skinned characters from vanishing when bones move outside rest bbox
     if (obj.isSkinnedMesh) {
-      obj.frustumCulled = false
+      obj.frustumCulled = false;
     }
-  })
+  });
 }
