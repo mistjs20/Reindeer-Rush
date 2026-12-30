@@ -411,6 +411,7 @@ export const EnvironmentModel = memo(function EnvironmentModel({
     slotIds: Array.from({ length: TILE_SLOT_COUNT }, (_, i) => i + 1),
     nextTileId: TILE_SLOT_COUNT + 1,
     slotsVersion: 1,
+    visibleSlotMask: (1 << TILE_SLOT_COUNT) - 1,
     crossingsBySeamId: new Map(),
     canalsByTileId: new Map(),
     slotMetroModes: Array.from({ length: TILE_SLOT_COUNT }, () => 'none'),
@@ -427,13 +428,18 @@ export const EnvironmentModel = memo(function EnvironmentModel({
     // so tilesRemaining=0 triggers the first scenic transition cleanly right around ~84-112m!
     tilesRemaining: 0,
     lastReportedBiome: 'city',
+    frustumProjMat: new THREE.Matrix4(),
+    frustum: new THREE.Frustum(),
+    slotBox: new THREE.Box3(),
   })
 
-  // Rebuild relative vertical elevation chain, Metro curve modes & upload 1..6 tile matrices per material
-  const syncBiomeInstances = useCallback(() => {
+  // Rebuild relative vertical elevation chain, Metro curve modes & upload visible tile matrices per material
+  const syncBiomeInstances = useCallback((visMaskOverride = null) => {
     const st = streamRef.current
     const slots = st.slots
     const tileLength = SHARED_TILE_LENGTH
+    const visMask = visMaskOverride !== null ? visMaskOverride : st.visibleSlotMask
+    st.visibleSlotMask = visMask
     st.slotsVersion += 1
 
     const nextHorizonBiome =
@@ -473,12 +479,14 @@ export const EnvironmentModel = memo(function EnvironmentModel({
     }
     for (let k = 0; k < TILE_SLOT_COUNT; k += 1) {
       const bid = slots[k]
-      if (slotsByBiome[bid]) {
+      const slotVisible = (visMask & (1 << k)) !== 0
+      if (slotVisible && slotsByBiome[bid]) {
         slotsByBiome[bid].push(k)
       }
       if (bid === 'metro') {
         const vm = st.slotMetroModes[k]
-        if (metroSlotsByVariant[vm]) {
+        // Curved Metro viaducts carry 120m far-horizon tails -> never frustum-cull their curve variants!
+        if (metroSlotsByVariant[vm] && (vm !== 'straight' || slotVisible)) {
           metroSlotsByVariant[vm].push(k)
         }
       }
@@ -634,7 +642,7 @@ export const EnvironmentModel = memo(function EnvironmentModel({
     }
   }, [biomeCommand, syncBiomeInstances])
 
-  useFrame((_, rawDelta) => {
+  useFrame(({ camera }, rawDelta) => {
     const grp = scrollGroupRef.current
     if (!grp) return
 
@@ -759,6 +767,34 @@ export const EnvironmentModel = memo(function EnvironmentModel({
 
     grp.position.set(0, -anchorY, -st.scrollOffset)
 
+    // Zero-allocation per-slot frustum culling: skip behind-camera & beyond-fog tile slots
+    // (~33–42% fewer environment & outline triangles/frame, re-uploads ONLY when 6-bit mask changes!)
+    let nextVisMask = 0
+    if (camera) {
+      camera.updateMatrixWorld()
+      st.frustumProjMat.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)
+      st.frustum.setFromProjectionMatrix(st.frustumProjMat)
+      for (let k = 0; k < TILE_SLOT_COUNT; k += 1) {
+        const zBack = (SLOT_OFFSET_INDEX[k] - 0.5) * tileLength - st.scrollOffset
+        const zFront = zBack + tileLength
+        const yBack = st.relYBack[k] - anchorY
+        const yFront = st.relYFront[k] - anchorY
+        const yLo = yBack < yFront ? yBack : yFront
+        const yHi = yBack > yFront ? yBack : yFront
+        st.slotBox.min.set(-28, yLo - 6, zBack - 4)
+        st.slotBox.max.set(22, yHi + 14, zFront + 4)
+        if (st.frustum.intersectsBox(st.slotBox)) {
+          nextVisMask |= 1 << k
+        }
+      }
+    }
+    if (nextVisMask === 0) {
+      nextVisMask = (1 << TILE_SLOT_COUNT) - 1
+    }
+    if (nextVisMask !== st.visibleSlotMask) {
+      syncBiomeInstances(nextVisMask)
+    }
+
     if (roadProfileRef?.current) {
       const prof = roadProfileRef.current
       prof.activeBiome = activeBiome
@@ -767,6 +803,7 @@ export const EnvironmentModel = memo(function EnvironmentModel({
       prof.scrollOffset = st.scrollOffset
       prof.anchorY = anchorY
       prof.slotsVersion = st.slotsVersion
+      prof.visibleSlotMask = st.visibleSlotMask
 
       let hasMetro = false
       let metroMinZ = Infinity

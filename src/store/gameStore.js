@@ -110,7 +110,7 @@ export const GRAPHICS_PRESETS = {
     id: 'ultra',
     label: 'Ultra',
     dpr: 2.0,
-    bloomMsaa: 4,
+    bloomMsaa: 2,
     lowEndMode: false,
   },
 }
@@ -175,7 +175,11 @@ function loadSavedData() {
     if (!raw) return { settings: { ...DEFAULT_SETTINGS }, records: { ...DEFAULT_RECORDS } }
     const parsed = JSON.parse(raw)
     const saved = parsed.settings || {}
-    const lowEnd = typeof saved.lowEndMode === 'boolean' ? saved.lowEndMode : DEFAULT_SETTINGS.lowEndMode
+    const presetKey = GRAPHICS_PRESETS[saved.graphicsPreset]
+      ? saved.graphicsPreset
+      : DEFAULT_SETTINGS.graphicsPreset
+    const presetObj = GRAPHICS_PRESETS[presetKey] || GRAPHICS_PRESETS.high
+    const lowEnd = typeof saved.lowEndMode === 'boolean' ? saved.lowEndMode : Boolean(presetObj.lowEndMode)
     const audioEnabled =
       typeof saved.audioEnabled === 'boolean'
         ? saved.audioEnabled
@@ -186,9 +190,9 @@ function loadSavedData() {
     return {
       settings: {
         ...DEFAULT_SETTINGS,
-        graphicsPreset: saved.graphicsPreset || DEFAULT_SETTINGS.graphicsPreset,
-        dpr: typeof saved.dpr === 'number' ? saved.dpr : DEFAULT_SETTINGS.dpr,
-        bloomMsaa: typeof saved.bloomMsaa === 'number' ? saved.bloomMsaa : DEFAULT_SETTINGS.bloomMsaa,
+        graphicsPreset: presetObj.id,
+        dpr: INITIAL_HARDWARE.isMobileDevice ? Math.min(presetObj.dpr, 1.0) : presetObj.dpr,
+        bloomMsaa: INITIAL_HARDWARE.isMobileDevice ? 0 : presetObj.bloomMsaa,
         lowEndMode: lowEnd,
         showFps: typeof saved.showFps === 'boolean' ? saved.showFps : DEFAULT_SETTINGS.showFps,
         audioEnabled,

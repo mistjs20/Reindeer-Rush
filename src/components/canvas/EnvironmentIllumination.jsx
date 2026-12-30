@@ -390,7 +390,8 @@ export function EnvironmentIllumination({
 
     // Rebuild & upload GPU instance buffers ONLY when biome tiles recycle or light toggles/sliders change
     // (~once every 4.6s instead of 144 times per second — eliminates 4 per-frame GPU buffer uploads!)
-    const sig = `${prof.slotsVersion ?? 0}|${showBuildings ? 1 : 0}|${showTrafficLights ? 1 : 0}|${coneIntensity.toFixed(3)}|${poolIntensity.toFixed(3)}`
+    const visMask = prof.visibleSlotMask ?? (1 << TILE_SLOT_COUNT) - 1
+    const sig = `${prof.slotsVersion ?? 0}|${visMask}|${showBuildings ? 1 : 0}|${showTrafficLights ? 1 : 0}|${coneIntensity.toFixed(3)}|${poolIntensity.toFixed(3)}`
     if (sig === lastBuiltSigRef.current) return
     lastBuiltSigRef.current = sig
 
@@ -409,6 +410,7 @@ export function EnvironmentIllumination({
     const scrollOffset = prof.scrollOffset || 0
 
     for (let k = 0; k < segs.length; k += 1) {
+      if ((visMask & (1 << k)) === 0) continue
       const seg = segs[k]
       const entry = biomeLights[seg.biomeId]
       if (!entry) continue

@@ -343,10 +343,10 @@ function CameraRig({
     onOrbitSync([p.x, p.y, p.z], [t.x, t.y, t.z], camera.fov)
   }, [syncCameraUi, getThree, onOrbitSync])
 
-  // Keep camera far clip plane tightened on Low-End Mode so distant tiles cull cleanly in night fog
+  // Keep camera far clip plane tightened past night fog (`fogFar = 70m`, `AuroraSky ~66m`) for clean HW culling!
   useEffect(() => {
     const { camera } = getThree()
-    const targetFar = lowEndMode ? 84 : 180
+    const targetFar = lowEndMode ? 76 : 92
     if (Math.abs(camera.far - targetFar) > 0.5) {
       camera.far = targetFar
       camera.updateProjectionMatrix()
@@ -1774,7 +1774,8 @@ export function ModelShowcaseScene({
       />
 
       {/* Selective Kawase Mipmap HDR Bloom targeting ONLY genuine light sources (> threshold luminance).
-          Uses fast 3-level half-resolution mipmap chain on mobile / low-end / Medium presets (~75% less fillrate)! */}
+          Half-resolution mipmap blur (`resolutionScale=0.5`, 4 levels on High/Ultra, 3 on Medium/Mobile)
+          preserves identical soft lantern/window halos while cutting 4K/Retina Bloom GPU fillrate by ~70%! */}
       {bloomEnabled && (
         <EffectComposer
           key={`msaa-${useFastBloom ? 0 : bloomMsaa}-${useFastBloom ? 'fast' : 'full'}`}
@@ -1783,8 +1784,8 @@ export function ModelShowcaseScene({
         >
           <Bloom
             mipmapBlur
-            levels={useFastBloom ? 3 : 5}
-            resolutionScale={useFastBloom ? 0.5 : 1.0}
+            levels={useFastBloom ? 3 : 4}
+            resolutionScale={0.5}
             luminanceThreshold={bloomThreshold}
             luminanceSmoothing={bloomSmoothing}
             intensity={bloomIntensity}

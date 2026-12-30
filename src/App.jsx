@@ -1090,16 +1090,19 @@ function App() {
   }, [])
 
   // Initial Canvas camera matches active viewport (Desktop vs Mobile Portrait/Landscape) on Frame 0!
+  // Tight far clip (92m vs fogFar=70m & AuroraSky=66m) lets GPU hardware-cull distant hidden geometry!
   const [initialCanvasCam] = useState(() => {
-    const farClip = settings.lowEndMode ? 84 : 180
+    const farClip = settings.lowEndMode ? 76 : 92
     return (settings.startingBiome || 'city') === 'city'
       ? { position: [...viewportProfile.menuPos], fov: viewportProfile.menuFov, near: 0.1, far: farClip }
       : { position: [...viewportProfile.playPos], fov: viewportProfile.playFov, near: 0.1, far: farClip }
   })
 
-  // Stable WebGL context flags tailored once at boot (disables unused stencil buffer & skips MSAA on low-end!)
+  // Stable WebGL context flags tailored once at boot:
+  // `antialias: false` avoids allocating a redundant second full-res MSAA backbuffer because
+  // `<EffectComposer>` performs its own offscreen MSAA resolve (`bloomMsaa`) on Medium/High/Ultra!
   const [canvasGlConfig] = useState(() => ({
-    antialias: INITIAL_HARDWARE.hardwareTier !== 'low' && !settings.lowEndMode,
+    antialias: false,
     stencil: false,
     depth: true,
     powerPreference: INITIAL_HARDWARE.hardwareTier === 'low' ? 'default' : 'high-performance',

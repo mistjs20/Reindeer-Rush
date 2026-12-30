@@ -200,6 +200,7 @@ export function createRoadProfile() {
     scrollOffset: 0,
     anchorY: 0,
     slotsVersion: 0,
+    visibleSlotMask: (1 << TILE_SLOT_COUNT) - 1,
     crossings: [],
     canals: [],
     trainWarning: false,

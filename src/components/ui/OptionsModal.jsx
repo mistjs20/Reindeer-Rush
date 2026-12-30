@@ -20,13 +20,6 @@ function ToonSwitch({ checked, onToggle, ariaLabel }) {
   )
 }
 
-const DPR_OPTIONS = [
-  { val: 0.8, label: '0.8×' },
-  { val: 1.0, label: '1.0×' },
-  { val: 1.5, label: '1.5×' },
-  { val: 2.0, label: '2.0×' },
-]
-
 export function OptionsModal({
   settings,
   onUpdateSettings,
@@ -103,14 +96,9 @@ export function OptionsModal({
             <div className="opt-section">
               <div className="opt-row opt-row-stack">
                 <div className="opt-row-meta">
-                  <span className="opt-label">
-                    Quality Preset{' '}
-                    {settings.graphicsPreset === 'custom' && (
-                      <span style={{ color: '#e2283a', fontSize: '0.8rem' }}>(Custom)</span>
-                    )}
-                  </span>
+                  <span className="opt-label">Quality Preset</span>
                   <span className="opt-desc">
-                    Balances resolution sharpness, anti-aliasing &amp; frame rate
+                    Optimized resolution, anti-aliasing &amp; bloom pipeline for every tier
                   </span>
                 </div>
                 <div className="toon-seg-group">
@@ -125,28 +113,6 @@ export function OptionsModal({
                       }}
                     >
                       {p.label}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              <div className="opt-row opt-row-stack">
-                <div className="opt-row-meta">
-                  <span className="opt-label">Resolution Scale (Pixel Ratio)</span>
-                  <span className="opt-desc">Lower for extra FPS on 4K displays, higher for razor outlines</span>
-                </div>
-                <div className="toon-seg-group">
-                  {DPR_OPTIONS.map((opt) => (
-                    <button
-                      key={opt.val}
-                      type="button"
-                      className={`toon-seg-btn toon-seg-btn-gold ${Math.abs(settings.dpr - opt.val) < 0.05 ? 'toon-seg-btn-active' : ''}`}
-                      onClick={() => {
-                        soundEngine.playClick()
-                        onUpdateSettings({ dpr: opt.val })
-                      }}
-                    >
-                      {opt.label}
                     </button>
                   ))}
                 </div>
