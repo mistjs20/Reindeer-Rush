@@ -203,7 +203,7 @@ function buildMergedBiomeBatches(scene, layout) {
       category: grp.category,
       geometry: merged,
       material: grp.material,
-      maxCount: TILE_SLOT_COUNT,
+      maxCount: TILE_SLOT_COUNT + 2,
       castShadow: grp.castShadow,
       receiveShadow: grp.receiveShadow,
     })
@@ -416,6 +416,7 @@ export const EnvironmentModel = memo(function EnvironmentModel({
     canalsByTileId: new Map(),
     slotMetroModes: Array.from({ length: TILE_SLOT_COUNT }, () => 'none'),
     prevRecycledBiome: 'city',
+    lingeringCurveExit: null, // Keeps retiring CurveExit viaduct alive 2 extra tiles until 100% past fogFar!
     relYBack: new Float32Array(TILE_SLOT_COUNT),
     relYFront: new Float32Array(TILE_SLOT_COUNT),
     relYCenter: new Float32Array(TILE_SLOT_COUNT),
@@ -500,7 +501,8 @@ export const EnvironmentModel = memo(function EnvironmentModel({
       const activeSlots = batch.viaductVariant
         ? metroSlotsByVariant[batch.viaductVariant] || []
         : slotsByBiome[batch.biomeId] || []
-      const tileCount = activeSlots.length
+      const hasLingeringExit = batch.viaductVariant === 'curveExit' && st.lingeringCurveExit !== null
+      const tileCount = activeSlots.length + (hasLingeringExit ? 1 : 0)
 
       mesh.count = tileCount
       const catVisible =
@@ -512,7 +514,7 @@ export const EnvironmentModel = memo(function EnvironmentModel({
       if (tileCount === 0) continue
 
       const dst = mesh.instanceMatrix.array
-      for (let sIdx = 0; sIdx < tileCount; sIdx += 1) {
+      for (let sIdx = 0; sIdx < activeSlots.length; sIdx += 1) {
         const slotK = activeSlots[sIdx]
         const dy = st.relYCenter[slotK]
         const dz = SLOT_OFFSET_INDEX[slotK] * tileLength
@@ -535,6 +537,26 @@ export const EnvironmentModel = memo(function EnvironmentModel({
         dst[mOff + 14] = dz
         dst[mOff + 15] = 1
       }
+      if (hasLingeringExit) {
+        const le = st.lingeringCurveExit
+        const mOff = activeSlots.length * 16
+        dst[mOff] = 1
+        dst[mOff + 1] = 0
+        dst[mOff + 2] = 0
+        dst[mOff + 3] = 0
+        dst[mOff + 4] = 0
+        dst[mOff + 5] = 1
+        dst[mOff + 6] = 0
+        dst[mOff + 7] = 0
+        dst[mOff + 8] = 0
+        dst[mOff + 9] = 0
+        dst[mOff + 10] = 1
+        dst[mOff + 11] = 0
+        dst[mOff + 12] = 0
+        dst[mOff + 13] = le.relY
+        dst[mOff + 14] = le.offsetIndex * tileLength
+        dst[mOff + 15] = 1
+      }
       mesh.instanceMatrix.needsUpdate = true
     }
   }, [allBatches, autoCycleBiomes, showBuildings, showTrafficLights])
@@ -553,6 +575,7 @@ export const EnvironmentModel = memo(function EnvironmentModel({
 
     if (biomeCommand.type === 'immediate') {
       st.scrollOffset = 0
+      st.lingeringCurveExit = null
       st.crossingsBySeamId.clear()
       st.canalsByTileId.clear()
       for (let k = 0; k < TILE_SLOT_COUNT; k += 1) {
@@ -669,7 +692,20 @@ export const EnvironmentModel = memo(function EnvironmentModel({
       let recycled = false
       while (st.scrollOffset >= tileLength) {
         st.scrollOffset -= tileLength
-        st.prevRecycledBiome = st.slots[0]
+        const retiringSlot0Biome = st.slots[0]
+        const retiringSlot0Mode = st.slotMetroModes[0]
+        const retiringSlot0DeltaY = st.slotSlopes[0] * tileLength
+        if (st.lingeringCurveExit) {
+          st.lingeringCurveExit.offsetIndex -= 1
+          st.lingeringCurveExit.relY -= retiringSlot0DeltaY
+          if (st.lingeringCurveExit.offsetIndex < -4) {
+            st.lingeringCurveExit = null
+          }
+        }
+        if (retiringSlot0Biome === 'metro' && retiringSlot0Mode === 'curveExit') {
+          st.lingeringCurveExit = { offsetIndex: -3, relY: 0 }
+        }
+        st.prevRecycledBiome = retiringSlot0Biome
         const retiredId = st.slotIds[0]
         st.crossingsBySeamId.delete(retiredId)
         st.canalsByTileId.delete(retiredId)
@@ -836,7 +872,28 @@ export const EnvironmentModel = memo(function EnvironmentModel({
         }
       }
 
+      const hasMainMetro = hasMetro
+      if (st.lingeringCurveExit) {
+        const le = st.lingeringCurveExit
+        const lZBack = (le.offsetIndex - 0.5) * tileLength - st.scrollOffset
+        const lYBack = le.relY - anchorY
+        const lExtFront = lZBack + METRO_CURVE_TAIL_T * tileLength
+        prof.lingeringMetroExit = { zBack: lZBack, yBack: lYBack }
+        if (!hasMetro) {
+          hasMetro = true
+          metroDeckY = lYBack + METRO_TRACK_RAIL_Y
+          metroMinZ = lZBack
+          metroMaxZ = lExtFront
+        } else {
+          if (lZBack < metroMinZ) metroMinZ = lZBack
+          if (lExtFront > metroMaxZ) metroMaxZ = lExtFront
+        }
+      } else {
+        prof.lingeringMetroExit = null
+      }
+
       prof.hasMetro = hasMetro
+      prof.metroLingerOnly = hasMetro && !hasMainMetro
       prof.metroRunMinZ = hasMetro ? metroMinZ : 0
       prof.metroRunMaxZ = hasMetro ? metroMaxZ : 0
       prof.metroDeckY = metroDeckY

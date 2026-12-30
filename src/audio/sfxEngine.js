@@ -35,7 +35,8 @@ export class SfxEngine {
     this.samples = samples
     this.lastHornAt = 0
     this.lastPassByAt = 0
-    this.lastTrainHornAt = 0
+    this.lastGroundTrainHornAt = 0
+    this.lastMetroTrainHornAt = 0
     this.lastHoverAt = 0
   }
 
@@ -317,14 +318,21 @@ export class SfxEngine {
     if (!bypassCooldown && !this.channelReady('trainsEnabled')) return
     if (bypassCooldown && (!this.bus.unlocked || !this.bus.ctx || this.bus.config.audioEnabled === false)) return
     const nowMs = performance.now()
-    if (!bypassCooldown && nowMs - this.lastTrainHornAt < 4500) return
-    this.lastTrainHornAt = nowMs
+    if (!bypassCooldown) {
+      if (isOverhead) {
+        if (nowMs - this.lastMetroTrainHornAt < 3500) return
+        this.lastMetroTrainHornAt = nowMs
+      } else {
+        if (nowMs - this.lastGroundTrainHornAt < 4500) return
+        this.lastGroundTrainHornAt = nowMs
+      }
+    }
 
     this.playKey(isOverhead ? 'sfx_train_horn_metro' : 'sfx_train_horn_ground', {
-      vol: isOverhead ? 0.36 : 0.56,
+      vol: isOverhead ? 0.48 : 0.56,
       pan,
       rate: 0.98 + Math.random() * 0.04,
-      reverb: 0.26,
+      reverb: 0.24,
     })
   }
 

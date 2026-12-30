@@ -192,7 +192,7 @@ export function MetroTrainSystem({
     dir: -1, // -1: rushing overhead from +Z toward Santa; +1: overtaking from behind toward +Z
     leadZ: 0,
     trackSpeed: 21.0,
-    cooldown: 0.45,
+    cooldown: 0.25,
     nextDir: -1,
     hornPlayed: false,
     carPos: Array.from({ length: CAR_COUNT }, () => ({ x: 0, y: 0, z: 0, vis: false })),
@@ -212,7 +212,7 @@ export function MetroTrainSystem({
       root.visible = false
       st.active = false
       st.hasBeenVisible = false
-      st.cooldown = 0.35
+      st.cooldown = 0.2
       soundEngine.updateSpatialAmbience({ metroTrainProx: 0 })
       return
     }
@@ -221,21 +221,26 @@ export function MetroTrainSystem({
     const liveSpd = liveTelemetryRef?.current ? liveTelemetryRef.current.cartSpeed : cartSpeed
     const worldScroll = scrolling && playing ? Math.max(0, liveSpd) * dt : 0
 
-    // 1. Dispatch a passing 6-car Christmas Metro Train cleanly whenever Metro track is visible!
+    // 1. Dispatch a passing 6-car Christmas Metro Train cleanly whenever active Metro track is present!
     if (!st.active) {
       root.visible = false
-      if (playing) {
+      if (playing && !prof.metroLingerOnly) {
         st.cooldown -= dt
         if (st.cooldown <= 0) {
           const dir = st.nextDir
           st.nextDir = -dir
           st.dir = dir
-          st.trackSpeed = dir < 0 ? 19.5 + Math.random() * 4.0 : 22.0 + Math.random() * 4.0
-          // Keep spawn cleanly inside the live viaduct range AND well past the 68m fog horizon!
-          const minZ = Math.max(prof.metroRunMinZ + 4.0, -86)
-          const maxZ = Math.min(prof.metroRunMaxZ - 4.0, 86)
+          // Ensure overtaking (`dir > 0`) trains ALWAYS keep a brisk relative speed (`>= 18 m/s`) past Santa
+          // so every Metro visit gets a reliable, exciting overhead train pass + roar & horn!
+          st.trackSpeed =
+            dir < 0
+              ? 19.5 + Math.random() * 4.0
+              : Math.max(24.0, liveSpd + 18.0) + Math.random() * 3.5
+          // Spawn just outside the visible fog/screen edges so the train arrives swiftly without popping in
+          const minZ = Math.max(prof.metroRunMinZ + 4.0, -68)
+          const maxZ = Math.min(prof.metroRunMaxZ - 4.0, 62)
           if (maxZ - minZ < 24) {
-            st.cooldown = 0.4
+            st.cooldown = 0.35
             return
           }
           st.leadZ = dir < 0 ? maxZ : minZ
@@ -339,18 +344,16 @@ export function MetroTrainSystem({
           nearestX = cp.x
         }
       }
-      const mProx = nearestDist < 42 ? 1.0 - THREE.MathUtils.smoothstep(nearestDist, 5, 42) : 0
+      const mProx = nearestDist < 54 ? 1.0 - THREE.MathUtils.smoothstep(nearestDist, 4, 54) : 0
       const mPan = THREE.MathUtils.clamp(nearestX / 16.0, -0.75, 0.35)
       soundEngine.updateSpatialAmbience({
         metroTrainProx: mProx,
         metroTrainPan: mPan,
         metroTrainSpeed: st.trackSpeed,
       })
-      if (!st.hornPlayed && playing && Math.abs(st.leadZ) < 24) {
+      if (!st.hornPlayed && playing && nearestDist < 30) {
         st.hornPlayed = true
-        if (Math.random() < 0.55) {
-          soundEngine.playTrainHorn(mPan, true)
-        }
+        soundEngine.playTrainHorn(mPan, true)
       }
     } else {
       soundEngine.updateSpatialAmbience({ metroTrainProx: 0 })
@@ -366,7 +369,7 @@ export function MetroTrainSystem({
     if (pastEnd && dt > 0) {
       st.active = false
       st.hasBeenVisible = false
-      st.cooldown = 2.4 + Math.random() * 2.2
+      st.cooldown = 1.6 + Math.random() * 1.4
     }
   })
 

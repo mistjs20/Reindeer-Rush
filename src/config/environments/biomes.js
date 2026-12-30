@@ -197,6 +197,7 @@ export function createRoadProfile() {
     metroRunMinZ: 0,
     metroRunMaxZ: 0,
     metroDeckY: METRO_TRACK_RAIL_Y,
+    lingeringMetroExit: null,
     scrollOffset: 0,
     anchorY: 0,
     slotsVersion: 0,
@@ -414,7 +415,18 @@ export function sampleMetroTrackAtZ(profile, z, out) {
       lastMetroIdx = i
     }
   }
-  if (firstMetroIdx === -1) return out
+  if (firstMetroIdx === -1) {
+    const linger = profile.lingeringMetroExit
+    if (linger && z >= linger.zBack) {
+      const t = (z - linger.zBack) / SHARED_TILE_LENGTH
+      out.x = METRO_TRACK_BASE_X + METRO_CURVE_SWEEP_X * metroCurveSweepF(t)
+      out.y = linger.yBack + METRO_TRACK_RAIL_Y
+      out.dxdz = (METRO_CURVE_SWEEP_X * metroCurveSweepDf(t)) / SHARED_TILE_LENGTH
+      out.tailT = Math.max(0, t)
+      out.onTrack = t <= METRO_CURVE_TAIL_T
+    }
+    return out
+  }
 
   const firstSeg = segs[firstMetroIdx]
   const lastSeg = segs[lastMetroIdx]

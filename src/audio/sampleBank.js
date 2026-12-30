@@ -127,6 +127,9 @@ const TIER1_KEYS = [
   'sfx_horn_taxi',
   'sfx_horn_kei',
   'sfx_passby_car',
+  'amb_metro_train_loop',
+  'sfx_train_horn_metro',
+  'amb_train_rail_clack',
 ]
 
 const TIER1_SET = new Set(TIER1_KEYS)

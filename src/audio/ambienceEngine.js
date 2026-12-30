@@ -294,7 +294,7 @@ export class AmbienceEngine {
     // Overhead Elevated Metro train viaduct roar + subtle Doppler pitch shift
     if (b.metroTrain) {
       const mProx = Math.max(0, Math.min(1, st.metroTrainProx))
-      b.metroTrain.gain.setTargetAtTime(Math.max(0.0001, mProx * 0.4 * trainMul), now, 0.08)
+      b.metroTrain.gain.setTargetAtTime(Math.max(0.0001, mProx * 0.56 * trainMul), now, 0.08)
       const dopplerRate = 0.96 + mProx * 0.08
       b.metroTrain.src.playbackRate.setTargetAtTime(dopplerRate, now, 0.1)
       if (b.metroTrain.panner) {
