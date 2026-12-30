@@ -138,6 +138,22 @@ export const TRAIN_ROOF_HALF_Z = 1.04
 export const TRAIN_SIDE_HALF_Z = 0.78
 export const TRAIN_SIDE_HIT_MAX_Y = 1.9
 
+// Exact Overhead 3D Structure Jump Ceiling Clearances (measured from all 8 biome GLBs & Santa jump peak):
+// - Santa's jump/double-jump peak crown (coat + +0.131m root lift + -44 deg floating Hat_Tail pom-pom) = 2.14m;
+//   reserving 2.20m guarantees crisp daylight below every overhead structure with ZERO mesh overlap!
+// - Shrine:   Torii gates every 7.0m across all 3 lanes; lowest center fairy bulb = 3.90m (-0.08m slope lead = 3.82m) -> 1.62m cap
+// - City:     Overhanging Traffic Lights (|X|>=2.02m, 4.28m bottom) & Street Lamps (4.45m bottom) -> 2.08m cap across all 3 lanes (zero mid-air lane-shift pop!)
+// - River:    Lantern arches every 14.0m across all 3 lanes; lowest red Chochin lantern = 5.22m (-0.37m bloom/perspective buffer) -> 2.65m cap
+// - Bamboo, Metro, Park, Canal, Crossing: verified 100% open sky across all 3 lanes (|X| <= 4.20m)!
+export const SANTA_JUMP_HEAD_CLEARANCE = 2.2
+export const SHRINE_MAX_JUMP_Y = 1.62
+export const CITY_MAX_JUMP_Y = 2.08
+export const RIVER_MAX_JUMP_Y = 2.65
+
+const CEILING_OPEN_SKY = 5.5
+const CEILING_ENTRY_BLEND_Z = 3.4
+const CEILING_EXIT_HOLD_Z = 0.65
+
 // Exact elevated Metro viaduct constants (mirrored identically in `scripts/build-metro-blend.py`!)
 export const METRO_TRACK_BASE_X = -8.4
 export const METRO_TRACK_RAIL_Y = 4.8
@@ -332,6 +348,45 @@ export function sampleRoadProfile(profile, z, out) {
   out.slope = last.slope
   out.biomeId = last.biomeId
   return out
+}
+
+function getBiomeCeilingCap(biomeId) {
+  if (biomeId === 'shrine') return SHRINE_MAX_JUMP_Y
+  if (biomeId === 'city') return CITY_MAX_JUMP_Y
+  if (biomeId === 'river') return RIVER_MAX_JUMP_Y
+  return Infinity
+}
+
+/**
+ * Evaluate exact safe maximum jump height `jumpY` above local road surface at `z`
+ * across all active biome tiles with zero allocations (`O(6)` loop).
+ * Smoothly ramps down `CEILING_ENTRY_BLEND_Z` meters ahead of capped biomes (Shrine Torii gates,
+ * City overhanging Traffic Lights & Street Lamps, River Lantern Arches) so Santa NEVER overlaps
+ * any overhead 3D geometry during single jumps, double jumps, biome transitions, or mid-air lane shifts!
+ */
+export function sampleOverheadCeiling(profile, z) {
+  if (!profile || !profile.segments || profile.segments.length === 0) {
+    return Infinity
+  }
+
+  let minCap = Infinity
+  const segs = profile.segments
+  for (let i = 0; i < segs.length; i += 1) {
+    const seg = segs[i]
+    const segCap = getBiomeCeilingCap(seg.biomeId)
+    if (segCap === Infinity) continue
+
+    if (z >= seg.zBack && z <= seg.zFront + CEILING_EXIT_HOLD_Z) {
+      if (segCap < minCap) minCap = segCap
+    } else if (z >= seg.zBack - CEILING_ENTRY_BLEND_Z && z < seg.zBack) {
+      const u = (z - (seg.zBack - CEILING_ENTRY_BLEND_Z)) / CEILING_ENTRY_BLEND_Z
+      const s = u * u * (3 - 2 * u)
+      const blended = CEILING_OPEN_SKY + (segCap - CEILING_OPEN_SKY) * s
+      if (blended < minCap) minCap = blended
+    }
+  }
+
+  return minCap
 }
 
 /**

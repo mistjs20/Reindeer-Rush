@@ -9,6 +9,7 @@ import {
   CANAL_WATER_Y,
   getCanalRuntime,
   getCrossingRuntime,
+  sampleOverheadCeiling,
   sampleRoadProfile,
   SHARED_ROAD_HALF_WIDTH,
   TRAIN_ROOF_HALF_Z,
@@ -44,6 +45,31 @@ const CANAL_SPLASH_Y = CANAL_WATER_Y + 0.22 // -0.73m relative to road bank
 const CANAL_WATER_RESCUE_VY = 10.6
 const JUMP_CLIP_SPEED = 1.28
 const DOUBLE_JUMP_CLIP_SPEED = 1.16
+const LAUNCH_CEILING_LOOKAHEAD_Z = 2.6
+
+/**
+ * Compute launch vertical velocity & gravity scale so a jump under an overhead 3D ceiling
+ * caps cleanly at `ceilingY` while preserving the EXACT SAME total airborne duration and
+ * horizontal jump distance (`0%` distance loss, smooth natural parabolic arc, zero flat hover!).
+ */
+function solveDistancePreservingJump(y0, v0, gAbs, ceilingY) {
+  const hUncapped = y0 + (v0 * v0) / (2 * gAbs)
+  const tUp = v0 / gAbs
+  const tDown = Math.sqrt((2 * Math.max(0.05, hUncapped)) / gAbs)
+  const tTotal = tUp + tDown
+
+  if (ceilingY === Infinity || hUncapped <= ceilingY) {
+    return { velY: v0, gravityScale: 1.0, airDuration: tTotal }
+  }
+
+  const peakY = Math.max(y0, ceilingY)
+  const rise = Math.max(0, peakY - y0)
+  const sumSqrt = Math.sqrt(2 * rise) + Math.sqrt(2 * Math.max(0.05, peakY))
+  const gEff = (sumSqrt * sumSqrt) / (tTotal * tTotal)
+  const gravityScale = THREE.MathUtils.clamp(gEff / gAbs, 0.12, 1.0)
+  const velY = Math.sqrt(2 * (gAbs * gravityScale) * rise)
+  return { velY, gravityScale, airDuration: tTotal }
+}
 
 function startSantaClip(action, isOneShot, rate) {
   action.reset()
@@ -265,6 +291,8 @@ export function SantaModel({
     slopePitchSmooth: 0,
     jumpY: 0,
     velY: 0,
+    gravityScale: 1.0,
+    remainingAirTime: 0,
     jumpCount: 0,
     airTime: 0,
     grounded: true,
@@ -359,6 +387,8 @@ export function SantaModel({
       p.slopePitchSmooth = 0
       p.jumpY = 0
       p.velY = 0
+      p.gravityScale = 1.0
+      p.remainingAirTime = 0
       p.jumpCount = 0
       p.airTime = 0
       p.grounded = true
@@ -407,6 +437,8 @@ export function SantaModel({
       p.slopePitchSmooth = 0
       p.jumpY = 0
       p.velY = 0
+      p.gravityScale = 1.0
+      p.remainingAirTime = 0
       p.jumpCount = 0
       p.airTime = 0
       p.grounded = true
@@ -477,6 +509,10 @@ export function SantaModel({
       const effV1 = JUMP_V1 * jumpK
       const effV2 = JUMP_V2 * jumpK
       const effGravity = JUMP_GRAVITY * jumpK * jumpK
+      const effGravityAbs = -effGravity
+      const prof = roadProfileRef?.current || null
+      // Continuous overhead ceiling lookup (cubic-smooth ramp ahead of capped biomes — zero allocations!)
+      const liveCeilingY = prof ? sampleOverheadCeiling(prof, baseZ) : Infinity
 
       // 2. Real physics-driven diagonal steering + subtle acceleration-driven micro-bank!
       //    `Santa_Run` keeps its exact constant 1.0x stride & arm swing with ZERO speed-up or slowdown,
@@ -626,6 +662,8 @@ export function SantaModel({
         } else if (matchedBoat) {
           p.jumpY = supportY
           p.velY = 0
+          p.gravityScale = 1.0
+          p.remainingAirTime = 0
           p.onBoat = true
           p.onTrain = false
           p.coyoteTimer = COYOTE_TIME
@@ -637,6 +675,8 @@ export function SantaModel({
         } else if (matchedTrain) {
           p.jumpY = supportY
           p.velY = 0
+          p.gravityScale = 1.0
+          p.remainingAirTime = 0
           p.onBoat = false
           p.onTrain = true
           p.activeBoatKey = null
@@ -646,10 +686,14 @@ export function SantaModel({
           p.grounded = false
           p.onTrain = false
           p.velY = 0
+          p.gravityScale = 1.0
+          p.remainingAirTime = 0
           p.coyoteTimer = COYOTE_TIME
         } else {
           p.jumpY = 0
           p.velY = 0
+          p.gravityScale = 1.0
+          p.remainingAirTime = 0
           p.onBoat = false
           p.onTrain = false
           p.activeBoatKey = null
@@ -682,11 +726,18 @@ export function SantaModel({
           p.activeBoatKey = null
           p.jumpCount = 1
           p.airTime = 0
-          p.velY = effV1
+          const aheadCeiling = prof
+            ? Math.min(liveCeilingY, sampleOverheadCeiling(prof, baseZ + LAUNCH_CEILING_LOOKAHEAD_Z))
+            : Infinity
+          const launch = solveDistancePreservingJump(p.jumpY, effV1, effGravityAbs, aheadCeiling)
+          p.velY = launch.velY
+          p.gravityScale = launch.gravityScale
+          p.remainingAirTime = launch.airDuration
           p.jumpBurstSeq += 1
           enterJumpAnim(false)
         } else if (jumpQueueRef.current > 0 && p.jumpCount <= 1 && p.airTime >= DOUBLE_JUMP_MIN_AIR_TIME) {
-          // Mid-air Double Jump boost (soars effortlessly over or onto the 2.16m commuter train roof!)
+          // Mid-air Double Jump boost (soars effortlessly over or onto the 2.16m commuter train roof,
+          // while smoothly capping height under Shrine Torii gates, City signals & River lantern arches!)
           jumpQueueRef.current = 0
           jumpBufferRef.current = 0
           fastFallQueuedRef.current = false
@@ -695,7 +746,13 @@ export function SantaModel({
           p.onTrain = false
           p.activeBoatKey = null
           p.jumpCount = 2
-          p.velY = effV2
+          const aheadCeiling = prof
+            ? Math.min(liveCeilingY, sampleOverheadCeiling(prof, baseZ + LAUNCH_CEILING_LOOKAHEAD_Z))
+            : Infinity
+          const launch = solveDistancePreservingJump(p.jumpY, effV2, effGravityAbs, aheadCeiling)
+          p.velY = launch.velY
+          p.gravityScale = launch.gravityScale
+          p.remainingAirTime = launch.airDuration
           p.doubleJumpBurstSeq += 1
           enterJumpAnim(true)
         }
@@ -705,6 +762,8 @@ export function SantaModel({
       if (fastFallQueuedRef.current) {
         fastFallQueuedRef.current = false
         if (!p.grounded) {
+          p.gravityScale = 1.0
+          p.remainingAirTime = 0
           p.velY = Math.min(p.velY, FAST_FALL_VY * jumpK)
         }
       }
@@ -712,8 +771,25 @@ export function SantaModel({
       // Step vertical jump / gravity & detect landing onto Bank, Drifting Boat, or Open River Water!
       if (!p.grounded) {
         const prevJumpY = p.jumpY
-        p.velY += effGravity * dt
+        if (p.remainingAirTime > 0) {
+          p.remainingAirTime = Math.max(0, p.remainingAirTime - dt)
+        }
+        p.velY += effGravity * p.gravityScale * dt
         p.jumpY += p.velY * dt
+
+        // Continuous overhead 3D safety ceiling guard: guarantees ZERO overlap even when Santa jumps
+        // in an uncapped zone (e.g. City center lane or Crossing) and enters a capped zone mid-air!
+        if (liveCeilingY !== Infinity && p.jumpY > liveCeilingY) {
+          const wasAscending = p.velY > 0
+          p.jumpY = liveCeilingY
+          if (wasAscending) {
+            p.velY = 0
+          }
+          if (p.remainingAirTime > 0.08 && p.velY >= -0.25) {
+            const gNeeded = (2 * Math.max(0.05, liveCeilingY)) / (p.remainingAirTime * p.remainingAirTime)
+            p.gravityScale = THREE.MathUtils.clamp(gNeeded / effGravityAbs, 0.14, 1.0)
+          }
+        }
 
         // Hold final airborne landing-prep pose gently if hang time exceeds clip duration
         const liveJumpAct = activeJumpClipRef.current
@@ -730,6 +806,8 @@ export function SantaModel({
           if (p.velY <= 0 && p.jumpY <= supportY + 0.08 && prevJumpY >= supportY - 0.52) {
             p.jumpY = supportY
             p.velY = 0
+            p.gravityScale = 1.0
+            p.remainingAirTime = 0
             p.jumpCount = 0
             p.grounded = true
             p.onBoat = true
@@ -749,6 +827,8 @@ export function SantaModel({
           if (p.velY <= 0 && p.jumpY <= supportY + 0.1 && prevJumpY >= TRAIN_SIDE_HIT_MAX_Y - 0.04) {
             p.jumpY = supportY
             p.velY = 0
+            p.gravityScale = 1.0
+            p.remainingAirTime = 0
             p.jumpCount = 0
             p.grounded = true
             p.onBoat = false
@@ -764,6 +844,8 @@ export function SantaModel({
           if (p.jumpY <= CANAL_SPLASH_Y) {
             p.jumpY = CANAL_SPLASH_Y + 0.04
             p.velY = CANAL_WATER_RESCUE_VY * jumpK
+            p.gravityScale = 1.0
+            p.remainingAirTime = 0
             p.jumpCount = 1
             p.grounded = false
             p.onBoat = false
@@ -787,6 +869,8 @@ export function SantaModel({
           // Solid road / far snow bank landing (includes forgiving bank-edge mantle!)
           p.jumpY = 0
           p.velY = 0
+          p.gravityScale = 1.0
+          p.remainingAirTime = 0
           p.jumpCount = 0
           p.grounded = true
           p.onBoat = false
