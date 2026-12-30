@@ -1429,6 +1429,7 @@ export function ModelShowcaseScene({
     jumpY: 0,
     jumpCount: 0,
     onBoat: false,
+    onTrain: false,
     overWater: false,
     supportY: 0,
     invulnerable: false,

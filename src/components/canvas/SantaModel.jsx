@@ -8,8 +8,11 @@ import {
   CANAL_HALF_WIDTH,
   CANAL_WATER_Y,
   getCanalRuntime,
+  getCrossingRuntime,
   sampleRoadProfile,
   SHARED_ROAD_HALF_WIDTH,
+  TRAIN_ROOF_HALF_Z,
+  TRAIN_SIDE_HIT_MAX_Y,
 } from '../../config/environments/biomes'
 import { applyToonMaterials } from '../../utils/toonMaterial'
 import { soundEngine } from '../../utils/soundEngine'
@@ -25,21 +28,22 @@ const LANE_GLIDE_DURATION = 0.24
 const HIT_RECOIL_DURATION = 0.62
 const HIT_IFRAMES_DURATION = 1.15
 
-// Arcade Single-Jump + Mid-Air Double-Jump physics calibration:
-// - Single Jump (Space x1): V1 = 9.40 m/s, G = -26.0 m/s² -> exact 1.70m peak (clears cars/bikes/carts, below 2.04m train)
-// - Double Jump (Space x2 mid-air): V2 = 10.35 m/s -> boosts to 3.05–3.76m (cleanly clears 2.04m train!)
-// - Speed-normalized scaling (`V*k`, `G*k²`) preserves exact 1.70m peak while keeping horizontal boat-hop distance consistent!
-const JUMP_GRAVITY = -26.0
-const JUMP_V1 = 9.4
-const JUMP_V2 = 10.35
-const FAST_FALL_VY = -18.5
-const COYOTE_TIME = 0.13
-const JUMP_BUFFER_TIME = 0.16
-const DOUBLE_JUMP_MIN_AIR_TIME = 0.065
+// Generous Arcade Single-Jump + Mid-Air Double-Jump physics calibration:
+// - Single Jump (Space x1): V1 = 8.75 m/s, G = -21.5 m/s² -> 1.78m peak, longer hang time (~5.1–6.3m span)
+//   for effortless car vaults & canal boat landings, while staying below the 2.16m commuter train roof!
+// - Double Jump (Space x2 mid-air): V2 = 10.65 m/s -> soars to 3.68–4.45m (~7.5–10m+ span!), easily
+//   clearing the entire train OR letting Santa land & run across the 2.16m train roof and jump right off!
+const JUMP_GRAVITY = -21.5
+const JUMP_V1 = 8.75
+const JUMP_V2 = 10.65
+const FAST_FALL_VY = -19.5
+const COYOTE_TIME = 0.14
+const JUMP_BUFFER_TIME = 0.18
+const DOUBLE_JUMP_MIN_AIR_TIME = 0.06
 const CANAL_SPLASH_Y = CANAL_WATER_Y + 0.22 // -0.73m relative to road bank
 const CANAL_WATER_RESCUE_VY = 10.6
-const JUMP_CLIP_SPEED = 1.48
-const DOUBLE_JUMP_CLIP_SPEED = 1.32
+const JUMP_CLIP_SPEED = 1.28
+const DOUBLE_JUMP_CLIP_SPEED = 1.16
 
 function startSantaClip(action, isOneShot, rate) {
   action.reset()
@@ -265,6 +269,7 @@ export function SantaModel({
     airTime: 0,
     grounded: true,
     onBoat: false,
+    onTrain: false,
     overWater: false,
     supportY: 0,
     activeBoatKey: null,
@@ -358,6 +363,7 @@ export function SantaModel({
       p.airTime = 0
       p.grounded = true
       p.onBoat = false
+      p.onTrain = false
       p.overWater = false
       p.supportY = 0
 
@@ -379,6 +385,7 @@ export function SantaModel({
         out.jumpY = 0
         out.jumpCount = 0
         out.onBoat = false
+        out.onTrain = false
         out.overWater = false
         out.supportY = 0
         out.invulnerable = true
@@ -404,6 +411,7 @@ export function SantaModel({
       p.airTime = 0
       p.grounded = true
       p.onBoat = false
+      p.onTrain = false
       p.overWater = false
       p.supportY = 0
       p.activeBoatKey = null
@@ -463,9 +471,9 @@ export function SantaModel({
         p.velX = 0
       }
 
-      // Speed-normalized jump time scale (`V*k`, `G*k²`) keeps peak height exact (1.70m / ~3.5m)
-      // while preventing high-speed overshooting or low-speed undershooting on canal boats up to 16+ m/s!
-      const jumpK = THREE.MathUtils.clamp(0.62 * (liveSpeed / 6.0) + 0.38, 0.78, 1.82)
+      // Speed-normalized jump time scale (`V*k`, `G*k²`) preserves exact 1.78m / ~3.68m peaks
+      // while extending horizontal reach smoothly across cars, canal boats & crossing trains up to 16+ m/s!
+      const jumpK = THREE.MathUtils.clamp(0.5 * (liveSpeed / 6.0) + 0.5, 0.78, 1.55)
       const effV1 = JUMP_V1 * jumpK
       const effV2 = JUMP_V2 * jumpK
       const effGravity = JUMP_GRAVITY * jumpK * jumpK
@@ -492,10 +500,11 @@ export function SantaModel({
         p.waterSplashCooldown = Math.max(0, p.waterSplashCooldown - dt)
       }
 
-      // Evaluate current ground / drifting boat / open river water support beneath Santa!
+      // Evaluate current ground / drifting boat / passing train roof / open river water support beneath Santa!
       let activeCanal = null
       let activeCanalRuntime = null
       let matchedBoat = null
+      let matchedTrain = null
       let overOpenWater = false
       let supportY = 0
 
@@ -510,9 +519,9 @@ export function SantaModel({
             activeCanalRuntime = getCanalRuntime(cn.id)
             const boats = activeCanalRuntime?.liveBoats
             if (boats) {
-              // Extra generous lateral landing tolerance (+0.18m) while already standing or descending onto boat
-              const padX = p.onBoat ? 0.24 : 0.16
-              const padZ = p.onBoat ? 0.22 : 0.14
+              // Extra generous lateral landing tolerance while already standing or descending onto boat
+              const padX = p.onBoat ? 0.28 : 0.22
+              const padZ = p.onBoat ? 0.26 : 0.22
               for (let bi = 0; bi < boats.length; bi += 1) {
                 const b = boats[bi]
                 if (
@@ -526,11 +535,34 @@ export function SantaModel({
             }
             if (matchedBoat) {
               // Conform Santa's boots cleanly to the gentle 12° gabled Yakatabune roof slope!
-              const roofSlopeDrop = Math.min(0.20, Math.abs(baseZ - matchedBoat.z) * 0.125)
+              const roofSlopeDrop = Math.min(0.2, Math.abs(baseZ - matchedBoat.z) * 0.125)
               supportY = matchedBoat.localDeckY - roofSlopeDrop
             } else {
               overOpenWater = true
               supportY = CANAL_SPLASH_Y
+            }
+            break
+          }
+        }
+      }
+
+      // Check runnable passing Commuter Train roof (ONLY when already on roof OR airborne above side-impact lip!)
+      const crossings = roadProfileRef?.current?.crossings
+      if (enableLaneControl && !matchedBoat && !overOpenWater && crossings && crossings.length > 0) {
+        for (let ci = 0; ci < crossings.length; ci += 1) {
+          const c = crossings[ci]
+          if (!c.closed) continue
+          const cRt = getCrossingRuntime(c.id)
+          if (!cRt || !cRt.active) continue
+          const padZ = p.onTrain ? 0.18 : 0.12
+          if (
+            Math.abs(baseZ - c.z) <= TRAIN_ROOF_HALF_Z + padZ &&
+            p.x >= cRt.minX &&
+            p.x <= cRt.maxX
+          ) {
+            if (p.onTrain || (!p.grounded && p.jumpY >= TRAIN_SIDE_HIT_MAX_Y - 0.04)) {
+              matchedTrain = cRt
+              supportY = cRt.roofY
             }
             break
           }
@@ -581,29 +613,45 @@ export function SantaModel({
         }
       }
 
-      // If Santa was running on a solid bank or boat and stepped off onto open water,
+      // If Santa was running on a solid bank, boat, or train roof and stepped off into open air/water,
       // start falling cleanly while keeping a crisp COYOTE_TIME window for Space!
       if (p.grounded) {
         p.airTime = 0
         if (overOpenWater) {
           p.grounded = false
           p.onBoat = false
+          p.onTrain = false
           p.activeBoatKey = null
           p.coyoteTimer = COYOTE_TIME
         } else if (matchedBoat) {
           p.jumpY = supportY
           p.velY = 0
           p.onBoat = true
+          p.onTrain = false
           p.coyoteTimer = COYOTE_TIME
           const bKey = `${activeCanal.id}_${matchedBoat.id}`
           if (p.activeBoatKey !== bKey) {
             p.activeBoatKey = bKey
             if (matchedBoat.triggerHop) matchedBoat.triggerHop(p.x, baseZ)
           }
+        } else if (matchedTrain) {
+          p.jumpY = supportY
+          p.velY = 0
+          p.onBoat = false
+          p.onTrain = true
+          p.activeBoatKey = null
+          p.coyoteTimer = COYOTE_TIME
+        } else if (p.onTrain) {
+          // Santa just ran off the far edge of the train roof -> smoothly drop back to the road with coyote jump!
+          p.grounded = false
+          p.onTrain = false
+          p.velY = 0
+          p.coyoteTimer = COYOTE_TIME
         } else {
           p.jumpY = 0
           p.velY = 0
           p.onBoat = false
+          p.onTrain = false
           p.activeBoatKey = null
           p.coyoteTimer = COYOTE_TIME
         }
@@ -615,7 +663,7 @@ export function SantaModel({
       }
 
       // Handle buffered Space / Tap jump input (supports instant single-tap jump, rapid mobile double-tap x2 jump,
-      // drifting boat hops, and coyote-time forgiveness — even on 25-30 FPS low-end phones!)
+      // drifting boat hops, train-roof leaps, and coyote-time forgiveness — even on 25-30 FPS low-end phones!)
       if (jumpBufferRef.current > 0 && jumpQueueRef.current > 0) {
         jumpBufferRef.current = Math.max(0, jumpBufferRef.current - dt)
         if (jumpBufferRef.current <= 0) {
@@ -623,13 +671,14 @@ export function SantaModel({
         }
 
         if (jumpQueueRef.current > 0 && (p.grounded || (p.jumpCount === 0 && p.coyoteTimer > 0))) {
-          // Single Jump #1 (from bank OR fresh Hop #2 right off a glowing river boat!)
+          // Single Jump #1 (from road, glowing river boat, OR right off top of a passing commuter train roof!)
           jumpQueueRef.current = Math.max(0, jumpQueueRef.current - 1)
           jumpBufferRef.current = jumpQueueRef.current > 0 ? JUMP_BUFFER_TIME : 0
           fastFallQueuedRef.current = false
           p.coyoteTimer = 0
           p.grounded = false
           p.onBoat = false
+          p.onTrain = false
           p.activeBoatKey = null
           p.jumpCount = 1
           p.airTime = 0
@@ -637,12 +686,13 @@ export function SantaModel({
           p.jumpBurstSeq += 1
           enterJumpAnim(false)
         } else if (jumpQueueRef.current > 0 && p.jumpCount <= 1 && p.airTime >= DOUBLE_JUMP_MIN_AIR_TIME) {
-          // Mid-air Double Jump boost (clears the 2.04m commuter train or rescues a tight river jump!)
+          // Mid-air Double Jump boost (soars effortlessly over or onto the 2.16m commuter train roof!)
           jumpQueueRef.current = 0
           jumpBufferRef.current = 0
           fastFallQueuedRef.current = false
           p.grounded = false
           p.onBoat = false
+          p.onTrain = false
           p.activeBoatKey = null
           p.jumpCount = 2
           p.velY = effV2
@@ -683,6 +733,7 @@ export function SantaModel({
             p.jumpCount = 0
             p.grounded = true
             p.onBoat = true
+            p.onTrain = false
             p.coyoteTimer = COYOTE_TIME
             p.jumpBurstSeq += 1
             const bKey = `${activeCanal.id}_${matchedBoat.id}`
@@ -690,6 +741,22 @@ export function SantaModel({
             if (matchedBoat.triggerHop) {
               matchedBoat.triggerHop(p.x, baseZ)
             }
+            resumeRunAnim()
+          }
+        } else if (matchedTrain) {
+          // Land solidly on top of the moving commuter train roof (resets jumpCount so Santa can run
+          // right across the train roof OR launch another jump straight off the roof!)
+          if (p.velY <= 0 && p.jumpY <= supportY + 0.1 && prevJumpY >= TRAIN_SIDE_HIT_MAX_Y - 0.04) {
+            p.jumpY = supportY
+            p.velY = 0
+            p.jumpCount = 0
+            p.grounded = true
+            p.onBoat = false
+            p.onTrain = true
+            p.activeBoatKey = null
+            p.coyoteTimer = COYOTE_TIME
+            p.jumpBurstSeq += 1
+            soundEngine.playLand(true)
             resumeRunAnim()
           }
         } else if (overOpenWater) {
@@ -723,6 +790,7 @@ export function SantaModel({
           p.jumpCount = 0
           p.grounded = true
           p.onBoat = false
+          p.onTrain = false
           p.activeBoatKey = null
           p.coyoteTimer = COYOTE_TIME
           p.jumpBurstSeq += 1
@@ -740,17 +808,19 @@ export function SantaModel({
         onBoatStateChange(p.onBoat)
       }
 
-      // 5. Rhythmic surface-aware running footsteps while grounded (snow / boat deck / stone shrine / bridge)
+      // 5. Rhythmic surface-aware running footsteps while grounded (snow / boat / train roof / shrine / bridge)
       if (p.grounded && enableLaneControl && !invincible && hitTimerRef.current <= 0) {
         p.stepTimer -= dt
         if (p.stepTimer <= 0) {
           const surface = p.onBoat
             ? 'boat'
-            : p.roadSample.biomeId === 'shrine'
-              ? 'shrine'
-              : p.roadSample.biomeId === 'river'
-                ? 'bridge'
-                : 'snow'
+            : p.onTrain
+              ? 'bridge'
+              : p.roadSample.biomeId === 'shrine'
+                ? 'shrine'
+                : p.roadSample.biomeId === 'river'
+                  ? 'bridge'
+                  : 'snow'
           soundEngine.playFootstep(surface)
           p.stepTimer = THREE.MathUtils.clamp(1.62 / Math.max(4.5, liveSpeed), 0.16, 0.34)
         }
@@ -799,6 +869,7 @@ export function SantaModel({
       out.jumpY = p.jumpY
       out.jumpCount = p.jumpCount
       out.onBoat = p.onBoat
+      out.onTrain = p.onTrain
       out.overWater = p.overWater
       out.supportY = p.supportY
       out.invulnerable = invincible || invulnTimerRef.current > 0

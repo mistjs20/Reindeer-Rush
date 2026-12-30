@@ -22,9 +22,9 @@ const SNOW_DENSITY_OPTIONS = {
 }
 
 const DIFFICULTY_OPTIONS = {
-  'Chill (5.6 → 9.8 m/s)': 'chill',
-  'Classic (6.6 → 12.6 m/s)': 'classic',
-  'Turbo (8.2 → 15.0 m/s)': 'turbo',
+  'Chill (5.6 → 9.2 m/s)': 'chill',
+  'Classic (6.4 → 11.4 m/s)': 'classic',
+  'Turbo (7.8 → 13.8 m/s)': 'turbo',
 }
 
 const LANE_NAMES = {

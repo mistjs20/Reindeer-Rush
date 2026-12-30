@@ -15,13 +15,14 @@ import {
 import { getToonMaterial } from '../../utils/toonMaterial'
 
 const CANAL_POOL_SIZE = 3
-// 7 monumental 16m Japanese Yakatabune houseboats spaced cleanly every 18.4m across X in [-64.4..+64.4].
-// Slow, serene 0.24 m/s river drift keeps the centerpiece houseboat spanning ALL 3 road lanes (-4.875..+4.875)
-// so Santa ALWAYS has solid snow-dusted timber roof to land on with zero empty-water traps!
+// 7 monumental 16m Japanese Yakatabune houseboats spaced every 16.8m across X in [-58.8..+58.8].
+// Phase-locked to Santa's road approach (`BOAT_PHASE_RATIO = 0.048` m of river drift per m of Z scroll)
+// so the boats glide serenely with the current while ALWAYS centering the centerpiece 16m houseboat
+// dead-on across ALL 3 playable road lanes (-4.875..+4.875) right as Santa jumps at ANY chase speed!
 const BOATS_PER_CANAL = 7
-const BOAT_SPACING_X = 18.4
-const BOAT_WRAP_HALF_X = (BOATS_PER_CANAL * BOAT_SPACING_X) * 0.5 // 64.4m
-const BOAT_DRIFT_SPEED = 0.24
+const BOAT_SPACING_X = 16.8
+const BOAT_WRAP_HALF_X = (BOATS_PER_CANAL * BOAT_SPACING_X) * 0.5 // 58.8m
+const BOAT_PHASE_RATIO = 0.048
 const MAX_TOTAL_BOATS = CANAL_POOL_SIZE * BOATS_PER_CANAL
 
 // 8 drifting snow-capped ice floes floating gracefully along the outer canal stone embankments
@@ -328,12 +329,8 @@ export function CanalBoatsSystem({
 
       let st = stateMap.get(cn.id)
       if (!st) {
-        // Align the centerpiece 16m Yakatabune so its gentle 0.24 m/s drift carries it squarely across
-        // ALL 3 playable road lanes (-4.875..+4.875m) right as Santa reaches the river crossing!
-        const etaSec = Math.max(0, (cn.z - santaZ) / 7.8)
-        const initialDrift = -cn.flowDir * Math.min(2.4, etaSec * BOAT_DRIFT_SPEED)
         st = {
-          driftOffset: initialDrift,
+          driftOffset: 0,
           dips: new Float32Array(BOATS_PER_CANAL),
           dipVels: new Float32Array(BOATS_PER_CANAL),
           rippleProgress: 1.0,
@@ -369,9 +366,10 @@ export function CanalBoatsSystem({
         stateMap.set(cn.id, st)
       }
 
-      if (dt > 0) {
-        st.driftOffset += cn.flowDir * BOAT_DRIFT_SPEED * dt
-      }
+      // Speed-invariant phase-locked serene river drift:
+      // At `cn.z === santaZ`, `driftOffset === 0.0` so the 16m centerpiece barge spans [-7.45m, +7.45m]
+      // across ALL 3 road lanes with zero empty-water gaps regardless of chase speed (2 -> 25 m/s)!
+      st.driftOffset = cn.flowDir * (santaZ - cn.z) * BOAT_PHASE_RATIO
 
       if (cn.z > santaZ - 4.8 && cn.z < cartZ + 22.0) {
         warningActive = true

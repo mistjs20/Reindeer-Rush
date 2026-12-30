@@ -4,9 +4,14 @@ import { useGLTF } from '@react-three/drei'
 import * as THREE from 'three'
 import { ASSETS, DRACO_DECODER_PATH } from '../../config/assets'
 import {
+  pruneCrossingRuntimes,
   pruneCrossingTrainPassed,
+  setCrossingRuntime,
   setCrossingTrainPassed,
   setLocalLightSlot,
+  TRAIN_ROOF_Y,
+  TRAIN_SIDE_HALF_Z,
+  TRAIN_SIDE_HIT_MAX_Y,
 } from '../../config/environments/biomes'
 import { applyToonMaterials } from '../../utils/toonMaterial'
 import { soundEngine } from '../../utils/soundEngine'
@@ -22,8 +27,12 @@ const TRAIN_CAR_COUNT = 6
 const TRAIN_GANGWAY_COUNT = TRAIN_CAR_COUNT - 1
 const TRAIN_CAR_SPACING = 7.42 * GROUND_TRAIN_SCALE // 5.342m -> ~32.2m full 6-car consist!
 const TRAIN_CAR_COLLIDE_HALF_X = 3.72 * GROUND_TRAIN_SCALE // 2.68m half-length per car
+const TRAIN_HALF_SPAN_X = ((TRAIN_CAR_COUNT - 1) * TRAIN_CAR_SPACING) * 0.5 // 13.356m from consist center to lead/rear axle
 const TRAIN_RAIL_TOP_Y = 0.088
-const TRAIN_CLEAR_HEIGHT = 1.92
+// Phase-locked train travel ratio (meters of train X travel per meter of road Z scroll):
+// Centers the 32.1m 6-car train dead-center over the 3-lane road right between Reindeer & Santa
+// so the ENTIRE road stays 100% blocked for BOTH Sleigh & Santa at ANY chase speed (2 -> 25 m/s)!
+const TRAIN_CROSS_RATIO = 1.15
 
 // Extended visibility horizons far beyond the 68m midnight fog wall so neither the crossing
 // hardware nor ANY of the 6 train cars EVER vanish prematurely in plain sight!
@@ -260,6 +269,7 @@ export function RailwayCrossingSystem({
         if (!liveIds.has(key)) stateMap.delete(key)
       }
       pruneCrossingTrainPassed(liveIds)
+      pruneCrossingRuntimes(liveIds)
     }
 
     let warningActive = false
@@ -288,12 +298,19 @@ export function RailwayCrossingSystem({
       if (!st) {
         st = {
           gateAngle: GATE_OPEN_ANGLE,
-          trainStarted: false,
           trainPassed: false,
           trainHeadX: 0,
           hornPlayed: false,
           santaHit: false,
           santaCleared: false,
+          runtime: {
+            id: c.id,
+            active: false,
+            minX: 0,
+            maxX: 0,
+            roofY: TRAIN_ROOF_Y,
+            z: c.z,
+          },
         }
         stateMap.set(c.id, st)
       }
@@ -338,6 +355,8 @@ export function RailwayCrossingSystem({
       const trainGrp = trainGroupRefs.current[sIdx]
       if (!c.closed) {
         if (trainGrp) trainGrp.visible = false
+        st.runtime.active = false
+        setCrossingRuntime(c.id, st.runtime)
         continue
       }
 
@@ -346,39 +365,39 @@ export function RailwayCrossingSystem({
         warningActive = true
       }
 
-      const trainSpeed = Math.max(8.8, speed * 1.48)
-
-      // Launch far out in the snowy horizon so the train NEVER pops into view on screen,
-      // while arriving right across the road at `headX ≈ +5.2m` as Reindeer+Cart jump!
-      const launchLeadZ = Math.max(24.0, speed * 3.85)
-      if (!st.trainStarted && c.z <= cartZ + launchLeadZ) {
-        st.trainStarted = true
-        const distRemaining = Math.max(5.5, c.z - cartZ)
-        const travelToCart = (distRemaining / speed) * trainSpeed
-        const startOffset = THREE.MathUtils.clamp(travelToCart - 5.2, 11.0, 48.0)
-        st.trainHeadX = -c.trainDir * startOffset
-      }
-
-      if (!st.trainStarted) {
-        if (trainGrp) trainGrp.visible = false
-        continue
-      }
-
-      if (dt > 0) {
-        st.trainHeadX += c.trainDir * trainSpeed * dt
-      }
+      // Speed-invariant phase-locked crossing kinematics:
+      //   - When crossing sits midway between Reindeer (`cartZ`) & Santa (`santaZ`), the 32.1m 6-car train
+      //     is centered dead-on `X = 0` (spanning [-16m, +16m] across the 9.75m road).
+      //   - Guarantees the train NEVER arrives early or leaves an empty road at ANY chase speed!
+      const midChaseZ = 0.5 * (cartZ + santaZ)
+      const trainSpeed = speed * TRAIN_CROSS_RATIO
+      const trainCenterX = c.trainDir * (midChaseZ - c.z) * TRAIN_CROSS_RATIO
+      st.trainHeadX = trainCenterX + c.trainDir * TRAIN_HALF_SPAN_X
 
       if (trainGrp) {
-        const tailX = st.trainHeadX - c.trainDir * (TRAIN_CAR_COUNT - 1) * TRAIN_CAR_SPACING
+        const tailX = trainCenterX - c.trainDir * TRAIN_HALF_SPAN_X
         if (!st.trainPassed && ((c.trainDir > 0 && tailX > 7.5) || (c.trainDir < 0 && tailX < -7.5))) {
           st.trainPassed = true
           setCrossingTrainPassed(c.id, true)
         }
-        // Keep the entire 6-car consist active all the way until its tail dissolves past ±82m fog!
-        const trainOnScreen =
+        // Keep the entire 6-car consist active smoothly from far horizon until its tail dissolves past ±82m fog!
+        const headEntered =
+          (c.trainDir > 0 && st.trainHeadX > -TRAIN_TRACK_MAX_X) ||
+          (c.trainDir < 0 && st.trainHeadX < TRAIN_TRACK_MAX_X)
+        const tailNotExited =
           (c.trainDir > 0 && tailX < TRAIN_TRACK_MAX_X) ||
           (c.trainDir < 0 && tailX > -TRAIN_TRACK_MAX_X)
+        const trainOnScreen = headEntered && tailNotExited
         trainGrp.visible = trainOnScreen
+
+        const minCarX = Math.min(st.trainHeadX, tailX)
+        const maxCarX = Math.max(st.trainHeadX, tailX)
+        st.runtime.active = trainOnScreen
+        st.runtime.minX = minCarX - TRAIN_CAR_COLLIDE_HALF_X
+        st.runtime.maxX = maxCarX + TRAIN_CAR_COLLIDE_HALF_X
+        st.runtime.roofY = TRAIN_ROOF_Y
+        st.runtime.z = c.z
+        setCrossingRuntime(c.id, st.runtime)
 
         if (trainOnScreen) {
           const glideY = Math.sin(blinkClockRef.current * 24.0) * 0.004
@@ -406,8 +425,6 @@ export function RailwayCrossingSystem({
           }
 
           // Track dynamic warm golden cabin/headlight illumination right where the train crosses the road
-          const minCarX = Math.min(st.trainHeadX, tailX)
-          const maxCarX = Math.max(st.trainHeadX, tailX)
           const roadNearestX = THREE.MathUtils.clamp(0, minCarX, maxCarX)
           const distToChase = Math.hypot(roadNearestX, c.z - (cartZ - 2.0))
 
@@ -421,7 +438,7 @@ export function RailwayCrossingSystem({
               trainSpeedAudio = trainSpeed
             }
           }
-          if (!st.hornPlayed && playing && Math.abs(st.trainHeadX) < 24 && Math.abs(c.z - cartZ) < 34) {
+          if (!st.hornPlayed && playing && Math.abs(st.trainHeadX) < 26 && Math.abs(c.z - cartZ) < 36) {
             st.hornPlayed = true
             soundEngine.playTrainHorn(THREE.MathUtils.clamp(st.trainHeadX / 24.0, -0.75, 0.75), false)
           }
@@ -432,20 +449,18 @@ export function RailwayCrossingSystem({
             trainLightIntensity = 4.2 * fade
           }
 
-          // 4. Santa vs. Passing Commuter Train collision (requires Double Jump >= 1.92m to clear!)
+          // 4. Santa vs. Passing Commuter Train — SIDE-IMPACT ONLY triggers Game Over!
+          //    Landing on the train roof (`santaPhys.onTrain` or descending at `>= TRAIN_SIDE_HIT_MAX_Y`)
+          //    lets Santa safely run across the train roof and jump right off it!
           if (santaPhys && !st.santaHit) {
             const dz = Math.abs(santaPhys.z - c.z)
-            if (dz < 1.05) {
-              let overlapsCar = false
-              for (let ci = 0; ci < TRAIN_CAR_COUNT; ci += 1) {
-                const carX = st.trainHeadX - c.trainDir * ci * TRAIN_CAR_SPACING
-                if (Math.abs(carX - santaPhys.x) < TRAIN_CAR_COLLIDE_HALF_X) {
-                  overlapsCar = true
-                  break
-                }
-              }
+            if (dz < TRAIN_SIDE_HALF_Z) {
+              const overlapsTrain =
+                santaPhys.x >= st.runtime.minX && santaPhys.x <= st.runtime.maxX
               const santaJumpY = santaPhys.jumpY || 0
-              if (overlapsCar && !santaPhys.invulnerable && santaJumpY < TRAIN_CLEAR_HEIGHT) {
+              const safeOnOrAboveRoof =
+                Boolean(santaPhys.onTrain) || santaJumpY >= TRAIN_SIDE_HIT_MAX_Y
+              if (overlapsTrain && !safeOnOrAboveRoof && !santaPhys.invulnerable) {
                 st.santaHit = true
                 if (onSantaHit) {
                   onSantaHit({

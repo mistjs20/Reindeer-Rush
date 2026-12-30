@@ -129,6 +129,15 @@ export const CANAL_BOAT_DECK_Y = 0.5 // Gabled snow-dusted Yakatabune roof crown
 export const CANAL_BOAT_HALF_X = 7.45 // Huge 14.90m landing span covering ALL 3 road lanes (-4.875..+4.875)
 export const CANAL_BOAT_HALF_Z = 1.68 // Generous 3.36m roof landing width across the 8.60m river
 
+// Ground Commuter Train roof-running & side-impact envelopes (scaled 0.72x in `RailwayCrossingSystem.jsx`)
+// - Train body width across road (Z) = [-0.88, +0.88], body crown ~2.12m, HVAC top 2.27m
+// - Single Jump peaks at 1.78m (< 1.90m side-impact wall -> Double Jump required to mount/clear!)
+// - Double Jump clears >= 3.68m and lets Santa land & run on the 2.16m roof OR jump right off it!
+export const TRAIN_ROOF_Y = 2.16
+export const TRAIN_ROOF_HALF_Z = 1.04
+export const TRAIN_SIDE_HALF_Z = 0.78
+export const TRAIN_SIDE_HIT_MAX_Y = 1.9
+
 // Exact elevated Metro viaduct constants (mirrored identically in `scripts/build-metro-blend.py`!)
 export const METRO_TRACK_BASE_X = -8.4
 export const METRO_TRACK_RAIL_Y = 4.8
@@ -227,6 +236,24 @@ export function isCrossingTrainPassed(crossingId) {
 export function pruneCrossingTrainPassed(liveIds) {
   for (const key of CROSSING_PASSED_SET) {
     if (!liveIds.has(key)) CROSSING_PASSED_SET.delete(key)
+  }
+}
+
+// Live ground-crossing train bounding-span registry keyed by crossing tile id
+// (written by RailwayCrossingSystem, read at 60fps by SantaModel for runnable train-roof landing!)
+const CROSSING_RUNTIME_MAP = new Map()
+
+export function setCrossingRuntime(crossingId, runtime) {
+  CROSSING_RUNTIME_MAP.set(crossingId, runtime)
+}
+
+export function getCrossingRuntime(crossingId) {
+  return CROSSING_RUNTIME_MAP.get(crossingId) || null
+}
+
+export function pruneCrossingRuntimes(liveIds) {
+  for (const key of CROSSING_RUNTIME_MAP.keys()) {
+    if (!liveIds.has(key)) CROSSING_RUNTIME_MAP.delete(key)
   }
 }
 

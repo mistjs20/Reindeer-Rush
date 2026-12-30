@@ -9,49 +9,49 @@ export const DIFFICULTY_PRESETS = {
     label: 'Chill',
     tagline: 'Cozy pace · Enjoy the snow',
     baseSpeed: 5.6,
-    maxSpeed: 9.8,
-    rampMeters: 500,
-    overdrivePer200m: 0.28,
-    overdriveCap: 1.0,
+    maxSpeed: 9.2,
+    rampMeters: 1050,
+    overdrivePer200m: 0.2,
+    overdriveCap: 0.9,
   },
   classic: {
     id: 'classic',
     label: 'Classic',
     tagline: 'Balanced arcade holiday chase',
-    baseSpeed: 6.6,
-    maxSpeed: 12.6,
-    rampMeters: 430,
-    overdrivePer200m: 0.36,
-    overdriveCap: 1.4,
+    baseSpeed: 6.4,
+    maxSpeed: 11.4,
+    rampMeters: 900,
+    overdrivePer200m: 0.24,
+    overdriveCap: 1.2,
   },
   turbo: {
     id: 'turbo',
     label: 'Turbo',
     tagline: 'Blistering sleigh sprint!',
-    baseSpeed: 8.2,
-    maxSpeed: 15.0,
-    rampMeters: 370,
-    overdrivePer200m: 0.42,
-    overdriveCap: 1.6,
+    baseSpeed: 7.8,
+    maxSpeed: 13.8,
+    rampMeters: 760,
+    overdrivePer200m: 0.3,
+    overdriveCap: 1.4,
   },
 }
 
 /**
  * Compute progressive chase speed from live run distance:
- * - Brisk concave-out acceleration (`ramp^0.85`) so speed gains feel exciting right by 80-150m
- * - Gentle endless overdrive past `rampMeters` so deep high-score runs keep escalating cleanly!
+ * - Relaxed opening cruise that builds gradually over a longer chase (`ramp^1.15` across ~900m)
+ * - Smooth endless overdrive past `rampMeters` so deep high-score runs keep escalating cleanly!
  */
 export function computeProgressiveChaseSpeed(distance, diffOrTel) {
-  const base = diffOrTel?.baseSpeed ?? 6.6
-  const max = diffOrTel?.maxSpeed ?? 12.6
-  const rampMeters = Math.max(1, diffOrTel?.rampMeters ?? 430)
+  const base = diffOrTel?.baseSpeed ?? 6.4
+  const max = diffOrTel?.maxSpeed ?? 11.4
+  const rampMeters = Math.max(1, diffOrTel?.rampMeters ?? 900)
   const d = Math.max(0, distance || 0)
   const linearRamp = Math.min(1, d / rampMeters)
-  const curvedRamp = Math.pow(linearRamp, 0.85)
+  const curvedRamp = Math.pow(linearRamp, 1.15)
   let spd = base + (max - base) * curvedRamp
   if (d > rampMeters && max > base) {
-    const extraPer200 = diffOrTel?.overdrivePer200m ?? 0.35
-    const cap = diffOrTel?.overdriveCap ?? 1.4
+    const extraPer200 = diffOrTel?.overdrivePer200m ?? 0.24
+    const cap = diffOrTel?.overdriveCap ?? 1.2
     const extra = Math.min(cap, ((d - rampMeters) / 200) * extraPer200)
     spd += extra
   }
