@@ -47,16 +47,17 @@ const DEFAULT_YAW = Math.atan2(DEFAULT_DX, DEFAULT_DZ) * RAD2DEG
 const DEFAULT_PITCH =
   Math.asin(Math.max(-0.999, Math.min(0.999, DEFAULT_DY / DEFAULT_DISTANCE))) * RAD2DEG
 
-// Symmetric player-lane camera presets (spherical around default target):
-// - Top lane (-1):    Symmetric -0.55m zoom, -5° yaw
-// - Middle lane (0):  Exact default camera settings (pos [6.29, 2.56, 5.60])
-// - Bottom lane (+1): Symmetric +0.55m zoom, +5° yaw (eliminates Up vs Down parallax speed mismatch!)
+// Player-lane camera presets (spherical around target):
+// - Top lane (-1):    -0.55m zoom, -5° yaw, panX = -1.40 -> pos [4.48, 2.47, 5.79]
+//                     (cleanly INSIDE Shrine Torii pillars, fairy lights, TrafficLight STOP/ped box & StreetLamps!)
+// - Middle lane (0):  Exact default camera settings (pos [6.29, 2.56, 5.60], target [-0.50, 1.00, -0.10])
+// - Bottom lane (+1): +0.55m zoom, +5° yaw (pos [7.21, 2.66, 5.30], cleanly OUTSIDE all pillars!)
 const LANE_CAMERA_PRESETS = {
   [-1]: {
     distance: Number((DEFAULT_DISTANCE - 0.55).toFixed(2)),
     yaw: Number((DEFAULT_YAW - 5.0).toFixed(1)),
     pitch: DEFAULT_PITCH,
-    tx: DEFAULT_CAMERA_TARGET[0],
+    tx: -1.4,
     ty: DEFAULT_CAMERA_TARGET[1],
     tz: DEFAULT_CAMERA_TARGET[2],
     fov: DEFAULT_CAMERA_FOV,
@@ -504,6 +505,7 @@ function CameraRig({
     }
 
     // Smooth single-frame sync right as Intro hands off to Play Camera (zero snap!)
+    // Always ease cleanly to the active gameplay camera even if Dynamic Lane Camera is OFF!
     if (wasIntroCamRef.current) {
       wasIntroCamRef.current = false
       const { camera } = getThree()
@@ -515,9 +517,10 @@ function CameraRig({
       cine.pitch = 0
       cine.ty = 0
       cine.wasActive = false
-      if (laneCameraEnabled) {
-        beginEaseToPreset(getLaneCameraPreset(targetLaneIndex, viewportProfile), 1.2)
-      }
+      beginEaseToPreset(
+        getLaneCameraPreset(laneCameraEnabled ? targetLaneIndex : 0, viewportProfile),
+        1.2,
+      )
     }
 
     const dt = Math.min(rawDelta, 0.05) * (playing ? Math.max(0.6, Math.min(1.8, timeScale)) : 1.0)

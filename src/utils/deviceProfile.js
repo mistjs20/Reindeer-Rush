@@ -134,6 +134,9 @@ export function computeViewportCameraProfile(width, height, isTouchHint = false)
         ...centerPose,
         distance: Number((DESKTOP_DISTANCE - 0.55).toFixed(2)),
         yaw: Number((DESKTOP_YAW - 5.0).toFixed(1)),
+        // Pull Top-lane panX to -1.40 -> camPos [4.48, 2.47, 5.79], cleanly INSIDE Shrine Torii pillars,
+        // City TrafficLight STOP sign / overhanging pedestrian signal visor, and StreetLamp poles!
+        tx: -1.4,
       },
       0: centerPose,
       1: {
