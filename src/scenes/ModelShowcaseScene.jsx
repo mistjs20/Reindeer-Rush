@@ -1,6 +1,5 @@
 import { Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
-import { OrbitControls } from '@react-three/drei'
 import { Bloom, EffectComposer, ToneMapping } from '@react-three/postprocessing'
 import { ToneMappingMode } from 'postprocessing'
 import * as THREE from 'three'
@@ -98,10 +97,10 @@ function getLaneCameraPreset(laneIndex, viewportProfile = null) {
   return presets[0]
 }
 
-function readLiveCameraSpherical(camera, controls) {
-  const tx = controls ? controls.target.x : DEFAULT_CAMERA_TARGET[0]
-  const ty = controls ? controls.target.y : DEFAULT_CAMERA_TARGET[1]
-  const tz = controls ? controls.target.z : DEFAULT_CAMERA_TARGET[2]
+function readLiveCameraSpherical(camera, targetVec) {
+  const tx = targetVec ? targetVec.x : DEFAULT_CAMERA_TARGET[0]
+  const ty = targetVec ? targetVec.y : DEFAULT_CAMERA_TARGET[1]
+  const tz = targetVec ? targetVec.z : DEFAULT_CAMERA_TARGET[2]
   const dx = camera.position.x - tx
   const dy = camera.position.y - ty
   const dz = camera.position.z - tz
@@ -179,7 +178,6 @@ function CameraRig({
   cameraState,
   syncCameraUi = false,
   onOrbitSync,
-  orbitEnabled = true,
   laneCameraEnabled = true,
   targetLaneIndex = 0,
   hitSeq = 0,
@@ -196,10 +194,7 @@ function CameraRig({
   cartSpeed = 6.0,
 }) {
   const getThree = useThree((s) => s.get)
-  const controlsRef = useRef(null)
-  const applyingFromRigRef = useRef(false)
-  const pointerDownRef = useRef(false)
-  const userDraggingRef = useRef(false)
+  const targetVecRef = useRef(new THREE.Vector3(initialTarget[0], initialTarget[1], initialTarget[2]))
   const lastAppliedUiRevRef = useRef(cameraState?.uiRevision ?? 0)
   const lastAppliedResetRevRef = useRef(cameraState?.resetRevision ?? 0)
   const lastTargetLaneRef = useRef(null)
@@ -250,26 +245,15 @@ function CameraRig({
   const applyPoseToCamera = useCallback(
     (pose) => {
       const { camera } = getThree()
-      const controls = controlsRef.current
       const [px, py, pz] = sphericalToCartesian(pose)
 
-      applyingFromRigRef.current = true
       camera.position.set(px, py, pz)
       if (Math.abs(camera.fov - pose.fov) > 1e-3) {
         camera.fov = pose.fov
         camera.updateProjectionMatrix()
       }
-      if (controls) {
-        // Temporarily disable damping during update so residual mouse-orbit momentum cannot fight the ease
-        const prevDamping = controls.enableDamping
-        controls.enableDamping = false
-        controls.target.set(pose.tx, pose.ty, pose.tz)
-        controls.update()
-        controls.enableDamping = prevDamping
-      } else {
-        camera.lookAt(pose.tx, pose.ty, pose.tz)
-      }
-      applyingFromRigRef.current = false
+      targetVecRef.current.set(pose.tx, pose.ty, pose.tz)
+      camera.lookAt(targetVecRef.current)
       return [px, py, pz]
     },
     [getThree],
@@ -278,13 +262,12 @@ function CameraRig({
   const beginEaseToPreset = useCallback(
     (preset, speedFactor = 1.0) => {
       const { camera } = getThree()
-      const controls = controlsRef.current
       const tw = tweenRef.current
 
       const live =
         tw.active || cineRef.current.wasActive
           ? { ...tw.cur }
-          : readLiveCameraSpherical(camera, controls)
+          : readLiveCameraSpherical(camera, targetVecRef.current)
       const liveVel = tw.active ? { ...tw.vel } : zeroVelocities()
 
       // Shortest angular arc for yaw so even 180° wraps ease smoothly
@@ -351,13 +334,12 @@ function CameraRig({
     [applyPoseToCamera, getThree, onOrbitSync, syncCameraUi],
   )
 
-  // Immediately sync live camera sliders once when the user opens the Camera Adjust panel
+  // Immediately sync live camera sliders once when the user opens the Debug Camera folder
   useEffect(() => {
     if (!syncCameraUi || !onOrbitSync) return
     const { camera } = getThree()
-    const controls = controlsRef.current
     const p = camera.position
-    const t = controls ? controls.target : { x: DEFAULT_CAMERA_TARGET[0], y: DEFAULT_CAMERA_TARGET[1], z: DEFAULT_CAMERA_TARGET[2] }
+    const t = targetVecRef.current
     onOrbitSync([p.x, p.y, p.z], [t.x, t.y, t.z], camera.fov)
   }, [syncCameraUi, getThree, onOrbitSync])
 
@@ -389,7 +371,6 @@ function CameraRig({
       return
     }
     if (!laneChanged && !reEnabled && !viewportChanged) return
-    if (userDraggingRef.current) return
 
     // Skip overriding while Yuki Cafe Menu / Heist Intro camera owns the view
     if (introDirectorRef?.current?.camera?.active) return
@@ -440,7 +421,6 @@ function CameraRig({
     cine.wasActive = false
 
     const { camera } = getThree()
-    applyingFromRigRef.current = true
     const [px, py, pz] = cameraState.position
     const [tx, ty, tz] = cameraState.target
     camera.position.set(px, py, pz)
@@ -448,35 +428,24 @@ function CameraRig({
       camera.fov = cameraState.fov
       camera.updateProjectionMatrix()
     }
-    if (controlsRef.current) {
-      const prevDamping = controlsRef.current.enableDamping
-      controlsRef.current.enableDamping = false
-      controlsRef.current.target.set(tx, ty, tz)
-      controlsRef.current.update()
-      controlsRef.current.enableDamping = prevDamping
-    } else {
-      camera.lookAt(tx, ty, tz)
-    }
-    tw.cur = readLiveCameraSpherical(camera, controlsRef.current)
-    applyingFromRigRef.current = false
+    targetVecRef.current.set(tx, ty, tz)
+    camera.lookAt(targetVecRef.current)
+    tw.cur = readLiveCameraSpherical(camera, targetVecRef.current)
   }, [getThree, cameraState])
 
-  // Clicking Reset in Camera Adjust smoothly eases back to the live lane preset
+  // Clicking Reset in Camera folder smoothly eases back to the live lane preset
   useEffect(() => {
     if (!cameraState) return
     const resetRev = cameraState.resetRevision ?? 0
     if (resetRev === lastAppliedResetRevRef.current) return
     lastAppliedResetRevRef.current = resetRev
 
-    userDraggingRef.current = false
-    pointerDownRef.current = false
     beginEaseToPreset(getLaneCameraPreset(targetLaneIndex, viewportProfile), 1.0)
   }, [cameraState, targetLaneIndex, viewportProfile, beginEaseToPreset])
 
   useFrame((_, rawDelta) => {
     const tw = tweenRef.current
     const cine = cineRef.current
-    if (userDraggingRef.current) return
 
     // Subway-Surfers Yuki Cafe Establishing / Heist Intro Camera override (zero-pop handoff at t = 3.70s!)
     const introCam = introDirectorRef?.current?.camera
@@ -484,23 +453,13 @@ function CameraRig({
       shakeRef.current.timer = 0
       shakeRef.current.wasActive = false
       const { camera } = getThree()
-      const controls = controlsRef.current
-      applyingFromRigRef.current = true
       camera.position.set(introCam.pos[0], introCam.pos[1], introCam.pos[2])
       if (Math.abs(camera.fov - introCam.fov) > 1e-3) {
         camera.fov = introCam.fov
         camera.updateProjectionMatrix()
       }
-      if (controls) {
-        const prevDamping = controls.enableDamping
-        controls.enableDamping = false
-        controls.target.set(introCam.target[0], introCam.target[1], introCam.target[2])
-        controls.update()
-        controls.enableDamping = prevDamping
-      } else {
-        camera.lookAt(introCam.target[0], introCam.target[1], introCam.target[2])
-      }
-      applyingFromRigRef.current = false
+      targetVecRef.current.set(introCam.target[0], introCam.target[1], introCam.target[2])
+      camera.lookAt(targetVecRef.current)
       wasIntroCamRef.current = true
       return
     }
@@ -510,10 +469,9 @@ function CameraRig({
     if (wasIntroCamRef.current) {
       wasIntroCamRef.current = false
       const { camera } = getThree()
-      const controls = controlsRef.current
       tw.active = false
       tw.vel = zeroVelocities()
-      tw.cur = readLiveCameraSpherical(camera, controls)
+      tw.cur = readLiveCameraSpherical(camera, targetVecRef.current)
       cine.dist = 0
       cine.pitch = 0
       cine.ty = 0
@@ -676,80 +634,27 @@ function CameraRig({
     }
   })
 
-  // Simple focus clicks on the canvas do NOT interrupt or disable lane camera easing;
-  // only an actual mouse drag or wheel zoom yields control while the gesture is active.
-  const handleOrbitStart = useCallback(() => {
-    if (applyingFromRigRef.current) return
-    pointerDownRef.current = true
-  }, [])
-
-  const handleOrbitChange = useCallback(() => {
-    if (applyingFromRigRef.current || !pointerDownRef.current) return
-    userDraggingRef.current = true
-    const tw = tweenRef.current
-    tw.active = false
-    tw.vel = zeroVelocities()
-  }, [])
-
-  const handleOrbitEnd = useCallback(() => {
-    const wasDragging = userDraggingRef.current
-    pointerDownRef.current = false
-    userDraggingRef.current = false
-    if (applyingFromRigRef.current || !wasDragging || !onOrbitSync || !controlsRef.current) return
-    const { camera } = getThree()
-    const p = camera.position
-    const t = controlsRef.current.target
-    tweenRef.current.cur = readLiveCameraSpherical(camera, controlsRef.current)
-    cineRef.current.dist = 0
-    cineRef.current.pitch = 0
-    cineRef.current.ty = 0
-    cineRef.current.wasActive = false
-    onOrbitSync([p.x, p.y, p.z], [t.x, t.y, t.z], camera.fov)
-  }, [getThree, onOrbitSync])
-
-  // Ensure Frame-0 camera immediately faces Yuki Cafe on initial menu mount (zero snap!)
+  // Ensure Frame-0 camera immediately faces the active initial target (zero snap, zero mouse orbit!)
   useLayoutEffect(() => {
-    const introCam = introDirectorRef?.current?.camera
-    if (!introCam || !introCam.active) return
     const { camera } = getThree()
-    const controls = controlsRef.current
-    applyingFromRigRef.current = true
-    camera.position.set(introCam.pos[0], introCam.pos[1], introCam.pos[2])
-    if (Math.abs(camera.fov - introCam.fov) > 1e-3) {
-      camera.fov = introCam.fov
-      camera.updateProjectionMatrix()
-    }
-    if (controls) {
-      const prevDamping = controls.enableDamping
-      controls.enableDamping = false
-      controls.target.set(introCam.target[0], introCam.target[1], introCam.target[2])
-      controls.update()
-      controls.enableDamping = prevDamping
+    const introCam = introDirectorRef?.current?.camera
+    if (introCam && introCam.active) {
+      camera.position.set(introCam.pos[0], introCam.pos[1], introCam.pos[2])
+      if (Math.abs(camera.fov - introCam.fov) > 1e-3) {
+        camera.fov = introCam.fov
+        camera.updateProjectionMatrix()
+      }
+      targetVecRef.current.set(introCam.target[0], introCam.target[1], introCam.target[2])
+      camera.lookAt(targetVecRef.current)
+      wasIntroCamRef.current = true
     } else {
-      camera.lookAt(introCam.target[0], introCam.target[1], introCam.target[2])
+      camera.lookAt(targetVecRef.current)
     }
-    applyingFromRigRef.current = false
-    wasIntroCamRef.current = true
   }, [getThree, introDirectorRef])
 
-  const [fixedInitialTarget] = useState(() => [...initialTarget])
-
-  return (
-    <OrbitControls
-      ref={controlsRef}
-      makeDefault
-      enabled={orbitEnabled}
-      target={fixedInitialTarget}
-      minDistance={2.2}
-      maxDistance={35}
-      maxPolarAngle={Math.PI / 2 - 0.03}
-      enableDamping
-      dampingFactor={0.08}
-      onStart={handleOrbitStart}
-      onChange={handleOrbitChange}
-      onEnd={handleOrbitEnd}
-    />
-  )
+  // Camera is strictly locked against mouse/wheel/touch orbit in BOTH gameplay and Debug modes;
+  // Debug camera adjustments are driven exclusively via the lil-gui Camera folder sliders!
+  return null
 }
 
 const GROUND_SHADOW_VERT = /* glsl */ `
@@ -1351,7 +1256,6 @@ export function ModelShowcaseScene({
   lowEndMode = false,
   targetDpr = 1.5,
   viewportProfile = null,
-  orbitEnabled = true,
   timeScale = 1,
   cartSpeed = 6.0,
   santaDistance = 5.5,
@@ -1843,7 +1747,6 @@ export function ModelShowcaseScene({
       <CameraRig
         cameraState={cameraState}
         syncCameraUi={syncCameraUi}
-        orbitEnabled={orbitEnabled}
         onOrbitSync={onCameraOrbitSync}
         laneCameraEnabled={laneCameraEnabled}
         targetLaneIndex={

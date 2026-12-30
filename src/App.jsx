@@ -1097,7 +1097,6 @@ function App() {
           lowEndMode={lowEndMode}
           targetDpr={effectiveTargetDpr}
           viewportProfile={viewportProfile}
-          orbitEnabled={debugModeOpen}
           timeScale={effectiveTimeScale}
           cartSpeed={effectiveCartSpeed}
           santaDistance={santaDistance}
