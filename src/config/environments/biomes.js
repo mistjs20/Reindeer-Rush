@@ -194,9 +194,12 @@ export function createRoadProfile() {
     shrinePresence: 0,
     cartSlope: 0,
     hasMetro: false,
+    metroBatchesReady: false,
+    metroLingerOnly: false,
     metroRunMinZ: 0,
     metroRunMaxZ: 0,
     metroDeckY: METRO_TRACK_RAIL_Y,
+    metroRuns: [],
     lingeringMetroExit: null,
     scrollOffset: 0,
     anchorY: 0,
@@ -208,6 +211,7 @@ export function createRoadProfile() {
     segments: Array.from({ length: TILE_SLOT_COUNT }, (_, idx) => ({
       biomeId: 'city',
       metroMode: 'none', // 'none' | 'straight' | 'curveEnter' | 'curveExit'
+      metroRunId: 0,
       zBack: (idx - 2.5) * SHARED_TILE_LENGTH,
       zFront: (idx - 1.5) * SHARED_TILE_LENGTH,
       yBack: 0,
@@ -392,11 +396,14 @@ export function sampleOverheadCeiling(profile, z) {
 }
 
 /**
- * Evaluate exact 3D position `(x, y, z)` and lateral derivative `dxdz` along the
- * elevated Metro viaduct rail centerline (handling `straight`, `curveEnter`, and
- * `curveExit` tiles + their far-horizon curved tails with exact C1 continuity!).
+ * Evaluate exact 3D position `(x, y, z)` and lateral derivative `dxdz` along a single
+ * contiguous elevated Metro viaduct run (handling `straight`, `curveEnter`, `curveExit`,
+ * and retiring `lingeringMetroExit` tails with exact C1 continuity!).
+ *
+ * Strictly sets `out.onTrack = true` ONLY where rendered viaduct rails actually exist so
+ * a Metro train can NEVER span across non-Metro biomes or extend into open sky past a bridge end.
  */
-export function sampleMetroTrackAtZ(profile, z, out) {
+export function sampleMetroTrackAtZ(profile, z, out, runId = null) {
   out.x = METRO_TRACK_BASE_X
   out.y = profile ? profile.metroDeckY : METRO_TRACK_RAIL_Y
   out.z = z
@@ -407,14 +414,65 @@ export function sampleMetroTrackAtZ(profile, z, out) {
   if (!profile || !profile.hasMetro || !profile.segments) return out
 
   const segs = profile.segments
-  let firstMetroIdx = -1
-  let lastMetroIdx = -1
-  for (let i = 0; i < segs.length; i += 1) {
-    if (segs[i].biomeId === 'metro') {
-      if (firstMetroIdx === -1) firstMetroIdx = i
-      lastMetroIdx = i
+  const runs = profile.metroRuns
+  let selectedRun = null
+
+  if (runs && runs.length > 0) {
+    if (runId !== null && runId !== undefined) {
+      for (let i = 0; i < runs.length; i += 1) {
+        if (runs[i].runId === runId) {
+          selectedRun = runs[i]
+          break
+        }
+      }
+      if (!selectedRun) return out
+    } else {
+      // No specific run requested: prefer a run whose Z span covers `z`, else nearest run to `z`
+      let bestDist = Infinity
+      for (let i = 0; i < runs.length; i += 1) {
+        const r = runs[i]
+        if (z >= r.minZ && z <= r.maxZ) {
+          selectedRun = r
+          break
+        }
+        const d = z < r.minZ ? r.minZ - z : z - r.maxZ
+        if (d < bestDist) {
+          bestDist = d
+          selectedRun = r
+        }
+      }
     }
   }
+
+  // Handle retiring `lingeringMetroExit` run (1-tile curveExit past slot 0)
+  if (selectedRun?.lingerOnly) {
+    const linger = profile.lingeringMetroExit
+    if (linger && z >= linger.zBack) {
+      const t = (z - linger.zBack) / SHARED_TILE_LENGTH
+      out.x = METRO_TRACK_BASE_X + METRO_CURVE_SWEEP_X * metroCurveSweepF(t)
+      out.y = linger.yBack + METRO_TRACK_RAIL_Y
+      out.dxdz = (METRO_CURVE_SWEEP_X * metroCurveSweepDf(t)) / SHARED_TILE_LENGTH
+      out.tailT = Math.max(0, t)
+      out.onTrack = t <= METRO_CURVE_TAIL_T
+    }
+    return out
+  }
+
+  let firstMetroIdx = selectedRun ? selectedRun.firstIdx : -1
+  let lastMetroIdx = selectedRun ? selectedRun.lastIdx : -1
+
+  // Fallback for profiles without `metroRuns` populated: scan ONLY the first contiguous Metro block
+  if (firstMetroIdx === -1) {
+    for (let i = 0; i < segs.length; i += 1) {
+      if (segs[i].biomeId === 'metro') {
+        if (firstMetroIdx === -1) firstMetroIdx = i
+        lastMetroIdx = i
+      } else if (firstMetroIdx !== -1) {
+        break
+      }
+    }
+  }
+
   if (firstMetroIdx === -1) {
     const linger = profile.lingeringMetroExit
     if (linger && z >= linger.zBack) {
@@ -431,34 +489,34 @@ export function sampleMetroTrackAtZ(profile, z, out) {
   const firstSeg = segs[firstMetroIdx]
   const lastSeg = segs[lastMetroIdx]
 
-  // Check if `z` is inside or past the entry curve (`firstSeg.metroMode === 'curveEnter'`)
+  // Entry curve (`curveEnter` starts at `firstSeg.zFront` and extends backward into -Z up to `TAIL_T`)
   if (firstSeg.metroMode === 'curveEnter' && z <= firstSeg.zFront) {
     const t = (firstSeg.zFront - z) / SHARED_TILE_LENGTH
     out.x = METRO_TRACK_BASE_X + METRO_CURVE_SWEEP_X * metroCurveSweepF(t)
     out.y = firstSeg.yBack + METRO_TRACK_RAIL_Y
     out.dxdz = -(METRO_CURVE_SWEEP_X * metroCurveSweepDf(t)) / SHARED_TILE_LENGTH
     out.tailT = Math.max(0, t)
-    out.onTrack = t <= METRO_CURVE_TAIL_T
+    out.onTrack = t >= -0.02 && t <= METRO_CURVE_TAIL_T
     return out
   }
 
-  // Check if `z` is inside or past the exit curve (`lastSeg.metroMode === 'curveExit'`)
+  // Exit curve (`curveExit` starts at `lastSeg.zBack` and extends forward into +Z up to `TAIL_T`)
   if (lastSeg.metroMode === 'curveExit' && z >= lastSeg.zBack) {
     const t = (z - lastSeg.zBack) / SHARED_TILE_LENGTH
     out.x = METRO_TRACK_BASE_X + METRO_CURVE_SWEEP_X * metroCurveSweepF(t)
     out.y = lastSeg.yBack + METRO_TRACK_RAIL_Y
     out.dxdz = (METRO_CURVE_SWEEP_X * metroCurveSweepDf(t)) / SHARED_TILE_LENGTH
     out.tailT = Math.max(0, t)
-    out.onTrack = t <= METRO_CURVE_TAIL_T
+    out.onTrack = t >= -0.02 && t <= METRO_CURVE_TAIL_T
     return out
   }
 
-  // Straight section inside `[firstSeg.zBack, lastSeg.zFront]`
+  // Straight section strictly inside `[firstSeg.zBack, lastSeg.zFront]` — ZERO overhang in thin air!
   out.x = METRO_TRACK_BASE_X
   out.y = firstSeg.yBack + METRO_TRACK_RAIL_Y
   out.dxdz = 0
   out.tailT = 0
-  out.onTrack = z >= firstSeg.zBack - 12 && z <= lastSeg.zFront + 12
+  out.onTrack = z >= firstSeg.zBack && z <= lastSeg.zFront
   return out
 }
 

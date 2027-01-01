@@ -271,16 +271,16 @@ function LazyBiomeLoader({ biomeId, onBatchesReady }) {
  * Memoized single biome batch mesh with stable `args` array & stable ref callback so
  * React NEVER detaches/re-attaches ~230 instancedMesh refs or diffs args on re-renders!
  */
-const BiomeBatchMesh = memo(function BiomeBatchMesh({ batch, idx, onRegisterMesh }) {
+const BiomeBatchMesh = memo(function BiomeBatchMesh({ batch, onRegisterMesh }) {
   const args = useMemo(
     () => [batch.geometry, batch.material, batch.maxCount],
     [batch.geometry, batch.material, batch.maxCount],
   )
   const setRef = useCallback(
     (el) => {
-      onRegisterMesh(idx, el)
+      onRegisterMesh(batch.key, el)
     },
-    [idx, onRegisterMesh],
+    [batch.key, onRegisterMesh],
   )
   return (
     <instancedMesh
@@ -395,13 +395,19 @@ export const EnvironmentModel = memo(function EnvironmentModel({
   }, [lazyBatchesMap])
 
   const scrollGroupRef = useRef(null)
-  const meshRefs = useRef([])
-  const handleRegisterMesh = useCallback((idx, el) => {
-    meshRefs.current[idx] = el
-    if (el && !el.userData.rrInit) {
-      el.userData.rrInit = true
-      el.visible = false
-      el.count = 0
+  // Key meshes by immutable `batch.key` (never positional index!) so out-of-order lazy biome loads
+  // can NEVER overwrite or null out a live instancedMesh ref (e.g. Metro viaduct meshes!).
+  const meshRefs = useRef(new Map())
+  const handleRegisterMesh = useCallback((batchKey, el) => {
+    if (el) {
+      meshRefs.current.set(batchKey, el)
+      if (!el.userData.rrInit) {
+        el.userData.rrInit = true
+        el.visible = false
+        el.count = 0
+      }
+    } else {
+      meshRefs.current.delete(batchKey)
     }
   }, [])
   const lastCommandSeqRef = useRef(0)
@@ -409,7 +415,9 @@ export const EnvironmentModel = memo(function EnvironmentModel({
   const streamRef = useRef({
     slots: Array.from({ length: TILE_SLOT_COUNT }, () => 'city'),
     slotIds: Array.from({ length: TILE_SLOT_COUNT }, (_, i) => i + 1),
+    slotMetroRunIds: Array.from({ length: TILE_SLOT_COUNT }, () => 0),
     nextTileId: TILE_SLOT_COUNT + 1,
+    nextMetroRunId: 1,
     slotsVersion: 1,
     visibleSlotMask: (1 << TILE_SLOT_COUNT) - 1,
     crossingsBySeamId: new Map(),
@@ -486,8 +494,9 @@ export const EnvironmentModel = memo(function EnvironmentModel({
       }
       if (bid === 'metro') {
         const vm = st.slotMetroModes[k]
-        // Curved Metro viaducts carry 120m far-horizon tails -> never frustum-cull their curve variants!
-        if (metroSlotsByVariant[vm] && (vm !== 'straight' || slotVisible)) {
+        // NEVER frustum-cull any Metro viaduct variant (`straight`, `curveEnter`, `curveExit`) so
+        // an overhead Metro train car can NEVER appear in view without its concrete viaduct beneath it!
+        if (metroSlotsByVariant[vm]) {
           metroSlotsByVariant[vm].push(k)
         }
       }
@@ -495,7 +504,7 @@ export const EnvironmentModel = memo(function EnvironmentModel({
 
     for (let bIdx = 0; bIdx < allBatches.length; bIdx += 1) {
       const batch = allBatches[bIdx]
-      const mesh = meshRefs.current[bIdx]
+      const mesh = meshRefs.current.get(batch.key)
       if (!mesh) continue
 
       const activeSlots = batch.viaductVariant
@@ -578,11 +587,13 @@ export const EnvironmentModel = memo(function EnvironmentModel({
       st.lingeringCurveExit = null
       st.crossingsBySeamId.clear()
       st.canalsByTileId.clear()
+      const immRunId = targetId === 'metro' ? st.nextMetroRunId++ : 0
       for (let k = 0; k < TILE_SLOT_COUNT; k += 1) {
         const tid = st.nextTileId
         st.nextTileId += 1
         st.slots[k] = targetId
         st.slotIds[k] = tid
+        st.slotMetroRunIds[k] = immRunId
         if (targetId === 'canal') {
           st.canalsByTileId.set(tid, {
             id: tid,
@@ -606,11 +617,13 @@ export const EnvironmentModel = memo(function EnvironmentModel({
       const boundarySlot = needMetroExit || slot3Z < 10.5 ? 4 : 3
       if (boundarySlot === 4) {
         st.slots[3] = st.slots[2]
+        st.slotMetroRunIds[3] = st.slotMetroRunIds[2]
       }
       const canalId = st.nextTileId
       st.nextTileId += 1
       st.slots[boundarySlot] = 'canal'
       st.slotIds[boundarySlot] = canalId
+      st.slotMetroRunIds[boundarySlot] = 0
       st.canalsByTileId.set(canalId, {
         id: canalId,
         z: 0,
@@ -620,10 +633,12 @@ export const EnvironmentModel = memo(function EnvironmentModel({
       })
 
       const afterBiome = targetId === 'canal' ? pickRandomNextBiome('canal') : targetId
+      const afterRunId = afterBiome === 'metro' ? st.nextMetroRunId++ : 0
       let placedAfter = 0
       for (let k = boundarySlot + 1; k < TILE_SLOT_COUNT; k += 1) {
         st.slots[k] = afterBiome
         st.slotIds[k] = st.nextTileId
+        st.slotMetroRunIds[k] = afterRunId
         st.nextTileId += 1
         placedAfter += 1
       }
@@ -638,11 +653,13 @@ export const EnvironmentModel = memo(function EnvironmentModel({
       const boundarySlot = needMetroExit || slot3Z < 10.5 ? 4 : 3
       if (boundarySlot === 4) {
         st.slots[3] = st.slots[2]
+        st.slotMetroRunIds[3] = st.slotMetroRunIds[2]
       }
       const crossingId = st.nextTileId
       st.nextTileId += 1
       st.slots[boundarySlot] = 'crossing'
       st.slotIds[boundarySlot] = crossingId
+      st.slotMetroRunIds[boundarySlot] = 0
       st.crossingsBySeamId.set(crossingId, {
         id: crossingId,
         z: 0,
@@ -651,10 +668,12 @@ export const EnvironmentModel = memo(function EnvironmentModel({
         trainDir: Math.random() < 0.5 ? 1 : -1,
       })
 
+      const nextRunId = targetId === 'metro' ? st.nextMetroRunId++ : 0
       let placedTargetCount = 0
       for (let k = boundarySlot + 1; k < TILE_SLOT_COUNT; k += 1) {
         st.slots[k] = targetId
         st.slotIds[k] = st.nextTileId
+        st.slotMetroRunIds[k] = nextRunId
         st.nextTileId += 1
         placedTargetCount += 1
       }
@@ -694,6 +713,7 @@ export const EnvironmentModel = memo(function EnvironmentModel({
         st.scrollOffset -= tileLength
         const retiringSlot0Biome = st.slots[0]
         const retiringSlot0Mode = st.slotMetroModes[0]
+        const retiringSlot0RunId = st.slotMetroRunIds[0]
         const retiringSlot0DeltaY = st.slotSlopes[0] * tileLength
         if (st.lingeringCurveExit) {
           st.lingeringCurveExit.offsetIndex -= 1
@@ -703,7 +723,7 @@ export const EnvironmentModel = memo(function EnvironmentModel({
           }
         }
         if (retiringSlot0Biome === 'metro' && retiringSlot0Mode === 'curveExit') {
-          st.lingeringCurveExit = { offsetIndex: -3, relY: 0 }
+          st.lingeringCurveExit = { offsetIndex: -3, relY: 0, runId: retiringSlot0RunId }
         }
         st.prevRecycledBiome = retiringSlot0Biome
         const retiredId = st.slotIds[0]
@@ -712,6 +732,7 @@ export const EnvironmentModel = memo(function EnvironmentModel({
         for (let k = 0; k < TILE_SLOT_COUNT - 1; k += 1) {
           st.slots[k] = st.slots[k + 1]
           st.slotIds[k] = st.slotIds[k + 1]
+          st.slotMetroRunIds[k] = st.slotMetroRunIds[k + 1]
         }
 
         if (autoCycleBiomes) {
@@ -756,6 +777,12 @@ export const EnvironmentModel = memo(function EnvironmentModel({
         st.nextTileId += 1
         st.slots[TILE_SLOT_COUNT - 1] = st.spawningBiome
         st.slotIds[TILE_SLOT_COUNT - 1] = newId
+        if (st.spawningBiome === 'metro') {
+          const prevSlotRun = st.slots[TILE_SLOT_COUNT - 2] === 'metro' ? st.slotMetroRunIds[TILE_SLOT_COUNT - 2] : 0
+          st.slotMetroRunIds[TILE_SLOT_COUNT - 1] = prevSlotRun || st.nextMetroRunId++
+        } else {
+          st.slotMetroRunIds[TILE_SLOT_COUNT - 1] = 0
+        }
 
         if (st.spawningBiome === 'crossing') {
           st.crossingsBySeamId.set(newId, {
@@ -841,10 +868,8 @@ export const EnvironmentModel = memo(function EnvironmentModel({
       prof.slotsVersion = st.slotsVersion
       prof.visibleSlotMask = st.visibleSlotMask
 
-      let hasMetro = false
-      let metroMinZ = Infinity
-      let metroMaxZ = -Infinity
-      let metroDeckY = METRO_TRACK_RAIL_Y
+      const metroRuns = prof.metroRuns
+      metroRuns.length = 0
 
       for (let k = 0; k < TILE_SLOT_COUNT; k += 1) {
         const seg = prof.segments[k]
@@ -856,47 +881,80 @@ export const EnvironmentModel = memo(function EnvironmentModel({
 
         seg.biomeId = st.slots[k]
         seg.metroMode = mMode
+        seg.metroRunId = st.slotMetroRunIds[k]
         seg.zBack = zBack
         seg.zFront = zFront
         seg.yBack = yBack
         seg.yFront = yFront
         seg.slope = st.slotSlopes[k]
-
-        if (seg.biomeId === 'metro') {
-          hasMetro = true
-          metroDeckY = yBack + METRO_TRACK_RAIL_Y
-          const extBack = mMode === 'curveEnter' ? zFront - METRO_CURVE_TAIL_T * tileLength : zBack
-          const extFront = mMode === 'curveExit' ? zBack + METRO_CURVE_TAIL_T * tileLength : zFront
-          if (extBack < metroMinZ) metroMinZ = extBack
-          if (extFront > metroMaxZ) metroMaxZ = extFront
-        }
       }
 
-      const hasMainMetro = hasMetro
+      // Build discrete contiguous Metro runs so two separate Metro visits in `slots` NEVER merge
+      // into a phantom straight sky-track across non-Metro biomes!
       if (st.lingeringCurveExit) {
         const le = st.lingeringCurveExit
         const lZBack = (le.offsetIndex - 0.5) * tileLength - st.scrollOffset
         const lYBack = le.relY - anchorY
         const lExtFront = lZBack + METRO_CURVE_TAIL_T * tileLength
-        prof.lingeringMetroExit = { zBack: lZBack, yBack: lYBack }
-        if (!hasMetro) {
-          hasMetro = true
-          metroDeckY = lYBack + METRO_TRACK_RAIL_Y
-          metroMinZ = lZBack
-          metroMaxZ = lExtFront
-        } else {
-          if (lZBack < metroMinZ) metroMinZ = lZBack
-          if (lExtFront > metroMaxZ) metroMaxZ = lExtFront
-        }
+        prof.lingeringMetroExit = { zBack: lZBack, yBack: lYBack, runId: le.runId }
+        metroRuns.push({
+          runId: le.runId,
+          firstIdx: -1,
+          lastIdx: -1,
+          lingerOnly: true,
+          minZ: lZBack,
+          maxZ: lExtFront,
+          deckY: lYBack + METRO_TRACK_RAIL_Y,
+        })
       } else {
         prof.lingeringMetroExit = null
       }
 
+      let curRun = null
+      for (let k = 0; k < TILE_SLOT_COUNT; k += 1) {
+        const seg = prof.segments[k]
+        if (seg.biomeId === 'metro') {
+          const extBack = seg.metroMode === 'curveEnter' ? seg.zFront - METRO_CURVE_TAIL_T * tileLength : seg.zBack
+          const extFront = seg.metroMode === 'curveExit' ? seg.zBack + METRO_CURVE_TAIL_T * tileLength : seg.zFront
+          if (!curRun || curRun.runId !== seg.metroRunId) {
+            curRun = {
+              runId: seg.metroRunId,
+              firstIdx: k,
+              lastIdx: k,
+              lingerOnly: false,
+              minZ: extBack,
+              maxZ: extFront,
+              deckY: seg.yBack + METRO_TRACK_RAIL_Y,
+            }
+            metroRuns.push(curRun)
+          } else {
+            curRun.lastIdx = k
+            if (extBack < curRun.minZ) curRun.minZ = extBack
+            if (extFront > curRun.maxZ) curRun.maxZ = extFront
+          }
+        } else {
+          curRun = null
+        }
+      }
+
+      // Summary fields reflect the primary (nearest non-linger, else linger) Metro run
+      let primaryRun = null
+      for (let i = 0; i < metroRuns.length; i += 1) {
+        const r = metroRuns[i]
+        if (!r.lingerOnly) {
+          primaryRun = r
+          break
+        }
+      }
+      if (!primaryRun && metroRuns.length > 0) primaryRun = metroRuns[0]
+
+      const hasMetro = primaryRun !== null
       prof.hasMetro = hasMetro
-      prof.metroLingerOnly = hasMetro && !hasMainMetro
-      prof.metroRunMinZ = hasMetro ? metroMinZ : 0
-      prof.metroRunMaxZ = hasMetro ? metroMaxZ : 0
-      prof.metroDeckY = metroDeckY
+      prof.metroBatchesReady = loadedBiomesRef.current.has('metro')
+      prof.metroLingerOnly = hasMetro && primaryRun.lingerOnly
+      prof.metroRunMinZ = hasMetro ? primaryRun.minZ : 0
+      prof.metroRunMaxZ = hasMetro ? primaryRun.maxZ : 0
+      prof.metroDeckY = hasMetro ? primaryRun.deckY : METRO_TRACK_RAIL_Y
 
       const activeCrossings = prof.crossings
       activeCrossings.length = 0
@@ -959,8 +1017,8 @@ export const EnvironmentModel = memo(function EnvironmentModel({
       ))}
 
       <group ref={scrollGroupRef}>
-        {allBatches.map((batch, idx) => (
-          <BiomeBatchMesh key={batch.key} batch={batch} idx={idx} onRegisterMesh={handleRegisterMesh} />
+        {allBatches.map((batch) => (
+          <BiomeBatchMesh key={batch.key} batch={batch} onRegisterMesh={handleRegisterMesh} />
         ))}
       </group>
     </group>

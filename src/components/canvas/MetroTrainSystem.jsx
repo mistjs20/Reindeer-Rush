@@ -60,11 +60,11 @@ void main() {
  * integration so all 6 coupled carriages & 5 articulated gangways maintain exact
  * spacing around straight and 30.7° curved viaduct bends!
  */
-function stepTrackZByArcLength(profile, startZ, ds, scratch) {
-  sampleMetroTrackAtZ(profile, startZ, scratch)
+function stepTrackZByArcLength(profile, startZ, ds, scratch, runId = null) {
+  sampleMetroTrackAtZ(profile, startZ, scratch, runId)
   const speed0 = Math.hypot(1, scratch.dxdz)
   const midZ = startZ + (ds * 0.5) / speed0
-  sampleMetroTrackAtZ(profile, midZ, scratch)
+  sampleMetroTrackAtZ(profile, midZ, scratch, runId)
   const speedMid = Math.hypot(1, scratch.dxdz)
   return startZ + ds / speedMid
 }
@@ -188,6 +188,7 @@ export function MetroTrainSystem({
 
   const stateRef = useRef({
     active: false,
+    activeRunId: null,
     hasBeenVisible: false,
     dir: -1, // -1: rushing overhead from +Z toward Santa; +1: overtaking from behind toward +Z
     leadZ: 0,
@@ -208,9 +209,12 @@ export function MetroTrainSystem({
     const prof = roadProfileRef?.current
     const st = stateRef.current
 
-    if (!visible || !prof || !prof.hasMetro) {
+    // Never render or dispatch a Metro train unless the Metro viaduct GLB batches are mounted AND an active Metro run exists!
+    const runs = prof?.metroRuns
+    if (!visible || !prof || !prof.hasMetro || !prof.metroBatchesReady || !runs || runs.length === 0) {
       root.visible = false
       st.active = false
+      st.activeRunId = null
       st.hasBeenVisible = false
       st.cooldown = 0.2
       soundEngine.updateSpatialAmbience({ metroTrainProx: 0 })
@@ -221,10 +225,17 @@ export function MetroTrainSystem({
     const liveSpd = liveTelemetryRef?.current ? liveTelemetryRef.current.cartSpeed : cartSpeed
     const worldScroll = scrolling && playing ? Math.max(0, liveSpd) * dt : 0
 
-    // 1. Dispatch a passing 6-car Christmas Metro Train cleanly whenever active Metro track is present!
+    // 1. Dispatch a passing 6-car Christmas Metro Train cleanly locked onto ONE contiguous non-linger Metro run!
     if (!st.active) {
       root.visible = false
-      if (playing && !prof.metroLingerOnly) {
+      let dispatchRun = null
+      for (let i = 0; i < runs.length; i += 1) {
+        if (!runs[i].lingerOnly) {
+          dispatchRun = runs[i]
+          break
+        }
+      }
+      if (playing && dispatchRun) {
         st.cooldown -= dt
         if (st.cooldown <= 0) {
           const dir = st.nextDir
@@ -236,14 +247,15 @@ export function MetroTrainSystem({
             dir < 0
               ? 19.5 + Math.random() * 4.0
               : Math.max(24.0, liveSpd + 18.0) + Math.random() * 3.5
-          // Spawn just outside the visible fog/screen edges so the train arrives swiftly without popping in
-          const minZ = Math.max(prof.metroRunMinZ + 4.0, -68)
-          const maxZ = Math.min(prof.metroRunMaxZ - 4.0, 62)
+          // Spawn strictly inside the actual viaduct run span (just outside fog/screen edges)
+          const minZ = Math.max(dispatchRun.minZ + 3.0, -68)
+          const maxZ = Math.min(dispatchRun.maxZ - 3.0, 62)
           if (maxZ - minZ < 24) {
             st.cooldown = 0.35
             return
           }
           st.leadZ = dir < 0 ? maxZ : minZ
+          st.activeRunId = dispatchRun.runId
           st.hasBeenVisible = false
           st.hornPlayed = false
           st.active = true
@@ -253,10 +265,28 @@ export function MetroTrainSystem({
       return
     }
 
-    // 2. Advance train lead cab along the viaduct (true track speed minus road scroll along -Z)
+    // Verify our locked contiguous Metro run is still rendered (never jump across a gap to another run!)
+    let activeRun = null
+    for (let i = 0; i < runs.length; i += 1) {
+      if (runs[i].runId === st.activeRunId) {
+        activeRun = runs[i]
+        break
+      }
+    }
+    if (!activeRun) {
+      root.visible = false
+      st.active = false
+      st.activeRunId = null
+      st.hasBeenVisible = false
+      st.cooldown = 0.4
+      soundEngine.updateSpatialAmbience({ metroTrainProx: 0 })
+      return
+    }
+
+    // 2. Advance train lead cab along our locked viaduct run (true track speed minus road scroll along -Z)
     if (dt > 0) {
       const dsTrack = st.dir * st.trackSpeed * dt
-      st.leadZ = stepTrackZByArcLength(prof, st.leadZ, dsTrack, st.sStep) - worldScroll
+      st.leadZ = stepTrackZByArcLength(prof, st.leadZ, dsTrack, st.sStep, st.activeRunId) - worldScroll
     }
 
     // 3. Articulate all 6 cars independently along the exact straight / curved viaduct spline!
@@ -273,11 +303,11 @@ export function MetroTrainSystem({
       if (!carObj) continue
 
       const zCenter = cursorZ
-      const zFront = stepTrackZByArcLength(prof, zCenter, st.dir * BOGIE_HALF_SPAN, st.sStep)
-      const zRear = stepTrackZByArcLength(prof, zCenter, -st.dir * BOGIE_HALF_SPAN, st.sStep)
+      const zFront = stepTrackZByArcLength(prof, zCenter, st.dir * BOGIE_HALF_SPAN, st.sStep, st.activeRunId)
+      const zRear = stepTrackZByArcLength(prof, zCenter, -st.dir * BOGIE_HALF_SPAN, st.sStep, st.activeRunId)
 
-      sampleMetroTrackAtZ(prof, zFront, st.sA)
-      sampleMetroTrackAtZ(prof, zRear, st.sB)
+      sampleMetroTrackAtZ(prof, zFront, st.sA, st.activeRunId)
+      sampleMetroTrackAtZ(prof, zRear, st.sB, st.activeRunId)
 
       const cx = 0.5 * (st.sA.x + st.sB.x)
       const cy = 0.5 * (st.sA.y + st.sB.y)
@@ -288,10 +318,10 @@ export function MetroTrainSystem({
       carObj.position.set(cx, cy, cz)
       carObj.rotation.set(0, rawYaw + (isRearHalf ? Math.PI : 0), 0)
 
-      // Generous horizon margins so NO car ever pops out before dissolving inside the 68m midnight fog!
+      // Strict bridge-presence check: BOTH front & rear bogies MUST sit on actual rendered viaduct rails!
       const inBounds =
-        cz >= prof.metroRunMinZ - 16 &&
-        cz <= prof.metroRunMaxZ + 16 &&
+        st.sA.onTrack &&
+        st.sB.onTrack &&
         st.sA.tailT <= 4.38 &&
         st.sB.tailT <= 4.38
       carObj.visible = inBounds
@@ -301,7 +331,7 @@ export function MetroTrainSystem({
       slotPos.vis = inBounds
       if (inBounds) anyCarVisible = true
 
-      cursorZ = stepTrackZByArcLength(prof, zCenter, trailSign * CAR_SPACING, st.sStep)
+      cursorZ = stepTrackZByArcLength(prof, zCenter, trailSign * CAR_SPACING, st.sStep, st.activeRunId)
     }
 
     if (anyCarVisible) {
@@ -359,15 +389,16 @@ export function MetroTrainSystem({
       soundEngine.updateSpatialAmbience({ metroTrainProx: 0 })
     }
 
-    // Wait until the entire 6-car tail (`cursorZ`) has cleared well past the fog horizon before resetting!
-    const exitMinZ = Math.max(prof.metroRunMinZ - 16, -98)
-    const exitMaxZ = Math.min(prof.metroRunMaxZ + 16, 98)
+    // Wait until the entire 6-car tail (`cursorZ`) has cleared our locked viaduct run before resetting!
+    const exitMinZ = Math.max(activeRun.minZ - 2, -98)
+    const exitMaxZ = Math.min(activeRun.maxZ + 2, 98)
     const pastEnd =
       (st.dir < 0 && cursorZ < exitMinZ) ||
       (st.dir > 0 && cursorZ > exitMaxZ) ||
       (st.hasBeenVisible && !anyCarVisible)
     if (pastEnd && dt > 0) {
       st.active = false
+      st.activeRunId = null
       st.hasBeenVisible = false
       st.cooldown = 1.6 + Math.random() * 1.4
     }
